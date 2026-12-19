@@ -112,8 +112,12 @@ if ($LASTEXITCODE -ne 0) { Pop-Location; exit $LASTEXITCODE }
 
 if ($Mode -eq 'major' -or $Mode -eq 'initial') {
   Write-Output "=== Tạo GitHub Release $tag và upload APK ==="
+  $prevPref = $ErrorActionPreference
+  $ErrorActionPreference = 'Continue'
   gh release view $tag --repo $repo *> $null
-  if ($LASTEXITCODE -eq 0) {
+  $existsCode = $LASTEXITCODE
+  $ErrorActionPreference = $prevPref
+  if ($existsCode -eq 0) {
     gh release upload $tag $releaseApk --clobber --repo $repo
   } else {
     gh release create $tag $releaseApk --repo $repo --title "Bé Khám Phá $tag" --notes $Notes
