@@ -1,0 +1,16 @@
+{
+    "appVersionCode":  1,
+    "appVersionName":  "1.0.0",
+    "minAppVersionCode":  1,
+    "webPatchVersion":  1,
+    "webPatchUrl":  "https://raw.githubusercontent.com/thanhsusan/BeKhamPha/main/remote/BeKhamPha-Web.html",
+    "webPatchSha256":  "f473ee07eb32ddfeedf53ed95535f81b2908782755b8f130cf27a81fd68b28a0",
+    "webPatchNotes":  "Phát hành lần đầu Bé Khám Phá v1.0.0 (6 game giáo dục tiếng Việt, giọng miền Nam, Lv.1–3, cập nhật OTA trong app).",
+    "apkUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/download/v1.0.0/BeKhamPha-v1.0.0.apk",
+    "apkSha256":  "6bed1c8b8c8636603055142e555af6bcb7bb9495aa3914cece400b5d94caeae8",
+    "apkNotes":  "Phát hành lần đầu Bé Khám Phá v1.0.0 (6 game giáo dục tiếng Việt, giọng miền Nam, Lv.1–3, cập nhật OTA trong app).",
+    "latestTag":  "v1.0.0",
+    "releasePageUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/tag/v1.0.0",
+    "forceMajorUpdate":  false,
+    "updatedAt":  "2026-12-19T08:44:43Z"
+}

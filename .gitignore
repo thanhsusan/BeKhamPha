@@ -1,0 +1,22 @@
+# Node / Vite
+web/node_modules/
+web/dist/
+web/.voice-cache/
+web/test_*.mp3
+*.log
+
+# Android build artifacts
+android/.gradle/
+android/.kotlin/
+android/build/
+android/app/build/
+android/local.properties
+android/app/src/main/assets/www/index.html
+
+# Generated local release copies (APK uploaded to GitHub Releases; remote/ tracks OTA HTML)
+releases/*.apk
+releases/*.html
+
+# OS noise
+Thumbs.db
+.DS_Store

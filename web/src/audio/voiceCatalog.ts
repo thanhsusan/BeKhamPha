@@ -1,0 +1,111 @@
+import { VIETNAMESE_LETTERS, WORD_PUZZLES } from '../data/vietnameseLetters';
+import { VIETNAMESE_NUMBERS } from '../data/mathLogicData';
+import { BONDING_CARDS } from '../data/familyData';
+
+export interface VoiceClipSpec {
+  id: string;
+  text: string;
+}
+
+const CORE_PROMPTS: VoiceClipSpec[] = [
+  { id: 'home_welcome', text: 'Chào con nha! Mình chơi chút xíu hông?' },
+  { id: 'home_sun', text: 'Ông mặt trời chào con nè!' },
+
+  { id: 'town_intro', text: 'Thành phố Xe cộ nè!' },
+  { id: 'town_night', text: 'Trời tối rồi, bật đèn xe nha!' },
+  { id: 'town_day', text: 'Trời sáng rồi nè!' },
+  { id: 'town_rain', text: 'Mưa rơi mát quá!' },
+  { id: 'town_rocket', text: 'Ba, hai, một, phóng!' },
+  { id: 'town_train', text: 'Tu tu! Tàu chạy nha!' },
+  { id: 'town_fire', text: 'Có lửa nè, xịt nước lẹ!' },
+  { id: 'town_fire_done', text: 'Dập tắt rồi! Giỏi quá!' },
+  { id: 'town_crate_ok', text: 'Thêm một thùng rồi nè!' },
+  { id: 'town_mission_done', text: 'Xếp xong rồi, giỏi quá trời!' },
+
+  { id: 'dino_intro', text: 'Thung lũng Khủng Long nè!' },
+  { id: 'dino_tree', text: 'Rung cây táo rơi nè!' },
+  { id: 'dino_egg_tap', text: 'Cộc cộc! Chạm nữa nha!' },
+  { id: 'dino_trex', text: 'Khủng long bạo chúa!' },
+  { id: 'dino_longneck', text: 'Khủng long cổ dài!' },
+  { id: 'dino_triceratops', text: 'Khủng long ba sừng!' },
+  { id: 'dino_puppy', text: 'Cún con gâu gâu!' },
+  { id: 'dino_elephant', text: 'Voi con vòi dài!' },
+  { id: 'dino_yummy', text: 'Ngon quá! Cảm ơn con nha!' },
+  { id: 'dino_music_intro', text: 'Gõ đá nhạc chơi nha!' },
+  { id: 'dino_volcano', text: 'Bùm! Phun sao lấp lánh!' },
+  { id: 'dino_quiz_trex', text: 'Tìm bạn Khủng long bạo chúa nha!' },
+  { id: 'dino_quiz_longneck', text: 'Tìm bạn Khủng long cổ dài nha!' },
+  { id: 'dino_quiz_triceratops', text: 'Tìm bạn Khủng long ba sừng nha!' },
+  { id: 'dino_quiz_puppy', text: 'Tìm bạn Cún con gâu gâu nha!' },
+  { id: 'dino_quiz_elephant', text: 'Tìm bạn Voi con vòi dài nha!' },
+
+  { id: 'letters_intro', text: 'Vườn Chữ Cái nè!' },
+  { id: 'letters_trace_intro', text: 'Kéo xe chạy theo nét đứt nha!' },
+  { id: 'letters_trace_next', text: 'Giỏi lắm! Nét tiếp theo nha!' },
+  { id: 'letters_word_intro', text: 'Kéo chữ vào ô trống nha!' },
+
+  { id: 'math_count_intro', text: 'Chạm đếm đồ chơi rồi chọn số nha!' },
+  { id: 'math_balance_intro', text: 'Kéo quả cân cho thăng bằng nha!' },
+  { id: 'math_balance_done', text: 'Cân bằng rồi! Giỏi quá!' },
+  { id: 'math_add_intro', text: 'Đếm hết có mấy chiếc xe nè?' },
+  { id: 'math_sub_intro', text: 'Chạm bể bóng bay rồi đếm nha!' },
+  { id: 'math_compare_intro', text: 'Bên nào nhiều sao hơn nè?' },
+
+  { id: 'logic_puzzle_intro', text: 'Ghép hình gỗ vô khung nha!' },
+  { id: 'logic_tower_intro', text: 'Xây tháp gỗ cao rồi phá nha!' },
+  { id: 'logic_pattern_intro', text: 'Toa cuối đặt hình nào nè?' },
+  { id: 'logic_sort_intro', text: 'Phân loại vô đúng giỏ nha!' },
+  { id: 'logic_sort_wrong', text: 'Chưa đúng giỏ, thử lại nha!' },
+
+  { id: 'family_cook_intro', text: 'Kéo rau củ vô nồi canh nha!' },
+  { id: 'family_cook_done', text: 'Canh chín thơm rồi! Giỏi quá!' },
+  { id: 'family_chores_flower', text: 'Giữ bình tưới hoa cho Má nha!' },
+  { id: 'family_chores_toys', text: 'Cất đồ chơi vô thùng nha con!' },
+  { id: 'family_chores_water', text: 'Mời Ba Má uống nước mát ạ!' },
+  { id: 'family_emotions_intro', text: 'Hôm nay con thấy sao nè?' },
+  { id: 'family_teddy_hug', text: 'Ôm Gấu ấm quá, Gấu cười rồi!' },
+  { id: 'family_breath', text: 'Hít sâu vô, thở ra nhẹ nè!' },
+
+  { id: 'emo_happy', text: 'Vui quá trời luôn!' },
+  { id: 'emo_sad', text: 'Buồn thì ôm Má hay Gấu nha con.' },
+  { id: 'emo_angry', text: 'Giận thì hít thở sâu cho êm nha.' },
+  { id: 'emo_surprised', text: 'Oa! Ngạc nhiên quá chừng!' },
+  { id: 'emo_loved', text: 'Cả nhà thương con lắm!' },
+
+  { id: 'praise_1', text: 'Hoan hô! Con giỏi quá trời!' },
+  { id: 'praise_2', text: 'Hay quá con yêu ơi!' },
+  { id: 'praise_3', text: 'Xuất sắc luôn nè!' },
+  { id: 'praise_4', text: 'Đúng rồi! Thông minh quá!' },
+  { id: 'praise_5', text: 'Chính xác! Tặng con ngôi sao nha!' },
+  { id: 'praise_6', text: 'Giỏi quá! Ba Má tự hào lắm!' },
+  { id: 'level_up', text: 'Hoan hô! Con lên cấp mới rồi nè!' },
+
+  { id: 'try_1', text: 'Gần đúng rồi, thử lại nha con!' },
+  { id: 'try_2', text: 'Không sao đâu, xem lại chút nha!' },
+  { id: 'try_3', text: 'Chưa đúng rồi, chọn lại nha!' },
+
+  { id: 'rest_lullaby', text: 'Tới giờ cho mắt nghỉ rồi, ra ôm Ba Má nha con!' },
+];
+
+export const VOICE_CATALOG: VoiceClipSpec[] = [
+  ...VIETNAMESE_LETTERS.map((entry, idx) => ({
+    id: `letter_${idx}`,
+    text: `${entry.spokenName}. ${entry.word}.`,
+  })),
+  ...WORD_PUZZLES.map((p, idx) => ({
+    id: `word_${idx}`,
+    text: `${p.spokenWord}.`,
+  })),
+  ...VIETNAMESE_NUMBERS.map((label, idx) => ({
+    id: `num_${idx}`,
+    text: label,
+  })),
+  ...BONDING_CARDS.map((card, idx) => ({
+    id: `bonding_${idx}`,
+    text: card.prompt
+      .replace(/\{name\}/g, 'Con')
+      .replace(/\{dad\}/g, 'Ba')
+      .replace(/\{mom\}/g, 'Má'),
+  })),
+  ...CORE_PROMPTS,
+];

@@ -1,0 +1,151 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import { VIETNAMESE_LETTERS, WORD_PUZZLES } from '../data/vietnameseLetters';
+import {
+  generateAddSubTask,
+  generateBalanceTask,
+  generateCompareTask,
+  generateCountTask,
+  generatePatternTask,
+  generateSortTask,
+  PUZZLE_BLUEPRINTS,
+} from '../data/mathLogicData';
+import { BONDING_CARDS, EMOTION_CARDS } from '../data/familyData';
+import { VOICE_CATALOG } from '../audio/voiceCatalog';
+import { VOICE_CLIPS } from '../audio/voiceClips.generated';
+import { store } from '../state/store';
+
+function hasSubsetSum(nums: number[], target: number): boolean {
+  const dp = new Set<number>([0]);
+  for (const n of nums) {
+    for (const prev of Array.from(dp)) {
+      dp.add(prev + n);
+    }
+  }
+  return dp.has(target);
+}
+
+describe('Vietnamese Curriculum & Letters', () => {
+  it('contains all 29 Vietnamese alphabet letters with valid strokes', () => {
+    expect(VIETNAMESE_LETTERS.length).toBe(29);
+    const seen = new Set<string>();
+    for (const item of VIETNAMESE_LETTERS) {
+      expect(seen.has(item.letter)).toBe(false);
+      seen.add(item.letter);
+      expect(item.spokenName.length).toBeGreaterThan(2);
+      expect(item.word.length).toBeGreaterThan(1);
+      expect(item.sentence.length).toBeGreaterThan(4);
+      expect(item.strokes.length).toBeGreaterThan(0);
+      for (const stroke of item.strokes) {
+        expect(stroke.length).toBeGreaterThanOrEqual(2);
+        for (const [x, y] of stroke) {
+          expect(x).toBeGreaterThanOrEqual(0);
+          expect(x).toBeLessThanOrEqual(1);
+          expect(y).toBeGreaterThanOrEqual(0);
+          expect(y).toBeLessThanOrEqual(1);
+        }
+      }
+    }
+  });
+
+  it('contains 16 valid Vietnamese word puzzles', () => {
+    expect(WORD_PUZZLES.length).toBe(16);
+    for (const p of WORD_PUZZLES) {
+      expect(p.letters.join('')).toBe(p.word);
+      expect(p.spokenWord.length).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe('Math & Logic Generators', () => {
+  it('generates valid counting, balance, add/sub, compare, pattern, and sort tasks across levels 1-3', () => {
+    for (const age of ['3-4', '5-6'] as const) {
+      for (const level of [1, 2, 3] as const) {
+        for (let i = 0; i < 30; i++) {
+          const c = generateCountTask(age, level);
+          expect(c.count).toBeGreaterThanOrEqual(1);
+          expect(c.options).toContain(c.count);
+          expect(c.options.length).toBe(level === 1 ? 3 : 4);
+
+          const b = generateBalanceTask(age, level);
+          expect(b.target).toBeGreaterThan(0);
+          expect(hasSubsetSum(b.weights, b.target)).toBe(true);
+
+          const a = generateAddSubTask(age, level);
+          expect(a.answer).toBeGreaterThanOrEqual(0);
+          expect(a.options).toContain(a.answer);
+          expect(a.options.length).toBe(level === 1 ? 3 : 4);
+
+          const cmp = generateCompareTask(age, level);
+          expect(['>', '<', '=']).toContain(cmp.answer);
+
+          const pat = generatePatternTask(age, level);
+          expect(pat.sequence.length).toBeGreaterThanOrEqual(4);
+          expect(pat.options.length).toBe(level === 3 ? 4 : 3);
+          expect(pat.options.some((o) => o.shape === pat.answer.shape && o.color === pat.answer.color)).toBe(true);
+        }
+      }
+    }
+
+    expect(generateSortTask(1).length).toBe(3);
+    expect(generateSortTask(2).length).toBe(4);
+    expect(generateSortTask(3).length).toBe(6);
+    expect(PUZZLE_BLUEPRINTS.length).toBe(6);
+  });
+});
+
+describe('Family Bonding & Store', () => {
+  beforeEach(() => {
+    store.resetProgress();
+    store.update({ childName: 'Minh Khang', dadLabel: 'Ba', momLabel: 'Má' });
+  });
+
+  it('interpolates childName, dadLabel, momLabel in prompts and tracks stars', () => {
+    expect(BONDING_CARDS.length).toBe(12);
+    expect(EMOTION_CARDS.length).toBe(5);
+    const formatted = store.formatPrompt('Chào {name}, hãy ôm {dad} và {mom} nhé!');
+    expect(formatted).toBe('Chào Minh Khang, hãy ôm Ba và Má nhé!');
+
+    store.addStars('town', 2);
+    store.addStars('family', 3);
+    expect(store.getTotalStars()).toBe(5);
+
+    store.markLetterTraced('Ă');
+    store.markLetterTraced('Ă');
+    expect(store.getState().tracedLetters).toEqual(['Ă']);
+
+    expect(store.getState().musicEnabled).toBe(true);
+    expect(store.getState().musicVolume).toBeGreaterThan(0);
+    expect(store.getState().voiceMode).toBe('parent_priority');
+    expect(store.getState().voiceChatter).toBe('minimal');
+
+    store.update({ musicEnabled: false, musicVolume: 0.25, voiceMode: 'recorded_only' });
+    expect(store.getState().musicEnabled).toBe(false);
+    expect(store.getState().musicVolume).toBe(0.25);
+    expect(store.getState().voiceEnabled).toBe(false);
+    expect(store.getState().parentVoiceEnabled).toBe(true);
+
+    store.setWorldLevel('math', 1);
+    const w1 = store.recordWorldWin('math', 1);
+    const w2 = store.recordWorldWin('math', 1);
+    const w3 = store.recordWorldWin('math', 1);
+    expect(w1.leveledUp).toBe(false);
+    expect(w2.leveledUp).toBe(false);
+    expect(w3.leveledUp).toBe(true);
+    expect(w3.newLevel).toBe(2);
+    expect(store.getWorldLevel('math')).toBe(2);
+
+    store.setParentSlotEnabled('praise_2', false);
+    expect(store.isParentSlotEnabled('praise_2')).toBe(false);
+    expect(store.isParentSlotEnabled('praise')).toBe(true);
+  });
+
+  it('bundles valid base64 MP3 Vietnamese voice clips for every catalog entry', () => {
+    expect(VOICE_CATALOG.length).toBeGreaterThanOrEqual(120);
+    for (const item of VOICE_CATALOG) {
+      const uri = VOICE_CLIPS[item.id];
+      expect(typeof uri).toBe('string');
+      expect(uri.startsWith('data:audio/mpeg;base64,')).toBe(true);
+      expect(uri.length).toBeGreaterThan(500);
+    }
+  });
+});

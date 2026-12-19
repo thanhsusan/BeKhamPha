@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Cute Bibo Green Dino Silhouette + Golden Star -->
+    <path
+        android:fillColor="#6BCB77"
+        android:strokeColor="#3B312B"
+        android:strokeWidth="2.5"
+        android:pathData="M34,64 C34,47 43,36 56,36 C68,36 76,45 76,57 C76,69 68,78 54,78 C42,78 34,73 34,64 Z" />
+    <path
+        android:fillColor="#FFD166"
+        android:strokeColor="#3B312B"
+        android:strokeWidth="2"
+        android:pathData="M41,38 C45,27 65,27 69,38 Z" />
+    <path
+        android:fillColor="#3B312B"
+        android:pathData="M50,49a2.8,2.8 0 1,1 5.6,0a2.8,2.8 0 1,1 -5.6,0" />
+    <path
+        android:fillColor="#3B312B"
+        android:pathData="M62,49a2.8,2.8 0 1,1 5.6,0a2.8,2.8 0 1,1 -5.6,0" />
+    <path
+        android:fillColor="#FFB703"
+        android:strokeColor="#3B312B"
+        android:strokeWidth="1.8"
+        android:pathData="M78,22 L81,28 L88,29 L83,34 L84,41 L78,37 L72,41 L73,34 L68,29 L75,28 Z" />
+</vector>
