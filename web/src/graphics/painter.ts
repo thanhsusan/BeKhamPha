@@ -136,6 +136,11 @@ export function drawWoodBlock(
   ctx.fillStyle = 'rgba(0,0,0,0.12)';
   roundRectPath(ctx, -w / 2 + 4, h / 2 - Math.min(10, h * 0.2), w - 8, Math.min(8, h * 0.16), 4);
   ctx.fill();
+  // Subtle wooden inner bevel line
+  ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+  ctx.lineWidth = 2;
+  roundRectPath(ctx, -w / 2 + 6, -h / 2 + 6, w - 12, h - 12, Math.max(4, radius - 5));
+  ctx.stroke();
 
   roundRectPath(ctx, -w / 2, -h / 2, w, h, radius);
   ctx.lineWidth = 3;
@@ -1282,6 +1287,26 @@ export function drawSoupPot(
   ctx.strokeStyle = INK;
   ctx.lineWidth = 3.2;
 
+  drawContactShadow(ctx, 0, 50, 54, 9, 0.18);
+
+  // Rising warm curling steam ribbons
+  if (bubbling) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    for (let i = -1; i <= 1; i++) {
+      const sx = i * 20;
+      const lift = (time * 24 + (i + 1) * 14) % 34;
+      ctx.globalAlpha = Math.max(0.15, 1 - lift / 36);
+      ctx.beginPath();
+      ctx.moveTo(sx, -28 - lift * 0.5);
+      ctx.quadraticCurveTo(sx + Math.sin(time * 4 + i) * 9, -40 - lift * 0.7, sx - i * 4, -52 - lift);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   ctx.fillStyle = '#D9534F';
   roundRectPath(ctx, -64, -12, 16, 14, 6);
   ctx.fill();
@@ -1294,6 +1319,10 @@ export function drawSoupPot(
   roundRectPath(ctx, -52, -18, 104, 64, 18);
   ctx.fill();
   ctx.stroke();
+  // Specular ceramic pot shine
+  ctx.fillStyle = 'rgba(255,255,255,0.28)';
+  roundRectPath(ctx, -40, -6, 14, 38, 7);
+  ctx.fill();
 
   ctx.fillStyle = '#FFD166';
   ctx.beginPath();
@@ -1302,6 +1331,14 @@ export function drawSoupPot(
   ctx.stroke();
 
   if (bubbling) {
+    ctx.fillStyle = '#6BCB77';
+    ctx.beginPath();
+    ctx.arc(-14, -17, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#FB8500';
+    ctx.beginPath();
+    ctx.arc(16, -15, 3.5, 0, Math.PI * 2);
+    ctx.fill();
     ctx.fillStyle = '#FFF9EE';
     for (let i = 0; i < 3; i++) {
       const bx = -22 + i * 22;
@@ -1344,12 +1381,25 @@ export function drawFoodVeggie(
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+    // Carrot ridge marks & highlight
+    ctx.strokeStyle = 'rgba(181, 80, 0, 0.45)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-8, -4);
+    ctx.lineTo(2, -4);
+    ctx.moveTo(-2, 7);
+    ctx.lineTo(5, 7);
+    ctx.stroke();
   } else if (kind === 'tomato') {
     ctx.fillStyle = '#F25444';
     ctx.beginPath();
     ctx.arc(0, 2, 22, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.46)';
+    ctx.beginPath();
+    ctx.ellipse(-8, -5, 5, 8, -0.45, 0, Math.PI * 2);
+    ctx.fill();
     ctx.fillStyle = '#52B788';
     ctx.beginPath();
     ctx.moveTo(-8, -16);
@@ -1371,12 +1421,31 @@ export function drawFoodVeggie(
     ctx.arc(0, -14, 13, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
+    ctx.fillStyle = '#6BCB77';
+    ctx.beginPath();
+    ctx.arc(-4, -17, 4, 0, Math.PI * 2);
+    ctx.arc(8, -6, 3.5, 0, Math.PI * 2);
+    ctx.fill();
   } else if (kind === 'corn') {
     ctx.fillStyle = '#FFD166';
     ctx.beginPath();
     ctx.ellipse(0, 0, 14, 22, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
+    ctx.strokeStyle = 'rgba(224,122,34,0.42)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-10, -8);
+    ctx.lineTo(10, -8);
+    ctx.moveTo(-12, 0);
+    ctx.lineTo(12, 0);
+    ctx.moveTo(-4, -18);
+    ctx.lineTo(-4, 16);
+    ctx.moveTo(4, -18);
+    ctx.lineTo(4, 16);
+    ctx.stroke();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.8;
     ctx.fillStyle = '#6BCB77';
     ctx.beginPath();
     ctx.ellipse(-10, 8, 7, 16, -0.3, 0, Math.PI * 2);
@@ -1394,6 +1463,10 @@ export function drawFoodVeggie(
     ctx.arc(2, 0, 10, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.68)';
+    ctx.beginPath();
+    ctx.arc(-1, -4, 3, 0, Math.PI * 2);
+    ctx.fill();
   }
   ctx.restore();
 }
@@ -1417,7 +1490,7 @@ export function drawWateringCan(
   ctx.arc(-18, -4, 16, Math.PI * 0.5, Math.PI * 1.5);
   ctx.stroke();
 
-  // Spout
+  // Spout + rose sprinkler head
   ctx.fillStyle = '#5AA9E6';
   ctx.beginPath();
   ctx.moveTo(18, 4);
@@ -1427,12 +1500,20 @@ export function drawWateringCan(
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
+  ctx.fillStyle = '#FFD166';
+  ctx.beginPath();
+  ctx.ellipse(47, -10, 5, 9, 0.55, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
 
-  // Body
+  // Body with specular stripe
   ctx.fillStyle = '#7BDFF2';
   roundRectPath(ctx, -20, -14, 42, 34, 9);
   ctx.fill();
   ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.48)';
+  roundRectPath(ctx, -14, -9, 10, 22, 5);
+  ctx.fill();
   ctx.restore();
 }
 
@@ -1449,22 +1530,54 @@ export function drawTeddyBear(
   ctx.strokeStyle = INK;
   ctx.lineWidth = 3;
 
+  drawContactShadow(ctx, 0, 40, 26, 6, 0.14);
+
   ctx.fillStyle = '#C98A5B';
   ctx.beginPath();
   ctx.arc(-18, -32, 9, 0, Math.PI * 2);
   ctx.arc(18, -32, 9, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
+  ctx.fillStyle = '#F3D5B5';
+  ctx.beginPath();
+  ctx.arc(-18, -32, 4.5, 0, Math.PI * 2);
+  ctx.arc(18, -32, 4.5, 0, Math.PI * 2);
+  ctx.fill();
 
+  ctx.fillStyle = '#C98A5B';
   ctx.beginPath();
   ctx.ellipse(0, 14, 24, 24, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
+  // Cozy cream belly patch
+  ctx.fillStyle = '#F3D5B5';
+  ctx.beginPath();
+  ctx.ellipse(0, 16, 13, 14, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // Satin red bow tie
+  ctx.fillStyle = '#F26B5B';
+  ctx.beginPath();
+  ctx.moveTo(0, 2);
+  ctx.lineTo(-10, -4);
+  ctx.lineTo(-10, 8);
+  ctx.closePath();
+  ctx.moveTo(0, 2);
+  ctx.lineTo(10, -4);
+  ctx.lineTo(10, 8);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
 
+  ctx.fillStyle = '#C98A5B';
   ctx.beginPath();
   ctx.arc(0, -16, 22, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
+  ctx.fillStyle = 'rgba(242,107,91,0.34)';
+  ctx.beginPath();
+  ctx.arc(-12, -13, 4.5, 0, Math.PI * 2);
+  ctx.arc(12, -13, 4.5, 0, Math.PI * 2);
+  ctx.fill();
 
   ctx.fillStyle = '#F3D5B5';
   ctx.beginPath();

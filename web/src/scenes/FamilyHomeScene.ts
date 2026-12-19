@@ -540,6 +540,18 @@ export class FamilyHomeScene implements Scene {
     ctx.lineTo(640, 515 - stemH);
     ctx.stroke();
 
+    // Sprouting green leaves as flower grows
+    if (this.flowerGrowth > 0.2) {
+      ctx.fillStyle = '#6BCB77';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.ellipse(620, 515 - stemH * 0.45, 20, 9, -0.45, 0, Math.PI * 2);
+      ctx.ellipse(660, 515 - stemH * 0.62, 20, 9, 0.45, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
     const petalScale = 0.35 + this.flowerGrowth * 0.9;
     ctx.translate(640, 515 - stemH);
     ctx.scale(petalScale, petalScale);
@@ -547,7 +559,7 @@ export class FamilyHomeScene implements Scene {
     ctx.lineWidth = 3;
     for (let i = 0; i < 6; i++) {
       const a = (Math.PI * 2 * i) / 6 + time * 0.5;
-      ctx.fillStyle = '#FF758F';
+      ctx.fillStyle = i % 2 === 0 ? '#FF758F' : '#FF9EBB';
       ctx.beginPath();
       ctx.arc(Math.cos(a) * 24, Math.sin(a) * 24, 15, 0, Math.PI * 2);
       ctx.fill();
@@ -560,7 +572,33 @@ export class FamilyHomeScene implements Scene {
     ctx.stroke();
     ctx.restore();
 
+    // Visiting fluttering butterfly when flower blooms!
+    if (this.flowerGrowth >= 0.85) {
+      ctx.save();
+      const bfx = 640 + Math.cos(time * 2.2) * 78;
+      const bfy = 515 - stemH - 22 + Math.sin(time * 4.2) * 18;
+      const flap = 0.4 + Math.abs(Math.sin(time * 11)) * 0.7;
+      ctx.translate(bfx, bfy);
+      ctx.fillStyle = '#FFD166';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(-7, -2, 9 * flap, 11, -0.35, 0, Math.PI * 2);
+      ctx.ellipse(7, -2, 9 * flap, 11, 0.35, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Terracotta flower pot with rich soil mound & lip rim
     ctx.save();
+    ctx.fillStyle = '#6C4A2C';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.ellipse(640, 515, 58, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
     ctx.fillStyle = '#D97B48';
     ctx.strokeStyle = INK;
     ctx.lineWidth = 3.2;
@@ -572,6 +610,7 @@ export class FamilyHomeScene implements Scene {
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+    drawRoundedCard(ctx, 566, 504, 148, 22, 9, '#E6915E', INK, 0);
     ctx.restore();
   }
 
@@ -630,6 +669,11 @@ export class FamilyHomeScene implements Scene {
       : 0.35;
     const rad = 46 + breathWave * 42;
     ctx.save();
+    // Layered serene lotus breathing rings
+    ctx.fillStyle = 'rgba(78, 205, 196, 0.22)';
+    ctx.beginPath();
+    ctx.arc(880, 420, rad + 22, 0, Math.PI * 2);
+    ctx.fill();
     ctx.fillStyle = 'rgba(78, 205, 196, 0.45)';
     ctx.strokeStyle = '#2A9D8F';
     ctx.lineWidth = 4;
@@ -637,6 +681,10 @@ export class FamilyHomeScene implements Scene {
     ctx.arc(880, 420, rad, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+    ctx.beginPath();
+    ctx.arc(880, 420, rad * 0.45, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
 
     const breathLabel = !this.breathingActive
@@ -658,6 +706,17 @@ export class FamilyHomeScene implements Scene {
     const st = store.getState();
 
     drawRoundedCard(ctx, 210, 126, 860, 392, 32, '#FFFDF9', INK, 7);
+    // Warm postcard heart stamps in corners
+    ctx.save();
+    ctx.fillStyle = 'rgba(242, 107, 91, 0.28)';
+    for (const [hx, hy] of [[248, 152], [1032, 152], [248, 476], [1032, 476]]) {
+      ctx.save();
+      ctx.translate(hx, hy);
+      drawHeartPath(ctx, 18);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
 
     drawFamilyMember(ctx, 'dad', 490, 232, 1.05, true, time);
     drawFamilyMember(ctx, 'boy', 640, 246, 0.96, true, time);

@@ -566,16 +566,43 @@ export class VietnameseLettersScene implements Scene {
     }
     ctx.restore();
 
-    for (const p of this.paintedPoints) {
-      ctx.fillStyle = p.color;
+    // Checkered Finish Flag at end of current stroke
+    if (curStroke && curStroke.length >= 2) {
+      const endPt = this.traceToScreen(curStroke[curStroke.length - 1]);
+      ctx.save();
+      ctx.translate(endPt.x, endPt.y - 16);
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.arc(p.x, p.y, 13, 0, Math.PI * 2);
+      ctx.moveTo(0, 16);
+      ctx.lineTo(0, -14);
+      ctx.stroke();
+      ctx.fillStyle = '#6BCB77';
+      roundRectPath(ctx, 0, -14, 18, 12, 3);
       ctx.fill();
+      ctx.stroke();
+      ctx.restore();
     }
 
-    // Mini toy car guide
+    // Rainbow glowing paint trail!
+    const rainbow = ['#FF6B6B', '#FFB703', '#FFD166', '#6BCB77', '#4ECDC4', '#5AA9E6', '#9B7EDE'];
+    this.paintedPoints.forEach((p, idx) => {
+      ctx.fillStyle = rainbow[idx % rainbow.length];
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 13.5, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // Mini toy car guide aligned gently along stroke tangent
+    let carAngle = 0;
+    if (curStroke && curStroke.length >= 2) {
+      const p0 = this.traceToScreen(curStroke[Math.min(curStroke.length - 2, this.strokeProgress)]);
+      const p1 = this.traceToScreen(curStroke[Math.min(curStroke.length - 1, this.strokeProgress + 1)]);
+      carAngle = Math.atan2(p1.y - p0.y, p1.x - p0.x);
+    }
     ctx.save();
     ctx.translate(this.carPos.x, this.carPos.y);
+    ctx.rotate(carAngle);
     ctx.fillStyle = '#F26B5B';
     ctx.strokeStyle = INK;
     ctx.lineWidth = 3;
@@ -599,10 +626,19 @@ export class VietnameseLettersScene implements Scene {
 
   private renderWordMode(ctx: CanvasRenderingContext2D, time: number): void {
     const puzzle = this.getCurrentPuzzle();
+    // Progress pill ribbon for Word Puzzles
+    drawRoundedCard(ctx, 180, 146, 128, 36, 14, '#FFFDF7', INK, 2.5);
+    drawCrispText(ctx, `Từ ${this.puzzleIdx + 1}/${this.activePuzzlePool.length}`, 244, 165, {
+      size: 15,
+      weight: 800,
+      font: FONT_DISPLAY,
+      color: '#2A9D8F',
+    });
 
-    drawRoundedCard(ctx, LOGICAL_W / 2 - 140, 142, 280, 150, 26, '#FFFDF9', INK, 5);
-    drawLetterArt(ctx, puzzle.artKey, LOGICAL_W / 2, 204, 90, time);
-    drawCrispText(ctx, puzzle.spokenWord.toUpperCase(), LOGICAL_W / 2, 268, {
+    const celebrateHop = this.wordSlots.every((v) => v !== null) ? -Math.abs(Math.sin(time * 9)) * 12 : 0;
+    drawRoundedCard(ctx, LOGICAL_W / 2 - 140, 142 + celebrateHop, 280, 150, 26, '#FFFDF9', INK, 5);
+    drawLetterArt(ctx, puzzle.artKey, LOGICAL_W / 2, 204 + celebrateHop, 90, time);
+    drawCrispText(ctx, puzzle.spokenWord.toUpperCase(), LOGICAL_W / 2, 268 + celebrateHop, {
       size: 22,
       weight: 800,
       font: FONT_DISPLAY,

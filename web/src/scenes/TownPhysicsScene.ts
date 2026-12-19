@@ -60,6 +60,8 @@ export class TownPhysicsScene implements Scene {
   private level: DifficultyLevel = 1;
   private rocketsLaunched = 0;
   private firesExtinguished = 0;
+  private trafficLight: 'green' | 'yellow' | 'red' = 'green';
+  private rainbowAlpha = 0;
 
   enter(app: GameApp): void {
     this.app = app;
@@ -90,6 +92,8 @@ export class TownPhysicsScene implements Scene {
     this.targetCrates = level === 1 ? 3 : level === 2 ? 4 : 5;
     this.rocketsLaunched = 0;
     this.firesExtinguished = 0;
+    this.trafficLight = 'green';
+    this.rainbowAlpha = 0;
 
     this.sandbox = new PhysicsSandbox({
       gravityY: 1.0,
@@ -249,8 +253,29 @@ export class TownPhysicsScene implements Scene {
       }
     }
 
+    // Rainbow fades in gently when rain cloud waters daytime sky
+    if (this.draggingCloud && !this.isNight) {
+      this.rainbowAlpha = Math.min(1, this.rainbowAlpha + dt * 0.45);
+    } else if (this.isNight) {
+      this.rainbowAlpha = Math.max(0, this.rainbowAlpha - dt * 0.8);
+    } else {
+      this.rainbowAlpha = Math.max(0, this.rainbowAlpha - dt * 0.04);
+    }
+
     if (Math.abs(this.trainBody.velocity.x) > 0.6 && Math.random() < 0.22) {
       this.app.particles.emitSmoke(this.trainBody.position.x + 26, this.trainBody.position.y - 44);
+    }
+    // Interactive traffic light stops or slows the train smoothly!
+    if (this.trafficLight === 'red' && Math.abs(this.trainBody.velocity.x) > 0.2) {
+      Matter.Body.setVelocity(this.trainBody, {
+        x: this.trainBody.velocity.x * 0.82,
+        y: this.trainBody.velocity.y,
+      });
+    } else if (this.trafficLight === 'yellow' && Math.abs(this.trainBody.velocity.x) > 2.2) {
+      Matter.Body.setVelocity(this.trainBody, {
+        x: this.trainBody.velocity.x * 0.94,
+        y: this.trainBody.velocity.y,
+      });
     }
 
     if (this.rocketLaunching) {
@@ -350,6 +375,100 @@ export class TownPhysicsScene implements Scene {
       ctx.restore();
     }
 
+    // Pastel Rainbow Arc after raining in daytime
+    if (this.rainbowAlpha > 0.02) {
+      ctx.save();
+      ctx.globalAlpha = this.rainbowAlpha * 0.65;
+      const rColors = ['#FF6B6B', '#FFB703', '#FFD166', '#6BCB77', '#5AA9E6', '#9B7EDE'];
+      rColors.forEach((col, i) => {
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 11;
+        ctx.beginPath();
+        ctx.arc(640, 590, 390 - i * 11, Math.PI, 0);
+        ctx.stroke();
+      });
+      ctx.restore();
+    }
+
+    // Cozy park trees & white picket fence along the hillside
+    for (const tx of [240, 575, 1055]) {
+      ctx.save();
+      ctx.fillStyle = '#B57D40';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.4;
+      roundRectPath(ctx, tx - 6, 560, 12, 68, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = this.isNight ? '#2D6A4F' : '#52B788';
+      ctx.beginPath();
+      ctx.arc(tx, 548, 28, 0, Math.PI * 2);
+      ctx.arc(tx - 16, 558, 18, 0, Math.PI * 2);
+      ctx.arc(tx + 16, 558, 18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.save();
+    ctx.fillStyle = this.isNight ? '#9FA6B2' : '#FFFDF7';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.6;
+    for (let fx = 285; fx <= 545; fx += 24) {
+      ctx.fillRect(fx, 600, 10, 28);
+      ctx.strokeRect(fx, 600, 10, 28);
+    }
+    ctx.restore();
+
+    // Streetlamps with warm glowing cones at night
+    for (const lx of [345, 760]) {
+      ctx.save();
+      if (this.isNight) {
+        const cone = ctx.createRadialGradient(lx, 505, 8, lx, 560, 82);
+        cone.addColorStop(0, 'rgba(255, 232, 130, 0.55)');
+        cone.addColorStop(1, 'rgba(255, 232, 130, 0)');
+        ctx.fillStyle = cone;
+        ctx.beginPath();
+        ctx.arc(lx, 545, 80, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#524842';
+      ctx.fillRect(lx - 3, 510, 6, 118);
+      ctx.fillStyle = this.isNight ? '#FFF3B0' : '#E2E8F0';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(lx, 506, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Interactive Traffic Light (tap to toggle Red / Yellow / Green!)
+    ctx.save();
+    ctx.fillStyle = '#524842';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.4;
+    ctx.fillRect(671, 520, 8, 108);
+    drawRoundedCard(ctx, 654, 458, 42, 84, 12, '#3B312B', INK, 3);
+    const tlColors: Array<{ key: 'red' | 'yellow' | 'green'; y: number; on: string; off: string }> = [
+      { key: 'red', y: 476, on: '#FF595E', off: '#5C3A3A' },
+      { key: 'yellow', y: 500, on: '#FFD166', off: '#5E5338' },
+      { key: 'green', y: 524, on: '#6BCB77', off: '#35523A' },
+    ];
+    for (const light of tlColors) {
+      const lit = this.trafficLight === light.key;
+      ctx.fillStyle = lit ? light.on : light.off;
+      ctx.beginPath();
+      ctx.arc(675, light.y, 9, 0, Math.PI * 2);
+      ctx.fill();
+      if (lit) {
+        ctx.fillStyle = 'rgba(255,255,255,0.45)';
+        ctx.beginPath();
+        ctx.arc(672, light.y - 3, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+
     // Rolling hills full-bleed
     ctx.save();
     ctx.fillStyle = this.isNight ? '#2D4F3E' : '#B7E4C7';
@@ -443,6 +562,29 @@ export class TownPhysicsScene implements Scene {
       ctx.stroke();
       ctx.restore();
     }
+    // Mini striped awning on top of warehouse
+    for (let i = 0; i < 6; i++) {
+      ctx.fillStyle = i % 2 === 0 ? '#F26B5B' : '#FFFDF7';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.8;
+      roundRectPath(ctx, 795 + i * 32.5, 444, 32.5, 16, 4);
+      ctx.fill();
+      ctx.stroke();
+    }
+    // Red fire hydrant beside campfire
+    ctx.save();
+    ctx.fillStyle = '#E63946';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.2;
+    roundRectPath(ctx, 976, 594, 14, 24, 5);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(983, 594, 7, Math.PI, 0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
     drawCrispText(ctx, `Kho hàng (${this.deliveredCrates.size}/${this.targetCrates})`, 892, 480, {
       size: 17,
       weight: 800,
@@ -588,6 +730,28 @@ export class TownPhysicsScene implements Scene {
       narration.speak(
         this.isNight ? 'Trời tối rồi, bật đèn xe nha!' : 'Trời sáng rồi nè!',
         { clipId: this.isNight ? 'town_night' : 'town_day', priority: 'chatter' }
+      );
+      return;
+    }
+
+    // Interactive Traffic Light tap (Red = Stop, Yellow = Slow, Green = Go!)
+    if (ev.x >= 646 && ev.x <= 704 && ev.y >= 450 && ev.y <= 550) {
+      this.trafficLight =
+        this.trafficLight === 'green'
+          ? 'yellow'
+          : this.trafficLight === 'yellow'
+            ? 'red'
+            : 'green';
+      soundEngine.playMarimba(this.trafficLight === 'green' ? 5 : this.trafficLight === 'yellow' ? 3 : 1, 0.24);
+      narration.triggerHaptic(12);
+      this.app.particles.burstStars(675, 500, 6);
+      narration.speak(
+        this.trafficLight === 'red'
+          ? 'Đèn đỏ, xe dừng lại nha!'
+          : this.trafficLight === 'yellow'
+            ? 'Đèn vàng, đi chậm thôi!'
+            : 'Đèn xanh, chạy thôi nào!',
+        { interrupt: true, priority: 'essential' }
       );
       return;
     }

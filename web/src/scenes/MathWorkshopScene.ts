@@ -320,6 +320,13 @@ export class MathWorkshopScene implements Scene {
 
   private renderCountMode(ctx: CanvasRenderingContext2D, time: number): void {
     drawRoundedCard(ctx, 180, 128, 920, 338, 30, '#FFFDF9', INK, 6);
+    drawRoundedCard(ctx, 500, 112, 280, 32, 14, '#E3F6ED', '#2A9D8F', 2);
+    drawCrispText(ctx, 'Chạm từng món để đếm số nha!', 640, 129, {
+      size: 14,
+      weight: 800,
+      font: FONT_DISPLAY,
+      color: '#1B4332',
+    });
     this.countItems.forEach((it) => {
       const hop = -Math.sin(it.bounce * Math.PI) * 26;
       const y = it.y + hop;
@@ -384,8 +391,9 @@ export class MathWorkshopScene implements Scene {
   }
 
   private renderBalanceMode(ctx: CanvasRenderingContext2D): void {
-    // Fulcrum triangle stand
+    // Fulcrum triangle stand with sturdy wooden plinth & brass pin
     ctx.save();
+    drawRoundedCard(ctx, 560, 504, 160, 22, 8, '#8D5B32', INK, 3);
     ctx.fillStyle = '#B57D40';
     ctx.strokeStyle = INK;
     ctx.lineWidth = 3.5;
@@ -394,6 +402,11 @@ export class MathWorkshopScene implements Scene {
     ctx.lineTo(590, 508);
     ctx.lineTo(690, 508);
     ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#FFD166';
+    ctx.beginPath();
+    ctx.arc(640, 395, 10, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
     ctx.restore();
@@ -420,8 +433,9 @@ export class MathWorkshopScene implements Scene {
     ctx.restore();
 
     // Live Equation Pill above right pan
-    const eqText =
-      this.rightValues.length > 0
+    const eqText = isLevel
+      ? 'CÂN BẰNG! ★'
+      : this.rightValues.length > 0
         ? `${this.rightValues.join(' + ')} = ${this.rightSum}`
         : 'Đặt cân vào đây';
     drawRoundedCard(
@@ -593,6 +607,9 @@ export class MathWorkshopScene implements Scene {
         ctx.lineWidth = 2.5;
         ctx.strokeStyle = INK;
         ctx.stroke();
+        drawStarPath(ctx, starR * 0.56);
+        ctx.fillStyle = '#FFE599';
+        ctx.fill();
         ctx.restore();
       }
     };

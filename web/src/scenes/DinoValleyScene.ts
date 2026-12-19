@@ -351,6 +351,41 @@ export class DinoValleyScene implements Scene {
     ctx.fill();
     ctx.restore();
 
+    // Prehistoric fern fronds & fluttering butterfly near meadow
+    ctx.save();
+    for (const [fx, dir] of [[36, 1], [1244, -1]] as const) {
+      ctx.save();
+      ctx.translate(fx, 562);
+      ctx.scale(dir, 1);
+      ctx.fillStyle = '#40916C';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.4;
+      for (const ang of [-0.95, -0.5, -0.1]) {
+        ctx.save();
+        ctx.rotate(ang);
+        ctx.beginPath();
+        ctx.ellipse(26, -6, 30, 9, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+    // Gentle fluttering butterfly
+    const bx = 510 + Math.sin(time * 0.9) * 140;
+    const by = 290 + Math.cos(time * 1.9) * 28;
+    const flap = 0.4 + Math.abs(Math.sin(time * 10)) * 0.7;
+    ctx.translate(bx, by);
+    ctx.fillStyle = '#FFADAD';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.ellipse(-6, -2, 8 * flap, 10, -0.35, 0, Math.PI * 2);
+    ctx.ellipse(6, -2, 8 * flap, 10, 0.35, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
     // Grassy Meadow full-bleed with cute daisies & grass tufts
     fillFullGround(ctx, 560, '#8CD790', INK);
     ctx.save();
@@ -513,18 +548,39 @@ export class DinoValleyScene implements Scene {
       ctx.lineWidth = 2.6;
       ctx.fillStyle = meta?.color ?? '#F25444';
       if (meta?.kind === 'apple') {
+        // Stem + glossy red apple + cute leaf
+        ctx.strokeStyle = '#6C4A2C';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(0, -14);
+        ctx.lineTo(2, -23);
+        ctx.stroke();
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.6;
         ctx.beginPath();
         ctx.arc(0, 0, 17, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,0.5)';
+        ctx.beginPath();
+        ctx.ellipse(-6, -5, 4, 7, -0.4, 0, Math.PI * 2);
+        ctx.fill();
         ctx.fillStyle = '#6BCB77';
         ctx.beginPath();
-        ctx.ellipse(6, -16, 7, 4, -0.4, 0, Math.PI * 2);
+        ctx.ellipse(7, -17, 8, 4.5, -0.45, 0, Math.PI * 2);
         ctx.fill();
+        ctx.stroke();
       } else {
+        // Veined emerald leaf
         ctx.beginPath();
-        ctx.ellipse(0, 0, 19, 11, 0.2, 0, Math.PI * 2);
+        ctx.ellipse(0, 0, 20, 11, 0.2, 0, Math.PI * 2);
         ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-14, -3);
+        ctx.lineTo(14, 3);
         ctx.stroke();
       }
       ctx.restore();
@@ -547,6 +603,17 @@ export class DinoValleyScene implements Scene {
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+    ctx.fillStyle = '#4ECDC4';
+    ctx.beginPath();
+    ctx.arc(0, 0, 28, Math.PI * 0.9, Math.PI * 1.5);
+    ctx.lineTo(0, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.48)';
+    ctx.beginPath();
+    ctx.ellipse(-9, -11, 7, 4, -0.5, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
     void FONT_BODY;
   }
@@ -608,12 +675,12 @@ export class DinoValleyScene implements Scene {
       return;
     }
 
-    // Volcano star eruption
-    if (Math.hypot(ev.x - 1010, ev.y - 380) <= 85) {
+    // Volcano star eruption (matched to v1.1.0+ background volcano coords!)
+    if (Math.hypot(ev.x - 1060, ev.y - 385) <= 85) {
       this.volcanoBounce = 1;
       soundEngine.playSuccessFanfare();
-      this.app.particles.burstStars(1010, 290, 16);
-      this.app.particles.burstConfetti(1010, 290, 16);
+      this.app.particles.burstStars(1060, 300, 16);
+      this.app.particles.burstConfetti(1060, 300, 16);
       narration.speak('Bùm! Phun sao lấp lánh!', { clipId: 'dino_volcano', priority: 'chatter' });
       return;
     }

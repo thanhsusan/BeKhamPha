@@ -442,6 +442,17 @@ export class LogicBuilderScene implements Scene {
   private renderPuzzleMode(ctx: CanvasRenderingContext2D): void {
     const bp = this.getBlueprint();
     drawRoundedCard(ctx, 290, 112, 700, 342, 30, '#FFFDF9', INK, 6);
+    // Subtle wooden pegboard dot grid inside blueprint frame
+    ctx.save();
+    ctx.fillStyle = 'rgba(181, 125, 64, 0.16)';
+    for (let px = 330; px <= 950; px += 40) {
+      for (let py = 168; py <= 430; py += 36) {
+        ctx.beginPath();
+        ctx.arc(px, py, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
     drawCrispText(ctx, bp.title, LOGICAL_W / 2, 144, {
       size: 25,
       weight: 800,
@@ -498,6 +509,21 @@ export class LogicBuilderScene implements Scene {
       font: FONT_BODY,
       color: this.towerGoalAwarded ? '#2A9D8F' : '#6D5D52',
     });
+    // Ruler scale ticks along meter card
+    ctx.save();
+    ctx.strokeStyle = '#B5A89B';
+    ctx.lineWidth = 2;
+    for (let cm = 10; cm <= 50; cm += 10) {
+      const ty = 622 - cm * 6;
+      if (ty > 282 && ty < 572) {
+        ctx.beginPath();
+        ctx.moveTo(1110, ty);
+        ctx.lineTo(1126, ty);
+        ctx.stroke();
+        drawCrispText(ctx, String(cm), 1140, ty, { size: 11, font: FONT_BODY, color: '#8A7B6D', align: 'left' });
+      }
+    }
+    ctx.restore();
     const goalY = Math.max(280, Math.min(565, 622 - goalCm * 6));
     ctx.save();
     ctx.strokeStyle = this.towerGoalAwarded ? '#2A9D8F' : '#F26B5B';
@@ -618,7 +644,11 @@ export class LogicBuilderScene implements Scene {
 
     if (this.subLogic === 'pattern') {
       drawRoundedCard(ctx, 110, 184, 1060, 240, 28, '#FFFDF9', INK, 6);
-      // Railway track
+      // Railway track with wooden sleepers
+      ctx.fillStyle = '#8D5B32';
+      for (let rx = 148; rx <= 1120; rx += 32) {
+        ctx.fillRect(rx, 388, 12, 8);
+      }
       ctx.fillStyle = '#B57D40';
       ctx.fillRect(140, 382, 1000, 10);
 
@@ -670,6 +700,18 @@ export class LogicBuilderScene implements Scene {
       ];
       for (const bk of baskets) {
         drawRoundedCard(ctx, bk.x, 185, 240, 180, 26, bk.bg, INK, 5);
+        // Cute category emblem watermark inside basket
+        ctx.save();
+        ctx.globalAlpha = 0.25;
+        drawLetterArt(
+          ctx,
+          bk.cat === 'sky' ? 'cloud' : bk.cat === 'road' ? 'car' : 'fish',
+          bk.x + 120,
+          302,
+          96,
+          time
+        );
+        ctx.restore();
         drawCrispText(ctx, bk.title, bk.x + 120, 224, {
           size: 23,
           weight: 800,

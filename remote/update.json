@@ -1,16 +1,16 @@
 {
-    "appVersionCode":  2,
-    "appVersionName":  "1.1.0",
-    "minAppVersionCode":  2,
-    "webPatchVersion":  2,
+    "appVersionCode":  3,
+    "appVersionName":  "1.2.0",
+    "minAppVersionCode":  3,
+    "webPatchVersion":  3,
     "webPatchUrl":  "https://raw.githubusercontent.com/thanhsusan/BeKhamPha/main/remote/BeKhamPha-Web.html",
-    "webPatchSha256":  "7728fba250ffd6ae8907dba2526381b245ae4c0fb9367782536e02352c2880d3",
-    "webPatchNotes":  "Be Kham Pha v1.1.0: Nang cap do hoa 2.5D (bong tiep xuc, anh bong cua kinh/xe/trung/khung long/gia dinh, to chim am ap, thung do choi go, bau troi \u0026 thuyen buom, dom dom dem, co dinh muc tieu thap go, rem cua so \u0026 tranh trai tim gia dinh), hieu ung cham song ripple, popup +1 sao \u0026 chuyen canh muot, bieu tuong app Bibo moi, va nhan tab dong Giup Ba Ma / Bo Me.",
-    "apkUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/download/v1.1.0/BeKhamPha-v1.1.0.apk",
-    "apkSha256":  "3d4424107fd27e035a8c679d62c493ffde8796e35b7957825637fe9428b268ba",
-    "apkNotes":  "Be Kham Pha v1.1.0: Nang cap do hoa 2.5D (bong tiep xuc, anh bong cua kinh/xe/trung/khung long/gia dinh, to chim am ap, thung do choi go, bau troi \u0026 thuyen buom, dom dom dem, co dinh muc tieu thap go, rem cua so \u0026 tranh trai tim gia dinh), hieu ung cham song ripple, popup +1 sao \u0026 chuyen canh muot, bieu tuong app Bibo moi, va nhan tab dong Giup Ba Ma / Bo Me.",
-    "latestTag":  "v1.1.0",
-    "releasePageUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/tag/v1.1.0",
+    "webPatchSha256":  "0aaf7178748e5f2fe30c55c589bf96f927c19100bff76a030027d98ab868cd73",
+    "webPatchNotes":  "Bé Khám Phá v1.2.0: Nâng cấp tổng thể cả 6 trò chơi với cơ chế mới (Đèn giao thông Đỏ/Vàng/Xanh \u0026 Cầu vồng sau mưa ở Thành Phố; Tập tô vệt cầu vồng + cờ đích + ô tô quay theo nét \u0026 thẻ Tiến độ từ X/Y; Chạm từng món để đếm + Cân bằng đế đồng \u0026 chữ CÂN BẰNG; Lưới gỗ \u0026 thước cm tháp gỗ + tà vẹt tàu + biểu tượng giỏ phân loại; Bướm bay thăm hoa nở, vòng thở sen \u0026 tem tim bưu thiếp gia đình) cùng chăm chút nét từng vật thể (nồi súp bốc khói, rau củ, bình tưới vòi hoa sen, gấu bông thắt nơ, cá, mèo, gà, ong, đèn ông sao, nhà mái ngói).",
+    "apkUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/download/v1.2.0/BeKhamPha-v1.2.0.apk",
+    "apkSha256":  "937c39ce1843dc0590878ce383d46646412061e93af4291755bb92a726f74d0f",
+    "apkNotes":  "Bé Khám Phá v1.2.0: Nâng cấp tổng thể cả 6 trò chơi với cơ chế mới (Đèn giao thông Đỏ/Vàng/Xanh \u0026 Cầu vồng sau mưa ở Thành Phố; Tập tô vệt cầu vồng + cờ đích + ô tô quay theo nét \u0026 thẻ Tiến độ từ X/Y; Chạm từng món để đếm + Cân bằng đế đồng \u0026 chữ CÂN BẰNG; Lưới gỗ \u0026 thước cm tháp gỗ + tà vẹt tàu + biểu tượng giỏ phân loại; Bướm bay thăm hoa nở, vòng thở sen \u0026 tem tim bưu thiếp gia đình) cùng chăm chút nét từng vật thể (nồi súp bốc khói, rau củ, bình tưới vòi hoa sen, gấu bông thắt nơ, cá, mèo, gà, ong, đèn ông sao, nhà mái ngói).",
+    "latestTag":  "v1.2.0",
+    "releasePageUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/tag/v1.2.0",
     "forceMajorUpdate":  false,
-    "updatedAt":  "2026-12-19T12:10:12Z"
+    "updatedAt":  "2026-12-19T13:03:34Z"
 }
