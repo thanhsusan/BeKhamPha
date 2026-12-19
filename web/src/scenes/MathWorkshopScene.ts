@@ -512,6 +512,11 @@ export class MathWorkshopScene implements Scene {
           ctx.ellipse(0, 0, 22, 28, 0, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
+          // Glossy balloon highlight
+          ctx.fillStyle = 'rgba(255,255,255,0.52)';
+          ctx.beginPath();
+          ctx.ellipse(-7, -10, 5, 9, -0.3, 0, Math.PI * 2);
+          ctx.fill();
           ctx.beginPath();
           ctx.moveTo(0, 28);
           ctx.lineTo(0, 44);

@@ -509,6 +509,24 @@ export class LogicBuilderScene implements Scene {
     ctx.stroke();
     ctx.setLineDash([]);
     ctx.restore();
+    // Goal flag pill on left side of goal line
+    drawRoundedCard(
+      ctx,
+      366,
+      goalY - 15,
+      98,
+      30,
+      12,
+      this.towerGoalAwarded ? '#6BCB77' : '#FFFDF7',
+      this.towerGoalAwarded ? '#2A9D8F' : '#F26B5B',
+      0
+    );
+    drawCrispText(ctx, this.towerGoalAwarded ? 'ĐẠT! ★' : `${goalCm} cm`, 415, goalY, {
+      size: 13,
+      weight: 800,
+      font: FONT_DISPLAY,
+      color: this.towerGoalAwarded ? '#1B4332' : '#E63946',
+    });
 
     // Swinging wrecking ball chain
     if (this.wreckingBall) {

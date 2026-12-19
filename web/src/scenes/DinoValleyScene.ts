@@ -292,10 +292,22 @@ export class DinoValleyScene implements Scene {
     drawSmoothCloud(ctx, 320 + Math.sin(time * 0.4) * 18, 128, 0.85);
     drawSmoothCloud(ctx, 840 + Math.cos(time * 0.35) * 16, 118, 0.9);
 
-    // Friendly Layered Rainbow-Star Volcano (curved storybook mountain)
+    // Distant misty prehistoric ridge for layered depth
     ctx.save();
-    const vScale = 1 + Math.sin(this.volcanoBounce * Math.PI) * 0.08;
-    ctx.translate(1010, 560);
+    ctx.fillStyle = 'rgba(130, 196, 152, 0.5)';
+    ctx.beginPath();
+    ctx.moveTo(-900, 560);
+    ctx.quadraticCurveTo(180, 420, 540, 505);
+    ctx.quadraticCurveTo(860, 385, 1380, 520);
+    ctx.lineTo(LOGICAL_W + 900, 560);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // Friendly Layered Rainbow-Star Volcano positioned cleanly in background behind Puppy/Elephant
+    ctx.save();
+    const vScale = (1 + Math.sin(this.volcanoBounce * Math.PI) * 0.08) * 0.78;
+    ctx.translate(1060, 495);
     ctx.scale(vScale, vScale);
     ctx.fillStyle = '#9C7A5B';
     ctx.strokeStyle = INK;
@@ -339,8 +351,29 @@ export class DinoValleyScene implements Scene {
     ctx.fill();
     ctx.restore();
 
-    // Grassy Meadow full-bleed
+    // Grassy Meadow full-bleed with cute daisies & grass tufts
     fillFullGround(ctx, 560, '#8CD790', INK);
+    ctx.save();
+    for (const [fx, fy, petal] of [
+      [285, 588, '#FFFFFF'],
+      [475, 594, '#FFD166'],
+      [660, 584, '#FFFFFF'],
+      [855, 592, '#FFADAD'],
+      [1155, 590, '#FFFFFF'],
+    ] as const) {
+      ctx.fillStyle = petal;
+      for (let i = 0; i < 5; i++) {
+        const a = (Math.PI * 2 * i) / 5;
+        ctx.beginPath();
+        ctx.arc(fx + Math.cos(a) * 5, fy + Math.sin(a) * 5, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#FFB703';
+      ctx.beginPath();
+      ctx.arc(fx, fy, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
 
     // Interactive Fruit Tree on left with crisp badge pill
     ctx.save();

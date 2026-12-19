@@ -8,7 +8,9 @@ export type ParticleKind =
   | 'flame'
   | 'sparkle'
   | 'bubble'
-  | 'rain';
+  | 'rain'
+  | 'ripple'
+  | 'floatText';
 
 export interface Particle {
   x: number;
@@ -24,6 +26,7 @@ export interface Particle {
   vRot: number;
   gravity: number;
   kind: ParticleKind;
+  text?: string;
 }
 
 const CONFETTI_COLORS = ['#FF6B6B', '#FFD166', '#4ECDC4', '#5AA9E6', '#9B7EDE', '#6BCB77'];
@@ -164,6 +167,39 @@ export class ParticleSystem {
     });
   }
 
+  emitRipple(x: number, y: number, color = 'rgba(255, 183, 3, 0.72)'): void {
+    this.spawn({
+      x,
+      y,
+      vx: 0,
+      vy: 0,
+      size: 16,
+      color,
+      maxLife: 0.42,
+      gravity: 0,
+      vRot: 0,
+      rotation: 0,
+      kind: 'ripple',
+    });
+  }
+
+  emitFloatingText(x: number, y: number, text: string, color = '#FFB703'): void {
+    this.spawn({
+      x,
+      y,
+      vx: 0,
+      vy: -68,
+      size: 28,
+      color,
+      maxLife: 1.05,
+      gravity: 0,
+      vRot: 0,
+      rotation: 0,
+      kind: 'floatText',
+      text,
+    });
+  }
+
   update(dt: number): void {
     for (let i = this.items.length - 1; i >= 0; i--) {
       const p = this.items[i];
@@ -215,6 +251,27 @@ export class ParticleSystem {
         ctx.beginPath();
         ctx.arc(0, 0, p.size * 0.7, 0, Math.PI * 2);
         ctx.stroke();
+      } else if (p.kind === 'ripple') {
+        const progress = p.life / p.maxLife;
+        const r = p.size + progress * 34;
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = Math.max(1.2, 4 * (1 - progress));
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (p.kind === 'floatText' && p.text) {
+        const progress = p.life / p.maxLife;
+        const sc = progress < 0.18 ? 0.7 + (progress / 0.18) * 0.45 : 1.05;
+        ctx.scale(sc, sc);
+        ctx.font = "800 28px 'Baloo 2', 'Nunito', sans-serif";
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = '#3B312B';
+        ctx.strokeText(p.text, 0, 0);
+        ctx.fillStyle = p.color;
+        ctx.fillText(p.text, 0, 0);
       } else {
         ctx.fillStyle = p.color;
         ctx.beginPath();

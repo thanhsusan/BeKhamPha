@@ -105,6 +105,7 @@ export class HomeHubScene implements Scene {
   title = 'Đảo Khám Phá';
   private app!: GameApp;
   private sunScale = 1;
+  private balloonBounce = 0;
   private cardPulse = new Map<WorldId, number>();
   private hasGreeted = false;
 
@@ -136,6 +137,9 @@ export class HomeHubScene implements Scene {
     if (this.sunScale > 1) {
       this.sunScale = Math.max(1, this.sunScale - dt * 2.2);
     }
+    if (this.balloonBounce > 0) {
+      this.balloonBounce = Math.max(0, this.balloonBounce - dt * 2.4);
+    }
     for (const [k, v] of this.cardPulse.entries()) {
       const nv = Math.max(0, v - dt * 3);
       if (nv === 0) this.cardPulse.delete(k);
@@ -150,14 +154,57 @@ export class HomeHubScene implements Scene {
     drawSmoothCloud(ctx, ((time * 15) % (LOGICAL_W + 300)) - 150, 78, 1.05);
     drawSmoothCloud(ctx, ((time * 10 + 520) % (LOGICAL_W + 300)) - 150, 108, 0.8);
     drawSmoothCloud(ctx, ((time * 13 + 940) % (LOGICAL_W + 300)) - 150, 68, 0.92);
-    this.drawHotAirBalloon(ctx, 1218, 152 + Math.sin(time * 0.9) * 12, time);
+    this.drawHotAirBalloon(
+      ctx,
+      1218,
+      152 + Math.sin(time * 0.9) * 12 - Math.sin(this.balloonBounce * Math.PI) * 32,
+      time
+    );
     this.drawTinyBird(ctx, ((time * 32 + 200) % (LOGICAL_W + 140)) - 70, 142, time);
     this.drawTinyBird(ctx, ((time * 26 + 760) % (LOGICAL_W + 140)) - 70, 132, time + 1.4);
 
     // Interactive Smiling Sun
     this.drawSun(ctx, 106, 78, time);
 
-    // Gentle full-bleed Ocean Waves at bottom
+    // Distant soft pastel hills near the ocean horizon
+    ctx.save();
+    ctx.fillStyle = 'rgba(183, 228, 199, 0.55)';
+    ctx.beginPath();
+    ctx.moveTo(-900, LOGICAL_H - 58);
+    ctx.quadraticCurveTo(220, LOGICAL_H - 135, 520, LOGICAL_H - 64);
+    ctx.quadraticCurveTo(880, LOGICAL_H - 140, 1380, LOGICAL_H - 62);
+    ctx.lineTo(LOGICAL_W + 900, LOGICAL_H);
+    ctx.lineTo(-900, LOGICAL_H);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // Gentle full-bleed Ocean Waves at bottom + tiny drifting paper sailboat
+    const boatX = ((time * 24 + 340) % (LOGICAL_W + 180)) - 90;
+    const boatY = LOGICAL_H - 66 + Math.sin(boatX * 0.018 + time * 2.1) * 6;
+    ctx.save();
+    ctx.translate(boatX, boatY);
+    ctx.rotate(Math.cos(boatX * 0.018 + time * 2.1) * 0.08);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, -24);
+    ctx.lineTo(14, -4);
+    ctx.lineTo(0, -4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#F26B5B';
+    ctx.beginPath();
+    ctx.moveTo(-16, -2);
+    ctx.lineTo(18, -2);
+    ctx.lineTo(12, 8);
+    ctx.lineTo(-10, 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
     ctx.save();
     ctx.fillStyle = '#97D7EC';
     ctx.beginPath();
@@ -450,6 +497,14 @@ export class HomeHubScene implements Scene {
         interrupt: true,
         priority: 'chatter',
       });
+      return;
+    }
+
+    if (Math.hypot(ev.x - 1218, ev.y - 152) <= 44) {
+      this.balloonBounce = 1;
+      soundEngine.playMarimba(4, 0.24);
+      this.app.particles.burstConfetti(1218, 138, 12);
+      narration.triggerHaptic(12);
       return;
     }
 

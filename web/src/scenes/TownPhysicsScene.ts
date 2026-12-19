@@ -249,6 +249,10 @@ export class TownPhysicsScene implements Scene {
       }
     }
 
+    if (Math.abs(this.trainBody.velocity.x) > 0.6 && Math.random() < 0.22) {
+      this.app.particles.emitSmoke(this.trainBody.position.x + 26, this.trainBody.position.y - 44);
+    }
+
     if (this.rocketLaunching) {
       this.rocketVelY -= 540 * dt;
       this.rocketY += this.rocketVelY * dt;
@@ -314,16 +318,34 @@ export class TownPhysicsScene implements Scene {
       { x: 690, w: 84, h: 185, c: this.isNight ? '#2E4366' : '#E2F2D5' },
       { x: 785, w: 64, h: 145, c: this.isNight ? '#364B70' : '#EADBF8' },
     ];
+    // Cozy rooftop details & windows
     for (const b of buildings) {
       ctx.save();
       ctx.fillStyle = b.c;
       roundRectPath(ctx, b.x, 560 - b.h, b.w, b.h + 70, 12);
       ctx.fill();
-      // Windows
-      ctx.fillStyle = this.isNight ? '#FFE082' : 'rgba(255,255,255,0.65)';
+      ctx.fillStyle = this.isNight ? '#24344D' : 'rgba(59, 49, 43, 0.08)';
+      roundRectPath(ctx, b.x + 12, 550 - b.h, b.w - 24, 12, 4);
+      ctx.fill();
+      ctx.fillStyle = this.isNight ? '#FFE082' : 'rgba(255,255,255,0.68)';
       for (let wy = 580 - b.h; wy < 515; wy += 28) {
         ctx.fillRect(b.x + 14, wy, 14, 16);
         ctx.fillRect(b.x + b.w - 28, wy, 14, 16);
+      }
+      ctx.restore();
+    }
+
+    // Gentle twinkling fireflies in night mode
+    if (this.isNight) {
+      ctx.save();
+      for (let i = 0; i < 8; i++) {
+        const fx = 240 + i * 115 + Math.sin(time * 1.4 + i) * 28;
+        const fy = 455 + Math.cos(time * 1.8 + i * 1.3) * 24;
+        const a = 0.35 + Math.sin(time * 4 + i * 2) * 0.35;
+        ctx.fillStyle = `rgba(255, 232, 115, ${a})`;
+        ctx.beginPath();
+        ctx.arc(fx, fy, 4.5, 0, Math.PI * 2);
+        ctx.fill();
       }
       ctx.restore();
     }
@@ -393,8 +415,34 @@ export class TownPhysicsScene implements Scene {
       { size: 15, weight: 800, font: FONT_DISPLAY, color: INK }
     );
 
-    // Warehouse drop zone
-    drawRoundedCard(ctx, 795, 455, 195, 96, 16, 'rgba(255, 224, 178, 0.78)', '#FB8500', 0);
+    // Warehouse drop zone with pulsing drop arrow when holding a crate
+    const highlightDrop = this.heldCrate !== null;
+    drawRoundedCard(
+      ctx,
+      795,
+      455,
+      195,
+      96,
+      16,
+      highlightDrop ? 'rgba(107, 203, 119, 0.42)' : 'rgba(255, 224, 178, 0.78)',
+      highlightDrop ? '#2A9D8F' : '#FB8500',
+      0
+    );
+    if (highlightDrop) {
+      const ay = 420 + Math.sin(time * 8) * 6;
+      ctx.save();
+      ctx.fillStyle = '#2A9D8F';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(892, ay + 24);
+      ctx.lineTo(874, ay);
+      ctx.lineTo(910, ay);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
     drawCrispText(ctx, `Kho hàng (${this.deliveredCrates.size}/${this.targetCrates})`, 892, 480, {
       size: 17,
       weight: 800,
@@ -436,7 +484,7 @@ export class TownPhysicsScene implements Scene {
       ctx.restore();
     }
 
-    // Magnetic Crane tower
+    // Magnetic Crane tower with truss crossbars & active magnet glow
     ctx.save();
     ctx.strokeStyle = INK;
     ctx.lineWidth = 3;
@@ -444,6 +492,18 @@ export class TownPhysicsScene implements Scene {
     roundRectPath(ctx, 108, 170, 26, 460, 6);
     ctx.fill();
     ctx.stroke();
+    ctx.strokeStyle = 'rgba(181,125,64,0.55)';
+    ctx.lineWidth = 2.2;
+    for (let ty = 200; ty < 605; ty += 36) {
+      ctx.beginPath();
+      ctx.moveTo(111, ty);
+      ctx.lineTo(131, ty + 24);
+      ctx.moveTo(131, ty);
+      ctx.lineTo(111, ty + 24);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
     roundRectPath(ctx, 102, 165, 340, 22, 8);
     ctx.fill();
     ctx.stroke();
@@ -453,6 +513,12 @@ export class TownPhysicsScene implements Scene {
     ctx.moveTo(this.craneHookX, 187);
     ctx.lineTo(this.craneHookX, this.craneHookY);
     ctx.stroke();
+    if (this.heldCrate) {
+      ctx.fillStyle = 'rgba(242, 107, 91, 0.25)';
+      ctx.beginPath();
+      ctx.arc(this.craneHookX, this.craneHookY + 4, 28 + Math.sin(time * 8) * 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.fillStyle = this.heldCrate ? '#F26B5B' : '#5AA9E6';
     roundRectPath(ctx, this.craneHookX - 24, this.craneHookY - 12, 48, 24, 8);
     ctx.fill();

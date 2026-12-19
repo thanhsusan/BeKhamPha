@@ -317,7 +317,7 @@ export class FamilyHomeScene implements Scene {
   render(ctx: CanvasRenderingContext2D, time: number): void {
     fillFullBackdrop(ctx, '#FFEFE5', '#FAF3E3');
 
-    // Cozy home window backdrop in Cook/Chores mode
+    // Cozy home window backdrop with warm pastel curtains & hanging pendant lamp in Cook mode
     if (this.mode === 'cook') {
       ctx.save();
       drawRoundedCard(ctx, 560, 118, 160, 118, 18, '#CFEFFF', INK, 0);
@@ -329,6 +329,25 @@ export class FamilyHomeScene implements Scene {
       ctx.moveTo(560, 177);
       ctx.lineTo(720, 177);
       ctx.stroke();
+      // Soft coral curtains on left & right of window
+      ctx.fillStyle = '#FFADAD';
+      roundRectPath(ctx, 542, 114, 28, 128, 10);
+      ctx.fill();
+      ctx.stroke();
+      roundRectPath(ctx, 710, 114, 28, 128, 10);
+      ctx.fill();
+      ctx.stroke();
+      // Cute framed heart picture on left wall
+      drawRoundedCard(ctx, 116, 134, 68, 56, 10, '#FFFDF7', '#B57D40', 3);
+      ctx.fillStyle = '#F26B5B';
+      ctx.beginPath();
+      ctx.arc(143, 159, 8, 0, Math.PI * 2);
+      ctx.arc(157, 159, 8, 0, Math.PI * 2);
+      ctx.moveTo(136, 163);
+      ctx.lineTo(150, 177);
+      ctx.lineTo(164, 163);
+      ctx.closePath();
+      ctx.fill();
       ctx.restore();
     }
 
@@ -341,9 +360,10 @@ export class FamilyHomeScene implements Scene {
   }
 
   private renderModeBar(ctx: CanvasRenderingContext2D): void {
+    const st = store.getState();
     const tabs: Array<{ id: FamilyMode; label: string }> = [
       { id: 'cook', label: 'Nấu Bữa Cơm' },
-      { id: 'chores', label: 'Giúp Bố Mẹ' },
+      { id: 'chores', label: `Giúp ${st.dadLabel} ${st.momLabel}` },
       { id: 'emotions', label: 'Cảm Xúc & Bình Tĩnh' },
       { id: 'bonding', label: 'Thẻ Gắn Kết' },
     ];
@@ -425,8 +445,19 @@ export class FamilyHomeScene implements Scene {
 
     if (this.choreSub === 'toys') {
       fillFullGround(ctx, 584, '#E8C594', INK);
-      // Wooden Toy Chest on right side
-      drawRoundedCard(ctx, 818, 466, 184, 116, 18, '#D9A76A', INK, 5);
+      // Wooden Toy Chest lifted slightly off floor line with slats & lid rim
+      drawRoundedCard(ctx, 818, 460, 184, 114, 18, '#D9A76A', INK, 5);
+      ctx.save();
+      ctx.strokeStyle = 'rgba(139, 90, 43, 0.35)';
+      ctx.lineWidth = 2.4;
+      for (const sy of [496, 524, 550]) {
+        ctx.beginPath();
+        ctx.moveTo(824, sy);
+        ctx.lineTo(996, sy);
+        ctx.stroke();
+      }
+      ctx.restore();
+      drawRoundedCard(ctx, 810, 448, 200, 24, 10, '#B57D40', INK, 2);
       drawCrispText(ctx, this.toyBodies.length === 0 ? 'Gọn rồi! ★' : 'Thùng đồ chơi', 910, 522, {
         size: 19,
         font: FONT_DISPLAY,

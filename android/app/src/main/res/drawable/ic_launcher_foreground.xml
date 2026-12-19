@@ -4,26 +4,79 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Cute Bibo Green Dino Silhouette + Golden Star -->
+    <!-- Ground shadow -->
     <path
-        android:fillColor="#6BCB77"
+        android:fillColor="#223B312B"
+        android:pathData="M34,82 A20,5 0 1,0 74,82 A20,5 0 1,0 34,82 Z" />
+    <!-- Bibo cute tail -->
+    <path
+        android:fillColor="#52B788"
         android:strokeColor="#3B312B"
-        android:strokeWidth="2.5"
-        android:pathData="M34,64 C34,47 43,36 56,36 C68,36 76,45 76,57 C76,69 68,78 54,78 C42,78 34,73 34,64 Z" />
-    <path
-        android:fillColor="#FFD166"
-        android:strokeColor="#3B312B"
-        android:strokeWidth="2"
-        android:pathData="M41,38 C45,27 65,27 69,38 Z" />
-    <path
-        android:fillColor="#3B312B"
-        android:pathData="M50,49a2.8,2.8 0 1,1 5.6,0a2.8,2.8 0 1,1 -5.6,0" />
-    <path
-        android:fillColor="#3B312B"
-        android:pathData="M62,49a2.8,2.8 0 1,1 5.6,0a2.8,2.8 0 1,1 -5.6,0" />
+        android:strokeWidth="2.6"
+        android:strokeLineJoin="round"
+        android:pathData="M38,67 C26,69 24,58 31,56 C35,55 37,59 41,61 Z" />
+    <!-- Spikes -->
     <path
         android:fillColor="#FFB703"
         android:strokeColor="#3B312B"
-        android:strokeWidth="1.8"
-        android:pathData="M78,22 L81,28 L88,29 L83,34 L84,41 L78,37 L72,41 L73,34 L68,29 L75,28 Z" />
+        android:strokeWidth="2.2"
+        android:strokeLineJoin="round"
+        android:pathData="M36,49 L29,52 L36,56 Z M34,59 L28,62 L35,66 Z" />
+    <!-- Body -->
+    <path
+        android:fillColor="#6BCB77"
+        android:strokeColor="#3B312B"
+        android:strokeWidth="2.8"
+        android:pathData="M35,64 C35,51 44,44 55,44 C66,44 74,52 74,64 C74,74 66,80 54,80 C43,80 35,74 35,64 Z" />
+    <!-- Belly -->
+    <path
+        android:fillColor="#E8F8B8"
+        android:pathData="M45,65 C45,57 50,53 56,53 C62,53 66,57 66,65 C66,73 61,76 55,76 C49,76 45,73 45,65 Z" />
+    <!-- Head -->
+    <path
+        android:fillColor="#6BCB77"
+        android:strokeColor="#3B312B"
+        android:strokeWidth="2.8"
+        android:pathData="M36,44 C36,32 45,26 56,26 C68,26 76,33 76,44 C76,55 68,61 56,61 C44,61 36,55 36,44 Z" />
+    <!-- Explorer Cap & Visor -->
+    <path
+        android:fillColor="#FFD166"
+        android:strokeColor="#3B312B"
+        android:strokeWidth="2.6"
+        android:pathData="M39,34 C43,21 67,21 71,34 Z" />
+    <path
+        android:fillColor="#F26B5B"
+        android:strokeColor="#3B312B"
+        android:strokeWidth="2.4"
+        android:pathData="M56,33 C66,30 79,32 80,35 C80,38 69,39 58,37 Z" />
+    <!-- Rosy cheeks -->
+    <path
+        android:fillColor="#77F26B5B"
+        android:pathData="M41,49 a4,3 0 1,0 8,0 a4,3 0 1,0 -8,0 Z M63,49 a4,3 0 1,0 8,0 a4,3 0 1,0 -8,0 Z" />
+    <!-- Bright Eyes -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:strokeColor="#3B312B"
+        android:strokeWidth="2.0"
+        android:pathData="M45,42 a4.8,4.8 0 1,0 9.6,0 a4.8,4.8 0 1,0 -9.6,0 Z M59,42 a4.8,4.8 0 1,0 9.6,0 a4.8,4.8 0 1,0 -9.6,0 Z" />
+    <path
+        android:fillColor="#3B312B"
+        android:pathData="M47.8,42.3 a2.4,2.4 0 1,0 4.8,0 a2.4,2.4 0 1,0 -4.8,0 Z M61.8,42.3 a2.4,2.4 0 1,0 4.8,0 a2.4,2.4 0 1,0 -4.8,0 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M48.8,40.8 a1,1 0 1,0 2,0 a1,1 0 1,0 -2,0 Z M62.8,40.8 a1,1 0 1,0 2,0 a1,1 0 1,0 -2,0 Z" />
+    <!-- Happy Smile -->
+    <path
+        android:strokeColor="#3B312B"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M51,51 C54,55 59,55 62,51" />
+    <!-- Golden Sparkle Star -->
+    <path
+        android:fillColor="#FFB703"
+        android:strokeColor="#3B312B"
+        android:strokeWidth="2.0"
+        android:strokeLineJoin="round"
+        android:pathData="M81,20 L83.8,25.8 L90,26.6 L85.5,31 L86.6,37.2 L81,34.2 L75.4,37.2 L76.5,31 L72,26.6 L78.2,25.8 Z" />
 </vector>

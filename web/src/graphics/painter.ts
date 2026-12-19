@@ -2,6 +2,22 @@ export const INK = '#3B312B';
 export const FONT_DISPLAY = "'Baloo 2', 'Nunito', sans-serif";
 export const FONT_BODY = "'Nunito', 'Baloo 2', sans-serif";
 
+export function drawContactShadow(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  rx: number,
+  ry = Math.max(4, rx * 0.2),
+  alpha = 0.16
+): void {
+  ctx.save();
+  ctx.fillStyle = `rgba(59, 49, 43, ${alpha})`;
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
 export interface CrispTextOpts {
   size: number;
   weight?: 700 | 800;
@@ -399,6 +415,9 @@ export function drawDumpTruck(
     ctx.fill();
   }
 
+  // Grounded contact shadow
+  drawContactShadow(ctx, 2, 34, 52, 8, 0.2);
+
   // Dump bed
   ctx.fillStyle = '#FFB703';
   ctx.strokeStyle = INK;
@@ -412,23 +431,46 @@ export function drawDumpTruck(
   ctx.fill();
   ctx.stroke();
 
-  // Bed highlight stripe
-  ctx.fillStyle = 'rgba(255,255,255,0.35)';
+  // Bed highlight stripe & structural ribs
+  ctx.fillStyle = 'rgba(255,255,255,0.38)';
   ctx.fillRect(-46, -24, 48, 6);
+  ctx.strokeStyle = 'rgba(181,125,64,0.45)';
+  ctx.lineWidth = 2.4;
+  for (const rx of [-32, -16, -2]) {
+    ctx.beginPath();
+    ctx.moveTo(rx, -20);
+    ctx.lineTo(rx, 8);
+    ctx.stroke();
+  }
 
   // Cab
   ctx.fillStyle = '#FB8500';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 3.2;
   roundRectPath(ctx, 10, -24, 42, 36, 9);
   ctx.fill();
   ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.28)';
+  roundRectPath(ctx, 14, -21, 34, 7, 4);
+  ctx.fill();
 
-  // Window
+  // Window with diagonal glass gloss
   ctx.fillStyle = '#B8E8FC';
   roundRectPath(ctx, 18, -18, 24, 16, 4);
   ctx.fill();
   ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.moveTo(22, -5);
+  ctx.lineTo(29, -15);
+  ctx.moveTo(28, -5);
+  ctx.lineTo(35, -15);
+  ctx.stroke();
 
   // Chassis
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 3.2;
   ctx.fillStyle = '#524842';
   roundRectPath(ctx, -50, 10, 104, 12, 5);
   ctx.fill();
@@ -441,7 +483,7 @@ export function drawDumpTruck(
   ctx.fill();
   ctx.stroke();
 
-  // Wheels
+  // Wheels with hub bolt
   for (const wx of [-30, 32]) {
     ctx.fillStyle = '#3B312B';
     ctx.beginPath();
@@ -449,7 +491,11 @@ export function drawDumpTruck(
     ctx.fill();
     ctx.fillStyle = '#E6D8C3';
     ctx.beginPath();
-    ctx.arc(wx, 22, 6, 0, Math.PI * 2);
+    ctx.arc(wx, 22, 6.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#8A7B6D';
+    ctx.beginPath();
+    ctx.arc(wx, 22, 2.2, 0, Math.PI * 2);
     ctx.fill();
   }
 
@@ -468,6 +514,8 @@ export function drawFireTruck(
   ctx.translate(x, y);
   ctx.scale(scale, scale);
 
+  drawContactShadow(ctx, -2, 30, 52, 7, 0.2);
+
   ctx.fillStyle = '#F25444';
   ctx.strokeStyle = INK;
   ctx.lineWidth = 3.2;
@@ -475,29 +523,51 @@ export function drawFireTruck(
   ctx.fill();
   ctx.stroke();
 
+  ctx.fillStyle = 'rgba(255,255,255,0.28)';
+  roundRectPath(ctx, -50, -21, 96, 7, 4);
+  ctx.fill();
+
   ctx.fillStyle = '#FFF9EE';
   ctx.fillRect(-54, -2, 104, 8);
 
-  // Ladder on top
+  // Ladder with rungs on top
   ctx.fillStyle = '#D9DEE3';
-  roundRectPath(ctx, -52, -33, 66, 9, 4);
+  roundRectPath(ctx, -52, -34, 66, 10, 4);
   ctx.fill();
   ctx.stroke();
+  ctx.strokeStyle = '#6C757D';
+  ctx.lineWidth = 2;
+  for (let rx = -44; rx <= 6; rx += 10) {
+    ctx.beginPath();
+    ctx.moveTo(rx, -33);
+    ctx.lineTo(rx, -25);
+    ctx.stroke();
+  }
 
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 3;
   ctx.fillStyle = '#B8E8FC';
   roundRectPath(ctx, 20, -18, 25, 16, 4);
   ctx.fill();
   ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.moveTo(24, -5);
+  ctx.lineTo(31, -15);
+  ctx.stroke();
 
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 3;
   const flash = sirenOn && Math.sin(time * 18) > 0;
   ctx.fillStyle = flash ? '#5AA9E6' : '#FFD166';
-  roundRectPath(ctx, 22, -33, 14, 9, 4);
+  roundRectPath(ctx, 22, -34, 14, 10, 4);
   ctx.fill();
   ctx.stroke();
   if (sirenOn) {
-    ctx.fillStyle = flash ? 'rgba(90,169,230,0.35)' : 'rgba(255,100,90,0.35)';
+    ctx.fillStyle = flash ? 'rgba(90,169,230,0.42)' : 'rgba(255,100,90,0.42)';
     ctx.beginPath();
-    ctx.arc(29, -30, 20, 0, Math.PI * 2);
+    ctx.arc(29, -30, 26, 0, Math.PI * 2);
     ctx.fill();
   }
 
@@ -509,6 +579,10 @@ export function drawFireTruck(
     ctx.fillStyle = '#F7EFE0';
     ctx.beginPath();
     ctx.arc(wx, 18, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#F25444';
+    ctx.beginPath();
+    ctx.arc(wx, 18, 2.2, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.restore();
@@ -527,6 +601,8 @@ export function drawTrain(
   ctx.strokeStyle = INK;
   ctx.lineWidth = 3;
 
+  drawContactShadow(ctx, 0, 28, 54, 7, 0.2);
+
   ctx.fillStyle = '#524842';
   roundRectPath(ctx, 20, -40, 14, 22, 4);
   ctx.fill();
@@ -536,6 +612,13 @@ export function drawTrain(
   roundRectPath(ctx, -18, -22, 62, 34, 10);
   ctx.fill();
   ctx.stroke();
+  // Boiler brass band & glossy highlight
+  ctx.fillStyle = '#FFD166';
+  ctx.fillRect(6, -22, 8, 34);
+  ctx.strokeRect(6, -22, 8, 34);
+  ctx.fillStyle = 'rgba(255,255,255,0.34)';
+  roundRectPath(ctx, -14, -18, 52, 6, 3);
+  ctx.fill();
 
   ctx.fillStyle = '#FF6B6B';
   roundRectPath(ctx, -50, -38, 36, 50, 8);
@@ -551,6 +634,14 @@ export function drawTrain(
   roundRectPath(ctx, -42, -29, 18, 15, 4);
   ctx.fill();
   ctx.stroke();
+  ctx.strokeStyle = 'rgba(90,169,230,0.45)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-39, -17);
+  ctx.lineTo(-31, -26);
+  ctx.stroke();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 3;
 
   ctx.fillStyle = '#FFD166';
   ctx.beginPath();
@@ -589,12 +680,19 @@ export function drawRocket(
   ctx.lineWidth = 3;
 
   if (launching) {
-    const fH = 26 + Math.sin(time * 40) * 8;
-    ctx.fillStyle = '#FF9F1C';
+    const fH = 28 + Math.sin(time * 40) * 9;
+    ctx.fillStyle = '#FF595E';
     ctx.beginPath();
-    ctx.moveTo(-12, 34);
-    ctx.lineTo(0, 34 + fH);
-    ctx.lineTo(12, 34);
+    ctx.moveTo(-14, 34);
+    ctx.lineTo(0, 34 + fH + 8);
+    ctx.lineTo(14, 34);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#FFD166';
+    ctx.beginPath();
+    ctx.moveTo(-7, 34);
+    ctx.lineTo(0, 34 + fH * 0.65);
+    ctx.lineTo(7, 34);
     ctx.closePath();
     ctx.fill();
   }
@@ -641,6 +739,14 @@ export function drawRocket(
   ctx.arc(0, 2, 11, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.6)';
+  ctx.beginPath();
+  ctx.ellipse(-4, -2, 3.5, 5, -0.4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.38)';
+  ctx.beginPath();
+  ctx.ellipse(-9, 8, 4.5, 16, 0.08, 0, Math.PI * 2);
+  ctx.fill();
 
   ctx.restore();
 }
@@ -660,6 +766,8 @@ export function drawTRex(
   ctx.strokeStyle = INK;
   ctx.lineWidth = 3;
 
+  drawContactShadow(ctx, -2, 41, 28, 6, 0.18);
+
   ctx.fillStyle = color;
   ctx.beginPath();
   ctx.moveTo(-18, 10);
@@ -668,6 +776,19 @@ export function drawTRex(
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
+
+  // Cute tiny back spikes on T-Rex
+  ctx.fillStyle = '#FFB703';
+  for (const [sx, sy] of [[-26, -1], [-18, -10], [-10, -18]]) {
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(sx - 6, sy - 6);
+    ctx.lineTo(sx + 2, sy - 5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.fillStyle = color;
 
   ctx.beginPath();
   ctx.ellipse(-4, 12, 24, 22, -0.15, 0, Math.PI * 2);
@@ -720,6 +841,8 @@ export function drawLongNeckDino(
   ctx.strokeStyle = INK;
   ctx.lineWidth = 3;
 
+  drawContactShadow(ctx, -2, 42, 26, 5.5, 0.17);
+
   ctx.fillStyle = color;
   ctx.beginPath();
   ctx.moveTo(-18, 16);
@@ -733,6 +856,12 @@ export function drawLongNeckDino(
   ctx.ellipse(-4, 16, 26, 18, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.32)';
+  ctx.beginPath();
+  ctx.arc(-12, 11, 5.5, 0, Math.PI * 2);
+  ctx.arc(0, 8, 4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = color;
 
   ctx.beginPath();
   ctx.moveTo(8, 8);
@@ -773,11 +902,18 @@ export function drawTriceratops(
   ctx.strokeStyle = INK;
   ctx.lineWidth = 3;
 
+  drawContactShadow(ctx, -2, 39, 28, 5.5, 0.17);
+
   ctx.fillStyle = color;
   ctx.beginPath();
   ctx.ellipse(-6, 12, 28, 20, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
+  ctx.fillStyle = '#FB8500';
+  ctx.beginPath();
+  ctx.arc(-14, 6, 4.5, 0, Math.PI * 2);
+  ctx.arc(-2, 4, 3.5, 0, Math.PI * 2);
+  ctx.fill();
 
   ctx.fillStyle = '#FB8500';
   ctx.beginPath();
@@ -825,6 +961,8 @@ export function drawPuppy(
   ctx.strokeStyle = INK;
   ctx.lineWidth = 3;
 
+  drawContactShadow(ctx, 0, 32, 22, 5, 0.16);
+
   ctx.save();
   ctx.translate(-22, 8);
   ctx.rotate(Math.sin(time * (happy ? 14 : 6)) * 0.4);
@@ -842,6 +980,12 @@ export function drawPuppy(
 
   ctx.fillStyle = '#F26B5B';
   roundRectPath(ctx, -12, -2, 26, 7, 3);
+  ctx.fill();
+  ctx.stroke();
+  // Cute golden collar bell tag
+  ctx.fillStyle = '#FFD166';
+  ctx.beginPath();
+  ctx.arc(4, 7, 4.5, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
@@ -885,6 +1029,8 @@ export function drawElephant(
   ctx.strokeStyle = INK;
   ctx.lineWidth = 3;
 
+  drawContactShadow(ctx, -4, 41, 28, 5.5, 0.17);
+
   ctx.fillStyle = '#8FBCE6';
   ctx.beginPath();
   ctx.ellipse(-6, 12, 28, 22, 0, 0, Math.PI * 2);
@@ -896,6 +1042,11 @@ export function drawElephant(
   ctx.ellipse(4, -8, 16, 20, -0.15, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
+  // Soft inner pink ear
+  ctx.fillStyle = '#F4B6C2';
+  ctx.beginPath();
+  ctx.ellipse(5, -7, 9, 13, -0.15, 0, Math.PI * 2);
+  ctx.fill();
 
   ctx.fillStyle = '#8FBCE6';
   ctx.beginPath();
@@ -908,6 +1059,15 @@ export function drawElephant(
   ctx.quadraticCurveTo(48, -6, 44, 14);
   ctx.lineTo(34, 14);
   ctx.quadraticCurveTo(37, 0, 26, -3);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  // Tiny cute ivory tusk
+  ctx.fillStyle = '#FFF9EE';
+  ctx.beginPath();
+  ctx.moveTo(27, -2);
+  ctx.quadraticCurveTo(35, 2, 34, 9);
+  ctx.quadraticCurveTo(26, 6, 23, 2);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
@@ -936,11 +1096,23 @@ export function drawDinoEgg(
   ctx.strokeStyle = INK;
   ctx.lineWidth = 3.2;
 
+  drawContactShadow(ctx, 0, 34, 24, 5, 0.18);
+
   ctx.fillStyle = color;
   ctx.beginPath();
   ctx.ellipse(0, 0, 26, 34, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
+
+  // Glossy curved highlight & lower crescent shade
+  ctx.fillStyle = 'rgba(255,255,255,0.55)';
+  ctx.beginPath();
+  ctx.ellipse(-9, -15, 6, 11, -0.35, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(181,125,64,0.12)';
+  ctx.beginPath();
+  ctx.arc(0, 12, 22, 0.1 * Math.PI, 0.9 * Math.PI);
+  ctx.fill();
 
   ctx.fillStyle = '#8CD790';
   ctx.beginPath();
@@ -948,6 +1120,15 @@ export function drawDinoEgg(
   ctx.arc(11, 6, 7, 0, Math.PI * 2);
   ctx.arc(-6, 16, 5, 0, Math.PI * 2);
   ctx.fill();
+
+  // Cozy warm twig nest base
+  ctx.fillStyle = '#B57D40';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.ellipse(0, 30, 28, 7.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
 
   if (crackStage >= 1) {
     ctx.beginPath();
@@ -996,8 +1177,31 @@ export function drawFamilyMember(
     grandma: '#E0E0E0',
   };
 
+  drawContactShadow(ctx, 0, 46, 26, 5.5, 0.14);
+
+  // Subtle neck & shirt collar
+  ctx.fillStyle = '#FAD3B2';
+  ctx.fillRect(-6, 0, 12, 9);
   ctx.fillStyle = shirtColors[role];
   roundRectPath(ctx, -24, 6, 48, 38, 14);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.28)';
+  ctx.beginPath();
+  ctx.arc(0, 6, 10, 0, Math.PI);
+  ctx.fill();
+  if (role === 'boy') {
+    ctx.fillStyle = '#F26B5B';
+    ctx.beginPath();
+    ctx.arc(0, 23, 5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Cute tiny ears
+  ctx.fillStyle = '#FAD3B2';
+  ctx.beginPath();
+  ctx.arc(-22, -15, 4.5, 0, Math.PI * 2);
+  ctx.arc(22, -15, 4.5, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
@@ -1026,6 +1230,15 @@ export function drawFamilyMember(
     ctx.fill();
     ctx.stroke();
   }
+  // Soft hair shine arc
+  ctx.strokeStyle = 'rgba(255,255,255,0.34)';
+  ctx.lineWidth = 2.6;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(0, -20, 14, Math.PI * 1.15, Math.PI * 1.55);
+  ctx.stroke();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 3;
 
   if (role === 'grandpa' || role === 'grandma') {
     ctx.strokeStyle = '#524842';

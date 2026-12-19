@@ -102,6 +102,9 @@ export class GameApp {
   private closeModal: () => void;
   private playTimerId = 0;
   private biboBounce = 0;
+  private starBounce = 0;
+  private lastKnownStars = store.getTotalStars();
+  private sceneFade = 0;
   private levelUpBanner: { level: DifficultyLevel; timer: number } | null = null;
 
   constructor(
@@ -130,6 +133,21 @@ export class GameApp {
       this.levelUpBanner = { level: newLevel, timer: 3.2 };
       this.particles.burstConfetti(LOGICAL_W / 2, 190, 32);
       void narration.celebrate(`Hoan hô! {name} lên cấp ${LEVEL_META[newLevel].short} rồi nè!`, 'level_up', 'level_up');
+    });
+
+    store.subscribe(() => {
+      const nowStars = store.getTotalStars();
+      if (nowStars > this.lastKnownStars) {
+        const delta = nowStars - this.lastKnownStars;
+        this.starBounce = 1;
+        this.particles.emitFloatingText(
+          Math.max(120, Math.min(LOGICAL_W - 120, this.pointerX)),
+          Math.max(110, Math.min(LOGICAL_H - 90, this.pointerY - 24)),
+          `+${delta} ★`,
+          '#FFD166'
+        );
+      }
+      this.lastKnownStars = nowStars;
     });
 
     this.resize();
@@ -166,6 +184,7 @@ export class GameApp {
     this.particles.clear();
     narration.stopSpeak();
     this.currentScene = next;
+    this.sceneFade = 1;
     next.enter(this);
   }
 
@@ -220,6 +239,7 @@ export class GameApp {
       const ev = toWorld(e);
       this.pointerX = ev.x;
       this.pointerY = ev.y;
+      this.particles.emitRipple(ev.x, ev.y);
 
       // 1. Top-Left Home Back button (in sub-scenes)
       if (this.currentScene && this.currentScene.id !== 'home') {
@@ -286,6 +306,7 @@ export class GameApp {
       const ev = toWorld(e);
       this.pointerX = ev.x;
       this.pointerY = ev.y;
+      this.particles.emitRipple(ev.x, ev.y);
       if (this.gearHoldPointerId === ev.id) {
         if (Math.hypot(ev.x - (LOGICAL_W - 46), ev.y - 45) > 46) {
           this.gearHoldStart = null;
@@ -316,6 +337,12 @@ export class GameApp {
     this.time += dt;
     if (this.biboBounce > 0) {
       this.biboBounce = Math.max(0, this.biboBounce - dt * 3);
+    }
+    if (this.starBounce > 0) {
+      this.starBounce = Math.max(0, this.starBounce - dt * 3.4);
+    }
+    if (this.sceneFade > 0) {
+      this.sceneFade = Math.max(0, this.sceneFade - dt * 4.2);
     }
     if (this.levelUpBanner) {
       this.levelUpBanner.timer -= dt;
@@ -358,7 +385,30 @@ export class GameApp {
 
     this.currentScene?.render(ctx, this.time);
     this.particles.draw(ctx);
+
+    // Warm storybook edge vignette (very gentle depth without darkening center)
+    const vig = ctx.createRadialGradient(
+      LOGICAL_W * 0.5,
+      LOGICAL_H * 0.45,
+      LOGICAL_W * 0.34,
+      LOGICAL_W * 0.5,
+      LOGICAL_H * 0.5,
+      LOGICAL_W * 0.68
+    );
+    vig.addColorStop(0, 'rgba(59, 49, 43, 0)');
+    vig.addColorStop(1, 'rgba(59, 49, 43, 0.09)');
+    ctx.fillStyle = vig;
+    ctx.fillRect(-900, -450, LOGICAL_W + 1800, LOGICAL_H + 900);
+
     this.renderChrome(ctx);
+
+    if (this.sceneFade > 0) {
+      ctx.save();
+      ctx.globalAlpha = this.sceneFade * 0.55;
+      ctx.fillStyle = '#FFF9EE';
+      ctx.fillRect(-900, -450, LOGICAL_W + 1800, LOGICAL_H + 900);
+      ctx.restore();
+    }
 
     ctx.restore();
   }
@@ -419,11 +469,15 @@ export class GameApp {
     }
     ctx.restore();
 
-    // 3. Top-Right Star Counter pill (x = 1064..1178)
+    // 3. Top-Right Star Counter pill (x = 1064..1178) with bouncy celebration pulse
     const totalStars = store.getTotalStars();
-    drawRoundedCard(ctx, LOGICAL_W - 216, 18, 114, 54, 24, '#FFFDF7', INK, 4);
+    const starSc = 1 + Math.sin(this.starBounce * Math.PI) * 0.14;
     ctx.save();
-    ctx.translate(LOGICAL_W - 186, 45);
+    ctx.translate(LOGICAL_W - 159, 45);
+    ctx.scale(starSc, starSc);
+    drawRoundedCard(ctx, -57, -27, 114, 54, 24, '#FFFDF7', INK, 4);
+    ctx.save();
+    ctx.translate(-27, 0);
     drawStarPath(ctx, 14);
     ctx.fillStyle = '#FFB703';
     ctx.fill();
@@ -432,13 +486,14 @@ export class GameApp {
     ctx.stroke();
     ctx.restore();
 
-    drawCrispText(ctx, String(totalStars), LOGICAL_W - 162, 46, {
+    drawCrispText(ctx, String(totalStars), -3, 1, {
       size: 24,
       weight: 800,
       font: FONT_DISPLAY,
       color: INK,
       align: 'left',
     });
+    ctx.restore();
 
     // 4. Top-Right Parent Gear Button (hold 1.5s)
     const gx = LOGICAL_W - 46;

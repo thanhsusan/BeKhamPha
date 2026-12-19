@@ -334,6 +334,30 @@ export class VietnameseLettersScene implements Scene {
   }
 
   private renderModeBar(ctx: CanvasRenderingContext2D): void {
+    // Cozy pastel paper bunting along upper corners
+    const flags = [
+      { x: 106, c: '#FFADAD' },
+      { x: 142, c: '#FFD166' },
+      { x: 178, c: '#7BDFF2' },
+      { x: 902, c: '#A8DADC' },
+      { x: 938, c: '#FFD166' },
+      { x: 974, c: '#FFADAD' },
+    ];
+    ctx.save();
+    for (const f of flags) {
+      ctx.fillStyle = f.c;
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(f.x, 0);
+      ctx.lineTo(f.x + 28, 0);
+      ctx.lineTo(f.x + 14, 24);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+
     const tabs: Array<{ id: LetterMode; label: string }> = [
       { id: 'blocks', label: '29 Chữ Cái' },
       { id: 'trace', label: 'Bé Tập Tô' },
