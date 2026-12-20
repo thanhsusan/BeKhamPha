@@ -23,9 +23,12 @@ import {
   drawSmoothCloud,
   drawTRex,
   drawTriceratops,
+  radialShade,
+  roundRectPath,
+  verticalGrad,
 } from '../graphics/painter';
 
-type DinoMode = 'hatch' | 'music' | 'quiz';
+type DinoMode = 'hatch' | 'dig' | 'music' | 'quiz';
 
 interface CreatureSlot {
   id: 'trex' | 'longneck' | 'triceratops' | 'puppy' | 'elephant';
@@ -42,6 +45,11 @@ interface CreatureSlot {
 }
 
 const STONE_COLORS = ['#F26B5B', '#FFB703', '#6BCB77', '#5AA9E6', '#9B7EDE'];
+const FOSSIL_KINDS: Array<{ id: 'trex' | 'longneck' | 'triceratops'; label: string; color: string }> = [
+  { id: 'trex', label: 'Hóa thạch T-Rex', color: '#6BCB77' },
+  { id: 'longneck', label: 'Hóa thạch Cổ Dài', color: '#5AA9E6' },
+  { id: 'triceratops', label: 'Hóa thạch Ba Sừng', color: '#FFB703' },
+];
 
 export class DinoValleyScene implements Scene {
   id = 'dino' as const;
@@ -55,11 +63,22 @@ export class DinoValleyScene implements Scene {
   private quizTargetIdx = 0;
   private treeShake = 0;
   private volcanoBounce = 0;
+  private trampolineBounce = 0;
   private level: DifficultyLevel = 1;
   private melodyTarget: number[] = [];
   private melodyInput: number[] = [];
   private melodyFlashIdx = -1;
   private melodyPlaying = false;
+
+  // Fossil Digging mini-game state!
+  private digIdx = 0;
+  private digCols = 6;
+  private digRows = 3;
+  private digCleared = new Set<number>();
+  private digComplete = false;
+  private digDragging = false;
+  private lastBrushSound = 0;
+  private brushPos = { x: 640, y: 360 };
 
   enter(app: GameApp): void {
     this.app = app;
@@ -71,6 +90,7 @@ export class DinoValleyScene implements Scene {
   onLevelChange(level: DifficultyLevel): void {
     this.level = level;
     this.setupWorld(false);
+    if (this.mode === 'dig') this.setupDigPit();
     if (this.mode === 'music') this.startMelodyRound();
     if (this.mode === 'quiz') {
       this.creatures.forEach((c) => (c.hatched = true));
@@ -78,10 +98,19 @@ export class DinoValleyScene implements Scene {
     }
   }
 
+  private setupDigPit(): void {
+    this.digCols = this.level === 1 ? 6 : this.level === 2 ? 7 : 8;
+    this.digRows = this.level === 1 ? 3 : this.level === 2 ? 4 : 5;
+    this.digCleared.clear();
+    this.digComplete = false;
+    this.digDragging = false;
+  }
+
   private setupWorld(speakIntro: boolean): void {
     this.sandbox?.dispose();
     this.treeShake = 0;
     this.volcanoBounce = 0;
+    this.trampolineBounce = 0;
     const allEggs = this.level === 3;
 
     this.creatures = [
@@ -165,10 +194,9 @@ export class DinoValleyScene implements Scene {
     });
     this.sandbox.addBody(ground, { kind: 'ground', material: 'stone', draggable: false });
 
-    // Spawn bouncy ball cleanly away from tree canopy and eggs
-    this.bouncyBall = Matter.Bodies.circle(355, 360, 28, {
-      restitution: 0.88,
-      friction: 0.1,
+    this.bouncyBall = Matter.Bodies.circle(265, 340, 28, {
+      restitution: 0.9,
+      friction: 0.08,
       density: 0.0018,
     });
     this.sandbox.addBody(this.bouncyBall, {
@@ -222,7 +250,7 @@ export class DinoValleyScene implements Scene {
     for (let i = 0; i < count; i++) {
       if (this.fruits.length > 10) break;
       const isApple = i % 2 === 0;
-      const body = Matter.Bodies.circle(155 + (Math.random() - 0.5) * 90, 210 + Math.random() * 40, 18, {
+      const body = Matter.Bodies.circle(155 + (Math.random() - 0.5) * 85, 210 + Math.random() * 40, 18, {
         restitution: 0.48,
         friction: 0.4,
       });
@@ -241,10 +269,13 @@ export class DinoValleyScene implements Scene {
   }
 
   getRepeatInstruction(): string {
+    if (this.mode === 'dig') {
+      return 'Chà ngón tay quét cát để tìm hóa thạch khủng long nha!';
+    }
     if (this.mode === 'hatch') {
       return this.level >= 2
         ? 'Ấp trứng rồi cho mỗi bạn ăn đúng món táo hoặc lá nha!'
-        : 'Chạm quả trứng để ấp nở hoặc rung cây táo nha!';
+        : 'Chạm trứng ấp nở, rung cây táo hoặc bật nhún trên nấm đỏ nha!';
     }
     if (this.mode === 'music') {
       return `Nghe giai điệu ${this.melodyTarget.length} nốt rồi gõ lại trên đá nhạc nha!`;
@@ -253,11 +284,33 @@ export class DinoValleyScene implements Scene {
   }
 
   update(dt: number): void {
-    this.sandbox.step(dt);
     if (this.treeShake > 0) this.treeShake = Math.max(0, this.treeShake - dt * 4);
     if (this.volcanoBounce > 0) this.volcanoBounce = Math.max(0, this.volcanoBounce - dt * 3);
+    if (this.trampolineBounce > 0) this.trampolineBounce = Math.max(0, this.trampolineBounce - dt * 4);
     for (const c of this.creatures) {
       if (c.bounce > 0) c.bounce = Math.max(0, c.bounce - dt * 3);
+    }
+
+    if (this.mode === 'dig') return;
+
+    this.sandbox.step(dt);
+
+    // Interactive Mushroom Trampoline at (265, 552) launches ball & fruits!
+    for (const body of [this.bouncyBall, ...this.fruits]) {
+      if (
+        Math.abs(body.position.x - 265) < 42 &&
+        body.position.y > 518 &&
+        body.position.y < 572 &&
+        body.velocity.y > 0.2
+      ) {
+        Matter.Body.setVelocity(body, {
+          x: (Math.random() - 0.5) * 4,
+          y: -15,
+        });
+        this.trampolineBounce = 1;
+        soundEngine.playPop(1.4);
+        this.app.particles.burstStars(265, 535, 6);
+      }
     }
 
     for (let i = this.fruits.length - 1; i >= 0; i--) {
@@ -265,9 +318,8 @@ export class DinoValleyScene implements Scene {
       const fKind = getBodyMeta(f)?.kind;
       for (const c of this.creatures) {
         if (!c.hatched) continue;
-        if (Math.hypot(f.position.x - c.x, f.position.y - c.y) < 54) {
+        if (Math.hypot(f.position.x - c.x, f.position.y - c.y) < 56) {
           if (this.level >= 2 && fKind && fKind !== c.craving) {
-            // Gently bounce wrong snack away in Lv.2+
             Matter.Body.setVelocity(f, { x: -4 + Math.random() * 8, y: -7 });
             void narration.encourage(`Bạn ấy thích ${c.craving === 'apple' ? 'táo' : 'lá'} hơn nè!`);
             break;
@@ -276,7 +328,7 @@ export class DinoValleyScene implements Scene {
           this.fruits.splice(i, 1);
           c.bounce = 1;
           c.fedCount += 1;
-          soundEngine.playChomp();
+          soundEngine.playCrunch();
           this.app.particles.burstHearts(c.x, c.y - 36, 6);
           store.addStars('dino', 1);
           narration.speak('Ngon quá! Cảm ơn con nha!', { clipId: 'dino_yummy', priority: 'chatter' });
@@ -287,29 +339,55 @@ export class DinoValleyScene implements Scene {
   }
 
   render(ctx: CanvasRenderingContext2D, time: number): void {
-    fillFullBackdrop(ctx, '#D7F5E9', '#BDE4A7', '#FAF3E3');
+    fillFullBackdrop(ctx, '#BDEEDB', '#C2E8A9', '#F8F9E6');
 
     drawSmoothCloud(ctx, 320 + Math.sin(time * 0.4) * 18, 128, 0.85);
     drawSmoothCloud(ctx, 840 + Math.cos(time * 0.35) * 16, 118, 0.9);
 
-    // Distant misty prehistoric ridge for layered depth
+    this.renderModeBar(ctx);
+
+    if (this.mode === 'dig') {
+      this.renderDigMode(ctx, time);
+      return;
+    }
+
+    // Distant misty prehistoric mountain ridge
     ctx.save();
-    ctx.fillStyle = 'rgba(130, 196, 152, 0.5)';
+    ctx.fillStyle = 'rgba(116, 188, 146, 0.5)';
     ctx.beginPath();
     ctx.moveTo(-900, 560);
-    ctx.quadraticCurveTo(180, 420, 540, 505);
+    ctx.quadraticCurveTo(180, 412, 540, 505);
     ctx.quadraticCurveTo(860, 385, 1380, 520);
     ctx.lineTo(LOGICAL_W + 900, 560);
     ctx.closePath();
     ctx.fill();
     ctx.restore();
 
-    // Friendly Layered Rainbow-Star Volcano positioned cleanly in background behind Puppy/Elephant
+    // Animated Shimmering Waterfall feeding a tiny pond on right
+    ctx.save();
+    ctx.fillStyle = verticalGrad(ctx, 380, 565, '#7BDFF2', 20, -18);
+    ctx.fillRect(1148, 392, 34, 175);
+    ctx.fillStyle = 'rgba(255,255,255,0.65)';
+    for (let i = 0; i < 4; i++) {
+      const wy = 400 + ((time * 95 + i * 44) % 156);
+      roundRectPath(ctx, 1154 + (i % 2) * 12, wy, 7, 18, 3);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#90E0EF';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.ellipse(1165, 568, 56, 14, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // Friendly Volcano behind Puppy/Elephant
     ctx.save();
     const vScale = (1 + Math.sin(this.volcanoBounce * Math.PI) * 0.08) * 0.78;
     ctx.translate(1060, 495);
     ctx.scale(vScale, vScale);
-    ctx.fillStyle = '#9C7A5B';
+    ctx.fillStyle = verticalGrad(ctx, -248, 0, '#9C7A5B', 14, -24);
     ctx.strokeStyle = INK;
     ctx.lineWidth = 3.2;
     ctx.beginPath();
@@ -320,8 +398,6 @@ export class DinoValleyScene implements Scene {
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-
-    // Soft highlight slope
     ctx.fillStyle = '#B89674';
     ctx.beginPath();
     ctx.moveTo(-125, 0);
@@ -330,18 +406,16 @@ export class DinoValleyScene implements Scene {
     ctx.quadraticCurveTo(-10, -110, -20, 0);
     ctx.closePath();
     ctx.fill();
-
-    // Glowing playful lava cap & star puff
-    ctx.fillStyle = '#FF9F1C';
+    ctx.fillStyle = radialShade(ctx, 0, -246, 46, '#FF9F1C', 28, -22);
     ctx.strokeStyle = INK;
     ctx.lineWidth = 2.6;
     ctx.beginPath();
     ctx.ellipse(0, -246, 48, 12, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = '#FFD166';
     const puffY = -272 - ((time * 28) % 52);
     const puffR = 9 + Math.sin(time * 5) * 3;
+    ctx.fillStyle = '#FFD166';
     ctx.beginPath();
     ctx.arc(Math.sin(time * 3) * 10, puffY, puffR, 0, Math.PI * 2);
     ctx.fill();
@@ -351,13 +425,16 @@ export class DinoValleyScene implements Scene {
     ctx.fill();
     ctx.restore();
 
-    // Prehistoric fern fronds & fluttering butterfly near meadow
+    // Jungle fern fronds & drifting butterfly
     ctx.save();
-    for (const [fx, dir] of [[36, 1], [1244, -1]] as const) {
+    for (const [fx, dir] of [
+      [36, 1],
+      [1244, -1],
+    ] as const) {
       ctx.save();
       ctx.translate(fx, 562);
       ctx.scale(dir, 1);
-      ctx.fillStyle = '#40916C';
+      ctx.fillStyle = verticalGrad(ctx, -20, 10, '#40916C', 20, -20);
       ctx.strokeStyle = INK;
       ctx.lineWidth = 2.4;
       for (const ang of [-0.95, -0.5, -0.1]) {
@@ -371,7 +448,6 @@ export class DinoValleyScene implements Scene {
       }
       ctx.restore();
     }
-    // Gentle fluttering butterfly
     const bx = 510 + Math.sin(time * 0.9) * 140;
     const by = 290 + Math.cos(time * 1.9) * 28;
     const flap = 0.4 + Math.abs(Math.sin(time * 10)) * 0.7;
@@ -386,12 +462,12 @@ export class DinoValleyScene implements Scene {
     ctx.stroke();
     ctx.restore();
 
-    // Grassy Meadow full-bleed with cute daisies & grass tufts
-    fillFullGround(ctx, 560, '#8CD790', INK);
+    // Lush shaded meadow
+    fillFullGround(ctx, 560, '#85D48A', INK);
     ctx.save();
     for (const [fx, fy, petal] of [
-      [285, 588, '#FFFFFF'],
-      [475, 594, '#FFD166'],
+      [335, 588, '#FFFFFF'],
+      [485, 594, '#FFD166'],
       [660, 584, '#FFFFFF'],
       [855, 592, '#FFADAD'],
       [1155, 590, '#FFFFFF'],
@@ -410,17 +486,42 @@ export class DinoValleyScene implements Scene {
     }
     ctx.restore();
 
-    // Interactive Fruit Tree on left with crisp badge pill
+    // Interactive Mushroom Trampoline at (265, 552)
+    ctx.save();
+    const trSquash = 1 - Math.sin(this.trampolineBounce * Math.PI) * 0.25;
+    ctx.translate(265, 560);
+    ctx.scale(2 - trSquash, trSquash);
+    ctx.fillStyle = '#FFF4D2';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.6;
+    roundRectPath(ctx, -14, -18, 28, 22, 6);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = radialShade(ctx, -10, -32, 42, '#F25444', 28, -24);
+    ctx.beginPath();
+    ctx.ellipse(0, -16, 40, 20, 0, Math.PI, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#FFFDF7';
+    ctx.beginPath();
+    ctx.arc(-16, -24, 5.5, 0, Math.PI * 2);
+    ctx.arc(4, -29, 6.2, 0, Math.PI * 2);
+    ctx.arc(22, -22, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Interactive Fruit Tree
     ctx.save();
     const sway = Math.sin(this.treeShake * Math.PI * 4) * 6;
     ctx.translate(158 + sway, 360);
-    ctx.fillStyle = '#B57D40';
+    ctx.fillStyle = verticalGrad(ctx, -40, 200, '#B57D40', 22, -28);
     ctx.strokeStyle = INK;
     ctx.lineWidth = 3.2;
-    ctx.fillRect(-20, -40, 40, 240);
-    ctx.strokeRect(-20, -40, 40, 240);
-
-    ctx.fillStyle = '#52B788';
+    roundRectPath(ctx, -22, -40, 44, 242, 8);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = radialShade(ctx, -40, -90, 82, '#52B788', 24, -24);
     for (const [cx, cy, r] of [
       [-58, -70, 56],
       [58, -70, 56],
@@ -431,11 +532,14 @@ export class DinoValleyScene implements Scene {
       ctx.fill();
       ctx.stroke();
     }
-    // Red decorative apples on canopy
-    ctx.fillStyle = '#F25444';
-    for (const [ax, ay] of [[-54, -74], [50, -72], [-4, -146]]) {
+    for (const [ax, ay] of [
+      [-54, -74],
+      [50, -72],
+      [-4, -146],
+    ]) {
+      ctx.fillStyle = radialShade(ctx, ax - 2, ay - 2, 9, '#F25444', 30, -24);
       ctx.beginPath();
-      ctx.arc(ax, ay, 8, 0, Math.PI * 2);
+      ctx.arc(ax, ay, 8.5, 0, Math.PI * 2);
       ctx.fill();
     }
     drawRoundedCard(ctx, -64, 42, 128, 34, 14, '#FFFDF7', INK, 2.5);
@@ -447,17 +551,16 @@ export class DinoValleyScene implements Scene {
     });
     ctx.restore();
 
-    this.renderModeBar(ctx);
-
     // Melody Challenge Pill in Music Mode
     if (this.mode === 'music' && this.melodyTarget.length > 0) {
       drawRoundedCard(ctx, 370, 126, 460, 56, 20, 'rgba(255,253,247,0.95)', INK, 4);
-      drawCrispText(ctx, `Nghe & lặp lại (${this.melodyInput.length}/${this.melodyTarget.length}):`, 495, 155, {
-        size: 16,
-        weight: 800,
-        font: FONT_DISPLAY,
-        color: INK,
-      });
+      drawCrispText(
+        ctx,
+        `Nghe & lặp lại (${this.melodyInput.length}/${this.melodyTarget.length}):`,
+        495,
+        155,
+        { size: 16, weight: 800, font: FONT_DISPLAY, color: INK }
+      );
       this.melodyTarget.forEach((n, idx) => {
         const done = idx < this.melodyInput.length;
         ctx.fillStyle = done ? STONE_COLORS[n] : '#E6DCC8';
@@ -472,7 +575,7 @@ export class DinoValleyScene implements Scene {
       drawCrispText(ctx, 'Nghe', 779, 155, { size: 15, weight: 800, font: FONT_DISPLAY });
     }
 
-    // 5 Musical Xylophone Stones
+    // 5 Carved Musical Stone Marimba Bars
     for (let i = 0; i < 5; i++) {
       const sx = 320 + i * 165;
       const sy = 626;
@@ -498,7 +601,7 @@ export class DinoValleyScene implements Scene {
       });
     }
 
-    // Creatures or gently wobbling Eggs
+    // Creatures / Hatching Eggs
     for (let i = 0; i < this.creatures.length; i++) {
       const c = this.creatures[i];
       const hop = -Math.sin(c.bounce * Math.PI) * 32;
@@ -518,11 +621,10 @@ export class DinoValleyScene implements Scene {
         else if (c.id === 'puppy') drawPuppy(ctx, c.x, y + 6, 1.08, happy, time);
         else drawElephant(ctx, c.x, y, 1.08, happy, time);
 
-        // Craving food thought bubble in Hatch mode
         if (this.mode === 'hatch' && c.fedCount === 0) {
           ctx.save();
           ctx.translate(c.x + 28, y - 62 + Math.sin(time * 2.5 + i) * 3);
-          ctx.fillStyle = 'rgba(255,253,248,0.92)';
+          ctx.fillStyle = 'rgba(255,253,248,0.95)';
           ctx.strokeStyle = INK;
           ctx.lineWidth = 2;
           ctx.beginPath();
@@ -539,29 +641,27 @@ export class DinoValleyScene implements Scene {
       }
     }
 
+    // Fruits & leaves
     for (const f of this.fruits) {
       const meta = getBodyMeta(f);
       ctx.save();
       ctx.translate(f.position.x, f.position.y);
       ctx.rotate(f.angle);
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 2.6;
-      ctx.fillStyle = meta?.color ?? '#F25444';
       if (meta?.kind === 'apple') {
-        // Stem + glossy red apple + cute leaf
         ctx.strokeStyle = '#6C4A2C';
         ctx.lineWidth = 3;
         ctx.beginPath();
         ctx.moveTo(0, -14);
         ctx.lineTo(2, -23);
         ctx.stroke();
+        ctx.fillStyle = radialShade(ctx, -5, -5, 18, '#F25444', 28, -26);
         ctx.strokeStyle = INK;
         ctx.lineWidth = 2.6;
         ctx.beginPath();
         ctx.arc(0, 0, 17, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
-        ctx.fillStyle = 'rgba(255,255,255,0.5)';
+        ctx.fillStyle = 'rgba(255,255,255,0.52)';
         ctx.beginPath();
         ctx.ellipse(-6, -5, 4, 7, -0.4, 0, Math.PI * 2);
         ctx.fill();
@@ -571,7 +671,9 @@ export class DinoValleyScene implements Scene {
         ctx.fill();
         ctx.stroke();
       } else {
-        // Veined emerald leaf
+        ctx.fillStyle = radialShade(ctx, -4, -3, 20, '#6BCB77', 24, -22);
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.6;
         ctx.beginPath();
         ctx.ellipse(0, 0, 20, 11, 0.2, 0, Math.PI * 2);
         ctx.fill();
@@ -586,10 +688,11 @@ export class DinoValleyScene implements Scene {
       ctx.restore();
     }
 
+    // Bouncy beach ball
     ctx.save();
     ctx.translate(this.bouncyBall.position.x, this.bouncyBall.position.y);
     ctx.rotate(this.bouncyBall.angle);
-    ctx.fillStyle = '#FF6B6B';
+    ctx.fillStyle = radialShade(ctx, -8, -8, 28, '#FF6B6B', 24, -24);
     ctx.strokeStyle = INK;
     ctx.lineWidth = 3;
     ctx.beginPath();
@@ -610,7 +713,7 @@ export class DinoValleyScene implements Scene {
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,0.48)';
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
     ctx.beginPath();
     ctx.ellipse(-9, -11, 7, 4, -0.5, 0, Math.PI * 2);
     ctx.fill();
@@ -618,17 +721,180 @@ export class DinoValleyScene implements Scene {
     void FONT_BODY;
   }
 
+  private renderDigMode(ctx: CanvasRenderingContext2D, time: number): void {
+    const pitX = 240;
+    const pitY = 178;
+    const pitW = 800;
+    const pitH = 408;
+    const totalTiles = this.digCols * this.digRows;
+    const pct = Math.min(100, Math.round((this.digCleared.size / Math.max(1, totalTiles)) * 100));
+    const target = FOSSIL_KINDS[this.digIdx % FOSSIL_KINDS.length];
+
+    fillFullGround(ctx, 598, '#D9A76A', INK);
+
+    // Header pill safely below subtitle pill
+    drawRoundedCard(ctx, 410, 128, 460, 42, 18, 'rgba(255,253,247,0.95)', INK, 3);
+    drawCrispText(
+      ctx,
+      this.digComplete ? `${target.label} đã tỉnh dậy! ★` : `Chà cát tìm hóa thạch • Đã đào ${pct}%`,
+      640,
+      150,
+      { size: 17, weight: 800, font: FONT_DISPLAY, color: this.digComplete ? '#2A9D8F' : INK }
+    );
+
+    // Wooden-framed Excavation Sand Pit
+    drawRoundedCard(ctx, pitX - 18, pitY - 18, pitW + 36, pitH + 36, 30, '#B57D40', INK, 7);
+    ctx.save();
+    roundRectPath(ctx, pitX, pitY, pitW, pitH, 20);
+    ctx.fillStyle = verticalGrad(ctx, pitY, pitY + pitH, '#7D6045', 14, -22);
+    ctx.fill();
+    ctx.clip();
+
+    // Glowing fossil silhouette or awakened vibrant baby Dino!
+    const dinoScale = 2.6;
+    const dinoHop = this.digComplete ? -Math.abs(Math.sin(time * 7)) * 22 : 0;
+    ctx.save();
+    if (!this.digComplete) {
+      // Warm amber museum spotlight behind skeleton
+      const sg = ctx.createRadialGradient(640, 382, 40, 640, 382, 260);
+      sg.addColorStop(0, 'rgba(255, 232, 163, 0.52)');
+      sg.addColorStop(1, 'rgba(255, 232, 163, 0)');
+      ctx.fillStyle = sg;
+      ctx.fillRect(pitX, pitY, pitW, pitH);
+    }
+    const drawColor = this.digComplete ? target.color : '#EFE5D1';
+    if (target.id === 'trex') {
+      drawTRex(ctx, 640, 392 + dinoHop, dinoScale, drawColor, this.digComplete, time);
+    } else if (target.id === 'longneck') {
+      drawLongNeckDino(ctx, 640, 392 + dinoHop, dinoScale, drawColor, this.digComplete, time);
+    } else {
+      drawTriceratops(ctx, 640, 392 + dinoHop, dinoScale, drawColor, this.digComplete, time);
+    }
+    ctx.restore();
+
+    // Remaining sand mound tiles
+    const tw = pitW / this.digCols;
+    const th = pitH / this.digRows;
+    for (let r = 0; r < this.digRows; r++) {
+      for (let c = 0; c < this.digCols; c++) {
+        const key = r * this.digCols + c;
+        if (this.digCleared.has(key)) continue;
+        const tx = pitX + c * tw;
+        const ty = pitY + r * th;
+        ctx.fillStyle = radialShade(
+          ctx,
+          tx + tw * 0.4,
+          ty + th * 0.4,
+          Math.max(tw, th) * 0.7,
+          (r + c) % 2 === 0 ? '#E8C589' : '#DFB977',
+          14,
+          -18
+        );
+        ctx.strokeStyle = 'rgba(139, 90, 43, 0.35)';
+        ctx.lineWidth = 2;
+        roundRectPath(ctx, tx + 2, ty + 2, tw - 4, th - 4, 14);
+        ctx.fill();
+        ctx.stroke();
+        // Cute tiny sand pebbles
+        ctx.fillStyle = 'rgba(139, 90, 43, 0.25)';
+        ctx.beginPath();
+        ctx.arc(tx + tw * 0.3, ty + th * 0.35, 3, 0, Math.PI * 2);
+        ctx.arc(tx + tw * 0.7, ty + th * 0.65, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+
+    // Animated wooden brush cursor inside sand pit
+    if (!this.digComplete && this.digDragging) {
+      ctx.save();
+      ctx.translate(this.brushPos.x, this.brushPos.y);
+      ctx.rotate(-0.45 + Math.sin(time * 24) * 0.14);
+      ctx.fillStyle = '#D9A76A';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.6;
+      roundRectPath(ctx, -8, -44, 16, 40, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#F26B5B';
+      roundRectPath(ctx, -14, -8, 28, 12, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#FFE599';
+      roundRectPath(ctx, -18, 4, 36, 18, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    if (this.digComplete) {
+      drawRoundedCard(ctx, 540, 626, 200, 56, 20, '#6BCB77', INK, 5);
+      drawCrispText(ctx, 'Đào tiếp >', 640, 655, {
+        size: 20,
+        weight: 800,
+        font: FONT_DISPLAY,
+        color: '#16301B',
+      });
+    }
+  }
+
+  private sweepSandAt(x: number, y: number): void {
+    if (this.digComplete) return;
+    const pitX = 240;
+    const pitY = 178;
+    const pitW = 800;
+    const pitH = 408;
+    if (x < pitX || x > pitX + pitW || y < pitY || y > pitY + pitH) return;
+    this.brushPos = { x, y };
+    const tw = pitW / this.digCols;
+    const th = pitH / this.digRows;
+    let newlyCleared = false;
+
+    for (let r = 0; r < this.digRows; r++) {
+      for (let c = 0; c < this.digCols; c++) {
+        const key = r * this.digCols + c;
+        if (this.digCleared.has(key)) continue;
+        const cx = pitX + c * tw + tw / 2;
+        const cy = pitY + r * th + th / 2;
+        if (Math.hypot(x - cx, y - cy) < Math.max(tw, th) * 0.62) {
+          this.digCleared.add(key);
+          this.app.particles.puffDust(cx, cy, 5);
+          newlyCleared = true;
+        }
+      }
+    }
+
+    if (newlyCleared) {
+      const now = performance.now();
+      if (now - this.lastBrushSound > 90) {
+        soundEngine.playBrushSand();
+        this.lastBrushSound = now;
+      }
+      const total = this.digCols * this.digRows;
+      if (this.digCleared.size / total >= 0.82) {
+        this.digComplete = true;
+        for (let k = 0; k < total; k++) this.digCleared.add(k);
+        soundEngine.playDinoRoar();
+        this.app.particles.burstConfetti(640, 340, 30);
+        this.app.particles.burstStars(640, 340, 18);
+        store.addStars('dino', 1);
+        void narration.celebrate('Hoan hô! Con tìm thấy khủng long rồi!');
+      }
+    }
+  }
+
   private renderModeBar(ctx: CanvasRenderingContext2D): void {
     const modes: Array<{ id: DinoMode; label: string }> = [
-      { id: 'hatch', label: 'Ấp Trứng & Cho Ăn' },
-      { id: 'music', label: 'Nhạc Đá & Bóng' },
-      { id: 'quiz', label: 'Đố Vui Động Vật' },
+      { id: 'hatch', label: 'Ấp Trứng' },
+      { id: 'dig', label: 'Đào Hóa Thạch' },
+      { id: 'music', label: 'Nhạc Đá' },
+      { id: 'quiz', label: 'Đố Vui' },
     ];
     modes.forEach((m, idx) => {
-      const bx = 250 + idx * 215;
+      const bx = 112 + idx * 216;
       const active = this.mode === m.id;
-      drawRoundedCard(ctx, bx, 20, 198, 52, 20, active ? '#FFD166' : '#FFFDF7', INK, active ? 5 : 3);
-      drawCrispText(ctx, m.label, bx + 99, 47, {
+      drawRoundedCard(ctx, bx, 20, 202, 50, 20, active ? '#FFD166' : '#FFFDF7', INK, active ? 5 : 3);
+      drawCrispText(ctx, m.label, bx + 101, 46, {
         size: 17,
         weight: 800,
         font: FONT_DISPLAY,
@@ -638,35 +904,47 @@ export class DinoValleyScene implements Scene {
   }
 
   onPointerDown(ev: PointerEventData): void {
-    if (ev.y >= 20 && ev.y <= 72) {
-      if (ev.x >= 250 && ev.x <= 448) {
-        this.mode = 'hatch';
-        soundEngine.playPop();
-        narration.speak('Thung lũng Khủng Long nè!', { clipId: 'dino_intro', priority: 'intro' });
-        return;
-      }
-      if (ev.x >= 465 && ev.x <= 663) {
-        this.mode = 'music';
-        soundEngine.playMarimba(4);
-        this.startMelodyRound();
-        narration.speak('Gõ đá nhạc chơi nha!', { clipId: 'dino_music_intro', priority: 'intro' });
-        return;
-      }
-      if (ev.x >= 680 && ev.x <= 878) {
-        this.mode = 'quiz';
-        this.creatures.forEach((c) => (c.hatched = true));
-        this.pickNewQuiz();
-        return;
+    if (ev.y >= 20 && ev.y <= 70) {
+      const ids: DinoMode[] = ['hatch', 'dig', 'music', 'quiz'];
+      for (let i = 0; i < 4; i++) {
+        const bx = 112 + i * 216;
+        if (ev.x >= bx && ev.x <= bx + 202) {
+          this.mode = ids[i];
+          if (this.mode === 'dig') {
+            this.setupDigPit();
+            soundEngine.playBrushSand();
+          } else if (this.mode === 'music') {
+            soundEngine.playMarimba(4);
+            this.startMelodyRound();
+            narration.speak('Gõ đá nhạc chơi nha!', { clipId: 'dino_music_intro', priority: 'intro' });
+          } else if (this.mode === 'quiz') {
+            this.creatures.forEach((c) => (c.hatched = true));
+            this.pickNewQuiz();
+          } else {
+            soundEngine.playPop();
+          }
+          return;
+        }
       }
     }
 
-    // Melody replay button in Music Mode
+    if (this.mode === 'dig') {
+      if (this.digComplete && ev.x >= 540 && ev.x <= 740 && ev.y >= 626 && ev.y <= 682) {
+        this.digIdx += 1;
+        this.setupDigPit();
+        soundEngine.playPop();
+        return;
+      }
+      this.digDragging = true;
+      this.sweepSandAt(ev.x, ev.y);
+      return;
+    }
+
     if (this.mode === 'music' && ev.x >= 738 && ev.x <= 820 && ev.y >= 134 && ev.y <= 174) {
       this.playMelodyDemo();
       return;
     }
 
-    // Tree shake
     if (Math.hypot(ev.x - 158, ev.y - 250) <= 95) {
       this.treeShake = 1;
       soundEngine.playWoodClack(0.7, 0.9);
@@ -675,7 +953,6 @@ export class DinoValleyScene implements Scene {
       return;
     }
 
-    // Volcano star eruption (matched to v1.1.0+ background volcano coords!)
     if (Math.hypot(ev.x - 1060, ev.y - 385) <= 85) {
       this.volcanoBounce = 1;
       soundEngine.playSuccessFanfare();
@@ -787,10 +1064,15 @@ export class DinoValleyScene implements Scene {
   }
 
   onPointerMove(ev: PointerEventData): void {
+    if (this.mode === 'dig') {
+      if (this.digDragging) this.sweepSandAt(ev.x, ev.y);
+      return;
+    }
     this.sandbox.moveDrag(ev.id, ev.x, ev.y);
   }
 
   onPointerUp(ev: PointerEventData): void {
+    this.digDragging = false;
     this.sandbox.endDrag(ev.id);
   }
 }

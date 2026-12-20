@@ -15,7 +15,9 @@ import {
   drawRoundedCard,
   drawSmoothCloud,
   drawTRex,
+  radialShade,
   roundRectPath,
+  verticalGrad,
 } from '../graphics/painter';
 import { drawLetterArt } from '../graphics/letterArt';
 
@@ -28,75 +30,75 @@ interface WorldCardDef {
   w: number;
   h: number;
   bg: string;
-  halo: string;
+  ribbon: string;
 }
 
 const WORLD_CARDS: WorldCardDef[] = [
   {
     id: 'town',
     title: 'Thành Phố Xe Cộ',
-    subtitle: 'Xe tải, cứu hỏa & tên lửa',
+    subtitle: 'Trực thăng, cứu hỏa & tên lửa',
     x: 84,
     y: 168,
     w: 348,
     h: 222,
     bg: '#FFE7BD',
-    halo: '#FFF6E3',
+    ribbon: '#FFCF70',
   },
   {
     id: 'dino',
     title: 'Thung Lũng Khủng Long',
-    subtitle: 'Ấp trứng, cho ăn & nhạc đá',
+    subtitle: 'Ấp trứng, đào hóa thạch & nhạc đá',
     x: 466,
     y: 168,
     w: 348,
     h: 222,
     bg: '#D8F3DC',
-    halo: '#F1FAEE',
+    ribbon: '#95D5B2',
   },
   {
     id: 'letters',
     title: 'Vườn Chữ Cái Việt',
-    subtitle: '29 chữ cái, tập tô & ghép từ',
+    subtitle: '29 chữ, bong bóng & tập tô',
     x: 848,
     y: 168,
     w: 348,
     h: 222,
     bg: '#FFD9E2',
-    halo: '#FFF0F4',
+    ribbon: '#FFA8C0',
   },
   {
     id: 'math',
     title: 'Xưởng Toán Vui',
-    subtitle: 'Đếm số & cân thăng bằng',
+    subtitle: 'Đếm hạt, cân & cá sấu so sánh',
     x: 84,
     y: 416,
     w: 348,
     h: 222,
     bg: '#CDEAC0',
-    halo: '#F0FAEB',
+    ribbon: '#9BE0A0',
   },
   {
     id: 'logic',
     title: 'Xưởng Tư Duy',
-    subtitle: 'Xếp hình, tháp gỗ & quy luật',
+    subtitle: 'Xếp hình, tháp gỗ & lật thẻ',
     x: 466,
     y: 416,
     w: 348,
     h: 222,
     bg: '#D2E9FF',
-    halo: '#EFF7FF',
+    ribbon: '#99CEFF',
   },
   {
     id: 'family',
     title: 'Ngôi Nhà Gia Đình',
-    subtitle: 'Nấu cơm, cảm xúc & gắn kết',
+    subtitle: 'Khuấy canh, tưới hoa & gắn kết',
     x: 848,
     y: 416,
     w: 348,
     h: 222,
     bg: '#FFE3D8',
-    halo: '#FFF4EF',
+    ribbon: '#FFB8A2',
   },
 ];
 
@@ -106,6 +108,8 @@ export class HomeHubScene implements Scene {
   private app!: GameApp;
   private sunScale = 1;
   private balloonBounce = 0;
+  private windmillBoost = 0;
+  private boatHop = 0;
   private cardPulse = new Map<WorldId, number>();
   private hasGreeted = false;
 
@@ -134,12 +138,10 @@ export class HomeHubScene implements Scene {
   }
 
   update(dt: number): void {
-    if (this.sunScale > 1) {
-      this.sunScale = Math.max(1, this.sunScale - dt * 2.2);
-    }
-    if (this.balloonBounce > 0) {
-      this.balloonBounce = Math.max(0, this.balloonBounce - dt * 2.4);
-    }
+    if (this.sunScale > 1) this.sunScale = Math.max(1, this.sunScale - dt * 2.2);
+    if (this.balloonBounce > 0) this.balloonBounce = Math.max(0, this.balloonBounce - dt * 2.4);
+    if (this.windmillBoost > 0) this.windmillBoost = Math.max(0, this.windmillBoost - dt * 1.4);
+    if (this.boatHop > 0) this.boatHop = Math.max(0, this.boatHop - dt * 2.4);
     for (const [k, v] of this.cardPulse.entries()) {
       const nv = Math.max(0, v - dt * 3);
       if (nv === 0) this.cardPulse.delete(k);
@@ -148,40 +150,102 @@ export class HomeHubScene implements Scene {
   }
 
   render(ctx: CanvasRenderingContext2D, time: number): void {
-    fillFullBackdrop(ctx, '#D4F0FF', '#B7E5F5', '#FAF3E3');
+    // Rich sunlit pastel sky panorama
+    fillFullBackdrop(ctx, '#A9E2FF', '#DCF4FF', '#FFF6E3');
 
-    // Drifting seamless storybook clouds & playful hot-air balloon
-    drawSmoothCloud(ctx, ((time * 15) % (LOGICAL_W + 300)) - 150, 78, 1.05);
-    drawSmoothCloud(ctx, ((time * 10 + 520) % (LOGICAL_W + 300)) - 150, 108, 0.8);
-    drawSmoothCloud(ctx, ((time * 13 + 940) % (LOGICAL_W + 300)) - 150, 68, 0.92);
+    // Warm rotating sunbeams radiating softly behind sky
+    ctx.save();
+    ctx.translate(106, 78);
+    ctx.rotate(time * 0.08);
+    for (let i = 0; i < 12; i++) {
+      ctx.rotate((Math.PI * 2) / 12);
+      ctx.fillStyle = 'rgba(255, 240, 175, 0.22)';
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(-22, 260);
+      ctx.lineTo(22, 260);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Seamless clouds & floating birds
+    drawSmoothCloud(ctx, ((time * 15) % (LOGICAL_W + 300)) - 150, 74, 1.06);
+    drawSmoothCloud(ctx, ((time * 10 + 520) % (LOGICAL_W + 300)) - 150, 108, 0.82);
+    drawSmoothCloud(ctx, ((time * 13 + 940) % (LOGICAL_W + 300)) - 150, 68, 0.9);
+    this.drawTinyBird(ctx, ((time * 32 + 200) % (LOGICAL_W + 140)) - 70, 138, time);
+    this.drawTinyBird(ctx, ((time * 26 + 760) % (LOGICAL_W + 140)) - 70, 128, time + 1.4);
+
+    // Hot-air balloon easter egg
     this.drawHotAirBalloon(
       ctx,
       1218,
-      152 + Math.sin(time * 0.9) * 12 - Math.sin(this.balloonBounce * Math.PI) * 32,
+      152 + Math.sin(time * 0.9) * 11 - Math.sin(this.balloonBounce * Math.PI) * 32,
       time
     );
-    this.drawTinyBird(ctx, ((time * 32 + 200) % (LOGICAL_W + 140)) - 70, 142, time);
-    this.drawTinyBird(ctx, ((time * 26 + 760) % (LOGICAL_W + 140)) - 70, 132, time + 1.4);
 
-    // Interactive Smiling Sun
+    // Smiling Interactive Sun
     this.drawSun(ctx, 106, 78, time);
 
-    // Distant soft pastel hills near the ocean horizon
+    // Distant lavender-mint mountains
     ctx.save();
-    ctx.fillStyle = 'rgba(183, 228, 199, 0.55)';
+    ctx.fillStyle = 'rgba(148, 206, 198, 0.45)';
     ctx.beginPath();
-    ctx.moveTo(-900, LOGICAL_H - 58);
-    ctx.quadraticCurveTo(220, LOGICAL_H - 135, 520, LOGICAL_H - 64);
-    ctx.quadraticCurveTo(880, LOGICAL_H - 140, 1380, LOGICAL_H - 62);
+    ctx.moveTo(-900, LOGICAL_H - 64);
+    ctx.quadraticCurveTo(140, LOGICAL_H - 185, 420, LOGICAL_H - 70);
+    ctx.quadraticCurveTo(700, LOGICAL_H - 210, 1020, LOGICAL_H - 72);
+    ctx.quadraticCurveTo(1240, LOGICAL_H - 170, 1520, LOGICAL_H - 64);
     ctx.lineTo(LOGICAL_W + 900, LOGICAL_H);
     ctx.lineTo(-900, LOGICAL_H);
     ctx.closePath();
     ctx.fill();
     ctx.restore();
 
-    // Gentle full-bleed Ocean Waves at bottom + tiny drifting paper sailboat
+    // Closer emerald rolling island hills
+    ctx.save();
+    ctx.fillStyle = verticalGrad(ctx, LOGICAL_H - 150, LOGICAL_H - 40, '#95D5B2', 18, -22);
+    ctx.beginPath();
+    ctx.moveTo(-900, LOGICAL_H - 54);
+    ctx.quadraticCurveTo(180, LOGICAL_H - 148, 490, LOGICAL_H - 60);
+    ctx.quadraticCurveTo(860, LOGICAL_H - 146, 1280, LOGICAL_H - 58);
+    ctx.lineTo(LOGICAL_W + 900, LOGICAL_H);
+    ctx.lineTo(-900, LOGICAL_H);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // Interactive Dutch Windmill on far-left hill
+    this.drawWindmill(ctx, 42, LOGICAL_H - 118, time);
+
+    // Striped Coastal Lighthouse on far-right hill
+    this.drawLighthouse(ctx, 1236, LOGICAL_H - 120, time);
+
+    // Playful leaping dolphin arc in ocean
+    const dCycle = (time * 0.35) % 4;
+    if (dCycle < 1.1) {
+      const p = dCycle / 1.1;
+      const dx = 900 + p * 120;
+      const dy = LOGICAL_H - 48 - Math.sin(p * Math.PI) * 34;
+      ctx.save();
+      ctx.translate(dx, dy);
+      ctx.rotate((p - 0.5) * 1.4);
+      ctx.fillStyle = '#5AA9E6';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 14, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Bobbing Sailboat (tappable!)
     const boatX = ((time * 24 + 340) % (LOGICAL_W + 180)) - 90;
-    const boatY = LOGICAL_H - 66 + Math.sin(boatX * 0.018 + time * 2.1) * 6;
+    const boatY =
+      LOGICAL_H -
+      66 +
+      Math.sin(boatX * 0.018 + time * 2.1) * 5 -
+      Math.sin(this.boatHop * Math.PI) * 16;
     ctx.save();
     ctx.translate(boatX, boatY);
     ctx.rotate(Math.cos(boatX * 0.018 + time * 2.1) * 0.08);
@@ -189,28 +253,42 @@ export class HomeHubScene implements Scene {
     ctx.strokeStyle = INK;
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(0, -24);
-    ctx.lineTo(14, -4);
+    ctx.moveTo(0, -28);
+    ctx.lineTo(16, -4);
+    ctx.lineTo(0, -4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#FFD166';
+    ctx.beginPath();
+    ctx.moveTo(0, -22);
+    ctx.lineTo(-12, -4);
     ctx.lineTo(0, -4);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = '#F26B5B';
     ctx.beginPath();
-    ctx.moveTo(-16, -2);
-    ctx.lineTo(18, -2);
-    ctx.lineTo(12, 8);
-    ctx.lineTo(-10, 8);
+    ctx.moveTo(-18, -2);
+    ctx.lineTo(20, -2);
+    ctx.lineTo(13, 9);
+    ctx.lineTo(-12, 9);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
     ctx.restore();
+
+    // Shimmering layered Ocean waves
     ctx.save();
-    ctx.fillStyle = '#97D7EC';
+    const seaGrad = ctx.createLinearGradient(0, LOGICAL_H - 68, 0, LOGICAL_H + 120);
+    seaGrad.addColorStop(0, '#7BDFF2');
+    seaGrad.addColorStop(0.45, '#4ECDC4');
+    seaGrad.addColorStop(1, '#2A9D8F');
+    ctx.fillStyle = seaGrad;
     ctx.beginPath();
-    ctx.moveTo(-900, LOGICAL_H - 64);
-    for (let x = -900; x <= LOGICAL_W + 900; x += 48) {
-      const wy = LOGICAL_H - 58 + Math.sin(x * 0.018 + time * 2.1) * 8;
+    ctx.moveTo(-900, LOGICAL_H - 60);
+    for (let x = -900; x <= LOGICAL_W + 900; x += 44) {
+      const wy = LOGICAL_H - 54 + Math.sin(x * 0.018 + time * 2.1) * 7;
       ctx.lineTo(x, wy);
     }
     ctx.lineTo(LOGICAL_W + 900, LOGICAL_H + 450);
@@ -218,27 +296,41 @@ export class HomeHubScene implements Scene {
     ctx.closePath();
     ctx.fill();
 
-    // Soft wave foam ribbon
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
     ctx.lineWidth = 4;
     ctx.beginPath();
-    for (let x = -900; x <= LOGICAL_W + 900; x += 48) {
-      const wy = LOGICAL_H - 58 + Math.sin(x * 0.018 + time * 2.1) * 8;
+    for (let x = -900; x <= LOGICAL_W + 900; x += 44) {
+      const wy = LOGICAL_H - 54 + Math.sin(x * 0.018 + time * 2.1) * 7;
       if (x === -900) ctx.moveTo(x, wy);
       else ctx.lineTo(x, wy);
     }
     ctx.stroke();
     ctx.restore();
 
-    // Title Banner (crisp Baloo 2 Vietnamese typography)
-    drawCrispText(ctx, 'BÉ KHÁM PHÁ', LOGICAL_W / 2, 48, {
-      size: 44,
+    // Storybook Wooden Title Banner
+    drawRoundedCard(ctx, LOGICAL_W / 2 - 224, 14, 448, 62, 26, '#FFF7DF', INK, 5);
+    ctx.save();
+    for (const sx of [LOGICAL_W / 2 - 190, LOGICAL_W / 2 + 190]) {
+      ctx.save();
+      ctx.translate(sx, 44);
+      ctx.rotate(time * 0.9);
+      drawStarPath(ctx, 13);
+      ctx.fillStyle = '#FFB703';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
+    drawCrispText(ctx, 'BÉ KHÁM PHÁ', LOGICAL_W / 2, 47, {
+      size: 40,
       weight: 800,
       font: FONT_DISPLAY,
-      color: '#3B312B',
-      outlineColor: '#FFFDF7',
-      outlineWidth: 6,
-      shadowOffsetY: 3,
+      color: '#E0603F',
+      outlineColor: INK,
+      outlineWidth: 5,
+      shadowOffsetY: 2,
     });
 
     const st = store.getState();
@@ -251,18 +343,19 @@ export class HomeHubScene implements Scene {
           ? 'Chỉ âm thanh vui'
           : st.voiceMode === 'bot_light'
             ? 'Bot miền Nam (ít nói)'
-            : `Ưu tiên ghi âm (${recCount}/8) • Bot ít nói`;
-    drawCrispText(ctx, `Thế giới tuổi thơ của ${name} • ${voiceBadge}`, LOGICAL_W / 2, 92, {
-      size: 18,
+            : `Ưu tiên ghi âm (${recCount}/8) • v2.0`;
+    drawRoundedCard(ctx, LOGICAL_W / 2 - 246, 86, 492, 32, 16, 'rgba(255,253,247,0.9)', INK, 2);
+    drawCrispText(ctx, `Đảo tuổi thơ của ${name} • ${voiceBadge}`, LOGICAL_W / 2, 103, {
+      size: 15,
       weight: 800,
       font: FONT_BODY,
       color: '#5E4F45',
     });
 
-    // 6 World Cards with Level badge, progress bar & star count
+    // 6 Living Diorama Cards with clipped miniature world scenery!
     const stars = st.stars;
     WORLD_CARDS.forEach((card, idx) => {
-      const floatY = Math.sin(time * 2.0 + idx * 0.9) * 3.5;
+      const floatY = Math.sin(time * 1.9 + idx * 0.85) * 3.2;
       const pulse = this.cardPulse.get(card.id) ?? 0;
       const cx = card.x + card.w / 2;
       const cy = card.y + card.h / 2 + floatY;
@@ -273,57 +366,60 @@ export class HomeHubScene implements Scene {
       ctx.translate(cx, cy);
       const sc = 1 + Math.sin(pulse * Math.PI) * 0.06;
       ctx.scale(sc, sc);
+
+      // Card base drop shadow & frame
       drawRoundedCard(ctx, -card.w / 2, -card.h / 2, card.w, card.h, 28, card.bg, INK, 7);
 
-      // Subtle top glossy highlight stripe
+      // Clipped miniature live diorama scene inside upper card area
       ctx.save();
-      ctx.fillStyle = 'rgba(255,255,255,0.42)';
-      roundRectPath(ctx, -card.w / 2 + 12, -card.h / 2 + 8, card.w - 24, 16, 10);
-      ctx.fill();
+      roundRectPath(ctx, -card.w / 2 + 6, -card.h / 2 + 6, card.w - 12, 134, 22);
+      ctx.clip();
+      this.drawMiniDioramaBackdrop(ctx, card.id, -card.w / 2 + 6, -card.h / 2 + 6, card.w - 12, 134, time);
+      this.drawCardIcon(ctx, card.id, 0, -34, time);
       ctx.restore();
 
-      // Decorative soft inner halo
-      ctx.fillStyle = card.halo;
-      ctx.beginPath();
-      ctx.arc(0, -24, 62, 0, Math.PI * 2);
-      ctx.fill();
+      // Subtle frame around diorama window
+      ctx.strokeStyle = 'rgba(59,49,43,0.18)';
+      ctx.lineWidth = 2;
+      roundRectPath(ctx, -card.w / 2 + 6, -card.h / 2 + 6, card.w - 12, 134, 22);
+      ctx.stroke();
 
-      this.drawCardIcon(ctx, card.id, 0, -22, time);
-
-      drawCrispText(ctx, card.title, 0, 48, {
-        size: 22,
+      // Tactile title ribbon pill
+      drawRoundedCard(ctx, -card.w / 2 + 18, 22, card.w - 36, 40, 14, card.ribbon, INK, 2.5);
+      drawCrispText(ctx, card.title, 0, 43, {
+        size: 20,
         weight: 800,
         font: FONT_DISPLAY,
         color: INK,
       });
 
-      drawCrispText(ctx, card.subtitle, 0, 74, {
-        size: 14,
-        weight: 700,
+      drawCrispText(ctx, card.subtitle, 0, 76, {
+        size: 13.5,
+        weight: 800,
         font: FONT_BODY,
         color: '#5E4F45',
       });
 
-      // Mini Level Progress Bar inside bottom of card
-      const barW = 200;
+      // Level Progress Bar
+      const barW = 216;
       const ratio = prog.needed > 0 ? Math.min(1, prog.done / prog.needed) : 1;
-      ctx.fillStyle = 'rgba(59,49,43,0.12)';
-      roundRectPath(ctx, -barW / 2, 91, barW, 8, 4);
+      ctx.fillStyle = 'rgba(59,49,43,0.14)';
+      roundRectPath(ctx, -barW / 2, 92, barW, 9, 4.5);
       ctx.fill();
       ctx.fillStyle = lvMeta.color;
-      roundRectPath(ctx, -barW / 2, 91, Math.max(10, barW * ratio), 8, 4);
+      roundRectPath(ctx, -barW / 2, 92, Math.max(12, barW * ratio), 9, 4.5);
       ctx.fill();
 
-      // Level pill in top-left of card
-      drawRoundedCard(ctx, -card.w / 2 + 14, -card.h / 2 + 12, 74, 30, 13, lvMeta.color, INK, 2);
-      drawCrispText(ctx, `${lvMeta.short} ${lvMeta.label}`, -card.w / 2 + 51, -card.h / 2 + 28, {
+      // Level badge (top-left)
+      drawRoundedCard(ctx, -card.w / 2 + 14, -card.h / 2 + 12, 76, 30, 13, lvMeta.color, INK, 2);
+      drawCrispText(ctx, `${lvMeta.short} ${lvMeta.label}`, -card.w / 2 + 52, -card.h / 2 + 28, {
         size: 13,
         weight: 800,
         font: FONT_DISPLAY,
         color: prog.level === 3 ? '#FFFDF7' : INK,
       });
 
-      // Star badge in top-right of card
+      // Star badge (top-right)
       const count = stars[card.id] ?? 0;
       drawRoundedCard(ctx, card.w / 2 - 74, -card.h / 2 + 12, 60, 32, 14, '#FFFDF7', INK, 2);
       ctx.save();
@@ -335,7 +431,6 @@ export class HomeHubScene implements Scene {
       ctx.strokeStyle = INK;
       ctx.stroke();
       ctx.restore();
-
       drawCrispText(ctx, String(count), card.w / 2 - 42, -card.h / 2 + 29, {
         size: 16,
         weight: 800,
@@ -348,31 +443,219 @@ export class HomeHubScene implements Scene {
     });
   }
 
+  private drawMiniDioramaBackdrop(
+    ctx: CanvasRenderingContext2D,
+    id: WorldId,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    time: number
+  ): void {
+    const cx = x + w / 2;
+    if (id === 'town') {
+      ctx.fillStyle = verticalGrad(ctx, y, y + h, '#BDE8FF', 10, -8);
+      ctx.fillRect(x, y, w, h);
+      // Mini skyline silhouettes
+      ctx.fillStyle = '#E8D6CB';
+      ctx.fillRect(x + 28, y + 36, 46, 72);
+      ctx.fillStyle = '#DCEEFB';
+      ctx.fillRect(x + 258, y + 26, 52, 82);
+      ctx.fillStyle = '#FCE6B8';
+      ctx.fillRect(x + 216, y + 48, 38, 60);
+      // Road
+      ctx.fillStyle = '#7A6F67';
+      ctx.fillRect(x, y + 96, w, 40);
+      ctx.fillStyle = '#FFD166';
+      for (let rx = x + 12; rx < x + w; rx += 46) {
+        ctx.fillRect(rx - ((time * 28) % 46), y + 112, 24, 5);
+      }
+    } else if (id === 'dino') {
+      ctx.fillStyle = verticalGrad(ctx, y, y + h, '#CCF2DF', 10, -10);
+      ctx.fillRect(x, y, w, h);
+      // Distant mini volcano
+      ctx.fillStyle = '#A8896C';
+      ctx.beginPath();
+      ctx.moveTo(cx + 42, y + 98);
+      ctx.lineTo(cx + 76, y + 24);
+      ctx.lineTo(cx + 102, y + 24);
+      ctx.lineTo(cx + 142, y + 98);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#FFD166';
+      ctx.beginPath();
+      ctx.arc(cx + 89, y + 18 - ((time * 18) % 16), 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#7BD88F';
+      ctx.fillRect(x, y + 94, w, 42);
+    } else if (id === 'letters') {
+      ctx.fillStyle = verticalGrad(ctx, y, y + h, '#FFF0F5', 6, -10);
+      ctx.fillRect(x, y, w, h);
+      // Pastel bunting along top
+      for (let i = 0; i < 8; i++) {
+        ctx.fillStyle = i % 2 === 0 ? '#FFADAD' : '#FFD166';
+        ctx.beginPath();
+        ctx.moveTo(x + 12 + i * 40, y);
+        ctx.lineTo(x + 36 + i * 40, y);
+        ctx.lineTo(x + 24 + i * 40, y + 22);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.fillStyle = '#F6D8AE';
+      ctx.fillRect(x, y + 102, w, 34);
+    } else if (id === 'math') {
+      ctx.fillStyle = verticalGrad(ctx, y, y + h, '#E6F9E8', 6, -10);
+      ctx.fillRect(x, y, w, h);
+      // Subtle grid graph paper
+      ctx.strokeStyle = 'rgba(42,157,143,0.12)';
+      ctx.lineWidth = 1.5;
+      for (let gx = x; gx < x + w; gx += 28) {
+        ctx.beginPath();
+        ctx.moveTo(gx, y);
+        ctx.lineTo(gx, y + h);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#E6C28F';
+      ctx.fillRect(x, y + 102, w, 34);
+    } else if (id === 'logic') {
+      ctx.fillStyle = verticalGrad(ctx, y, y + h, '#DFF0FF', 6, -10);
+      ctx.fillRect(x, y, w, h);
+      // Rotating subtle workshop gears
+      for (const [gx, gy, dir] of [
+        [x + 62, y + 48, 1],
+        [x + w - 58, y + 48, -1],
+      ]) {
+        ctx.save();
+        ctx.translate(gx, gy);
+        ctx.rotate(time * 0.7 * dir);
+        ctx.fillStyle = 'rgba(90,169,230,0.22)';
+        for (let i = 0; i < 6; i++) {
+          ctx.rotate(Math.PI / 3);
+          ctx.fillRect(-5, -24, 10, 12);
+        }
+        ctx.beginPath();
+        ctx.arc(0, 0, 16, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.fillStyle = '#E8C594';
+      ctx.fillRect(x, y + 102, w, 34);
+    } else {
+      ctx.fillStyle = verticalGrad(ctx, y, y + h, '#FFF1E6', 6, -10);
+      ctx.fillRect(x, y, w, h);
+      // Sunlit window behind family
+      ctx.fillStyle = '#CFEFFF';
+      roundRectPath(ctx, cx - 50, y + 12, 100, 56, 10);
+      ctx.fill();
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.fillStyle = '#E8C594';
+      ctx.fillRect(x, y + 98, w, 38);
+    }
+  }
+
+  private drawWindmill(ctx: CanvasRenderingContext2D, x: number, y: number, time: number): void {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = verticalGrad(ctx, 0, 62, '#FFF3D6', 10, -18);
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(-14, 0);
+    ctx.lineTo(14, 0);
+    ctx.lineTo(22, 62);
+    ctx.lineTo(-22, 62);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#F26B5B';
+    ctx.beginPath();
+    ctx.arc(0, 0, 14, Math.PI, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.save();
+    ctx.rotate(time * (1.2 + this.windmillBoost * 5.5));
+    ctx.fillStyle = '#D9A76A';
+    for (let i = 0; i < 4; i++) {
+      ctx.rotate(Math.PI / 2);
+      roundRectPath(ctx, -4, 0, 8, 34, 3);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+    ctx.fillStyle = '#FFD166';
+    ctx.beginPath();
+    ctx.arc(0, 0, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  private drawLighthouse(ctx: CanvasRenderingContext2D, x: number, y: number, time: number): void {
+    ctx.save();
+    ctx.translate(x, y);
+    // Sweeping light beam
+    const beam = 0.25 + Math.abs(Math.sin(time * 1.4)) * 0.28;
+    ctx.fillStyle = `rgba(255, 243, 176, ${beam})`;
+    ctx.beginPath();
+    ctx.moveTo(0, -10);
+    ctx.lineTo(-110, -34);
+    ctx.lineTo(-110, 12);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.6;
+    ctx.fillStyle = '#FFF9EE';
+    ctx.beginPath();
+    ctx.moveTo(-12, 0);
+    ctx.lineTo(12, 0);
+    ctx.lineTo(18, 60);
+    ctx.lineTo(-18, 60);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#F26B5B';
+    ctx.fillRect(-14, 18, 28, 12);
+    ctx.fillRect(-16, 40, 32, 12);
+    ctx.fillStyle = '#FFD166';
+    roundRectPath(ctx, -10, -14, 20, 14, 4);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#F26B5B';
+    ctx.beginPath();
+    ctx.moveTo(-12, -14);
+    ctx.lineTo(0, -28);
+    ctx.lineTo(12, -14);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
   private drawHotAirBalloon(ctx: CanvasRenderingContext2D, x: number, y: number, time: number): void {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(Math.sin(time * 0.7) * 0.05);
     ctx.strokeStyle = INK;
     ctx.lineWidth = 2.4;
-    // Strings
     ctx.beginPath();
     ctx.moveTo(-8, 18);
     ctx.lineTo(-5, 32);
     ctx.moveTo(8, 18);
     ctx.lineTo(5, 32);
     ctx.stroke();
-    // Basket
-    ctx.fillStyle = '#B57D40';
+    ctx.fillStyle = verticalGrad(ctx, 32, 44, '#B57D40', 22, -20);
     roundRectPath(ctx, -9, 32, 18, 12, 4);
     ctx.fill();
     ctx.stroke();
-    // Balloon
-    ctx.fillStyle = '#F26B5B';
+    ctx.fillStyle = radialShade(ctx, -6, -12, 26, '#F26B5B', 28, -26);
     ctx.beginPath();
     ctx.ellipse(0, -4, 22, 26, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = '#FFD166';
+    ctx.fillStyle = verticalGrad(ctx, -28, 22, '#FFD166', 24, -22);
     ctx.beginPath();
     ctx.ellipse(0, -4, 10, 25, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -404,14 +687,14 @@ export class HomeHubScene implements Scene {
   ): void {
     switch (id) {
       case 'town':
-        drawDumpTruck(ctx, x, y + 6, 0.9, false);
+        drawDumpTruck(ctx, x - 6 + Math.sin(time * 1.4) * 14, y + 6, 0.88, false, time, 0);
         break;
       case 'dino':
-        drawTRex(ctx, x, y + 4, 1.04, '#6BCB77', true, time);
+        drawTRex(ctx, x - 8, y + 4, 1.0, '#6BCB77', true, time);
         break;
       case 'letters':
-        drawLetterArt(ctx, 'star_lantern', x + 30, y, 62, time);
-        drawCrispText(ctx, 'Ă', x - 24, y + 4, {
+        drawLetterArt(ctx, 'star_lantern', x + 36, y + 2, 60, time);
+        drawCrispText(ctx, 'Ă', x - 26, y + 4, {
           size: 56,
           weight: 800,
           font: FONT_DISPLAY,
@@ -421,7 +704,7 @@ export class HomeHubScene implements Scene {
         });
         break;
       case 'math':
-        drawCrispText(ctx, '1 2 3', x, y - 6, {
+        drawCrispText(ctx, '1 2 3', x, y - 8, {
           size: 46,
           weight: 800,
           font: FONT_DISPLAY,
@@ -429,21 +712,21 @@ export class HomeHubScene implements Scene {
           outlineColor: INK,
           outlineWidth: 6,
         });
-        drawCrispText(ctx, '+  −  =', x, y + 32, {
-          size: 26,
+        drawCrispText(ctx, '+  −  =', x, y + 28, {
+          size: 25,
           weight: 800,
           font: FONT_DISPLAY,
           color: '#2A9D8F',
         });
         break;
       case 'logic':
-        drawLetterArt(ctx, 'rocket', x - 20, y + 4, 70, time);
-        drawLetterArt(ctx, 'ball', x + 32, y + 18, 44, time);
+        drawLetterArt(ctx, 'rocket', x - 22, y + 2, 68, time);
+        drawLetterArt(ctx, 'ball', x + 32, y + 18, 42, time);
         break;
       case 'family':
-        drawFamilyMember(ctx, 'dad', x - 28, y + 6, 0.7, true, time);
-        drawFamilyMember(ctx, 'mom', x + 28, y + 6, 0.7, true, time);
-        drawFamilyMember(ctx, 'boy', x, y + 16, 0.62, true, time);
+        drawFamilyMember(ctx, 'dad', x - 34, y + 4, 0.68, true, time);
+        drawFamilyMember(ctx, 'mom', x + 34, y + 4, 0.68, true, time);
+        drawFamilyMember(ctx, 'boy', x, y + 14, 0.6, true, time);
         break;
     }
   }
@@ -456,24 +739,30 @@ export class HomeHubScene implements Scene {
     ctx.save();
     ctx.rotate(time * 0.25);
     ctx.strokeStyle = '#FFB703';
-    ctx.lineWidth = 6;
+    ctx.lineWidth = 6.5;
     ctx.lineCap = 'round';
     for (let i = 0; i < 10; i++) {
       const a = (Math.PI * 2 * i) / 10;
       ctx.beginPath();
-      ctx.moveTo(Math.cos(a) * 36, Math.sin(a) * 36);
+      ctx.moveTo(Math.cos(a) * 35, Math.sin(a) * 35);
       ctx.lineTo(Math.cos(a) * 48, Math.sin(a) * 48);
       ctx.stroke();
     }
     ctx.restore();
 
-    ctx.fillStyle = '#FFD166';
+    ctx.fillStyle = radialShade(ctx, -8, -8, 32, '#FFD166', 28, -22);
     ctx.strokeStyle = INK;
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.arc(0, 0, 30, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
+
+    ctx.fillStyle = 'rgba(242,107,91,0.36)';
+    ctx.beginPath();
+    ctx.arc(-14, 4, 4.5, 0, Math.PI * 2);
+    ctx.arc(14, 4, 4.5, 0, Math.PI * 2);
+    ctx.fill();
 
     ctx.fillStyle = INK;
     ctx.beginPath();
@@ -505,6 +794,20 @@ export class HomeHubScene implements Scene {
       soundEngine.playMarimba(4, 0.24);
       this.app.particles.burstConfetti(1218, 138, 12);
       narration.triggerHaptic(12);
+      return;
+    }
+
+    if (Math.hypot(ev.x - 42, ev.y - (LOGICAL_H - 118)) <= 48) {
+      this.windmillBoost = 1;
+      soundEngine.playMarimba(5, 0.22);
+      this.app.particles.burstStars(42, LOGICAL_H - 128, 6);
+      return;
+    }
+
+    if (ev.y >= LOGICAL_H - 96 && ev.y <= LOGICAL_H - 36) {
+      this.boatHop = 1;
+      soundEngine.playSplash();
+      this.app.particles.emitWater(ev.x, LOGICAL_H - 58, 0, -90);
       return;
     }
 

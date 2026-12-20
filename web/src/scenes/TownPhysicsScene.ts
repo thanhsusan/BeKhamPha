@@ -17,13 +17,24 @@ import {
   drawCrispText,
   drawDumpTruck,
   drawFireTruck,
+  drawHelicopter,
   drawRocket,
   drawRoundedCard,
   drawSmoothCloud,
   drawTrain,
   drawWoodBlock,
+  radialShade,
   roundRectPath,
+  verticalGrad,
 } from '../graphics/painter';
+
+interface ParachuteDrop {
+  x: number;
+  y: number;
+  vy: number;
+  phase: number;
+  color: string;
+}
 
 export class TownPhysicsScene implements Scene {
   id = 'town' as const;
@@ -34,10 +45,11 @@ export class TownPhysicsScene implements Scene {
   private dumpTruck!: Matter.Body;
   private fireTruck!: Matter.Body;
   private trainBody!: Matter.Body;
-  private rocketX = 1140;
-  private rocketY = 518;
+  private rocketX = 1142;
+  private rocketY = 516;
   private rocketLaunching = false;
   private rocketVelY = 0;
+  private shakeTimer = 0;
   private isNight = false;
   private fireSirenTimer = 0;
   private craneHookX = 270;
@@ -46,12 +58,20 @@ export class TownPhysicsScene implements Scene {
   private heldCrate: Matter.Body | null = null;
   private deliveredCrates = new Set<number>();
   private trainAutoDir = 1;
+  private dumpTilt = 0;
+  private dumpTiltTimer = 0;
   private rainDrops: Array<{ x: number; y: number; vy: number }> = [];
   private cloudX = 290;
   private cloudY = 124;
   private draggingCloud = false;
 
-  // Mini-Firefighting & Level Mission
+  // Rescue Helicopter Air-Drop!
+  private chopperX = 360;
+  private chopperDir = 1;
+  private chopperCarrying = true;
+  private drops: ParachuteDrop[] = [];
+
+  // Mini-Firefighting & Toy House Rescue
   private fireActive = true;
   private fireHealth = 100;
   private fireMaxHealth = 100;
@@ -79,14 +99,21 @@ export class TownPhysicsScene implements Scene {
     this.level = level;
     this.isNight = level === 3;
     this.rocketLaunching = false;
-    this.rocketY = 518;
+    this.rocketY = 516;
     this.rocketVelY = 0;
+    this.shakeTimer = 0;
     this.fireSirenTimer = 0;
+    this.dumpTilt = 0;
+    this.dumpTiltTimer = 0;
     this.deliveredCrates.clear();
     this.rainDrops = [];
+    this.drops = [];
+    this.chopperX = 340;
+    this.chopperDir = 1;
+    this.chopperCarrying = true;
     this.heldCrate = null;
     this.fireActive = true;
-    this.fireMaxHealth = level === 1 ? 75 : level === 2 ? 110 : 150;
+    this.fireMaxHealth = level === 1 ? 75 : level === 2 ? 110 : 145;
     this.fireHealth = this.fireMaxHealth;
     this.fireRespawnTimer = 0;
     this.targetCrates = level === 1 ? 3 : level === 2 ? 4 : 5;
@@ -105,15 +132,14 @@ export class TownPhysicsScene implements Scene {
       isStatic: true,
       friction: 0.75,
     });
-    const warehousePlatform = Matter.Bodies.rectangle(890, 560, 195, 22, {
+    const warehousePlatform = Matter.Bodies.rectangle(885, 560, 190, 22, {
       isStatic: true,
       friction: 0.7,
     });
     this.sandbox.addBody(ground, { kind: 'ground', material: 'wood', draggable: false });
     this.sandbox.addBody(warehousePlatform, { kind: 'platform', material: 'wood', draggable: false });
 
-    // Vehicles cleanly spaced apart on the road; warehouse stays clear for crate delivery!
-    this.dumpTruck = Matter.Bodies.rectangle(375, 584, 128, 60, {
+    this.dumpTruck = Matter.Bodies.rectangle(365, 584, 128, 60, {
       density: 0.004,
       friction: 0.2,
       restitution: 0.25,
@@ -121,7 +147,7 @@ export class TownPhysicsScene implements Scene {
     });
     this.sandbox.addBody(this.dumpTruck, { kind: 'dumpTruck', material: 'wood', draggable: true });
 
-    this.fireTruck = Matter.Bodies.rectangle(535, 584, 124, 58, {
+    this.fireTruck = Matter.Bodies.rectangle(530, 584, 124, 58, {
       density: 0.004,
       friction: 0.2,
       restitution: 0.25,
@@ -129,7 +155,7 @@ export class TownPhysicsScene implements Scene {
     });
     this.sandbox.addBody(this.fireTruck, { kind: 'fireTruck', material: 'wood', draggable: true });
 
-    this.trainBody = Matter.Bodies.rectangle(695, 584, 124, 62, {
+    this.trainBody = Matter.Bodies.rectangle(690, 584, 124, 62, {
       density: 0.0045,
       friction: 0.14,
       restitution: 0.2,
@@ -137,15 +163,14 @@ export class TownPhysicsScene implements Scene {
     });
     this.sandbox.addBody(this.trainBody, { kind: 'train', material: 'wood', draggable: true });
 
-    // Wooden crates neatly stacked in the left construction bay (x = 185..291)
     this.crates = [];
     const crateColors = ['#FFB703', '#4ECDC4', '#F26B5B', '#6BCB77', '#9B7EDE'];
     const crateCoords = [
-      [185, 598],
-      [238, 598],
-      [291, 598],
-      [212, 550],
-      [265, 550],
+      [182, 598],
+      [234, 598],
+      [286, 598],
+      [208, 550],
+      [260, 550],
     ];
     for (let i = 0; i < 5; i++) {
       const [cx, cy] = crateCoords[i];
@@ -174,11 +199,73 @@ export class TownPhysicsScene implements Scene {
   }
 
   getRepeatInstruction(): string {
-    return `Cấp ${this.level}: xếp ${this.targetCrates} thùng hàng lên kho và dập lửa nha!`;
+    return `Cấp ${this.level}: gọi trực thăng thả hàng, xếp ${this.targetCrates} thùng lên kho và dập lửa trên mái nhà nha!`;
+  }
+
+  private triggerChopperDrop(): void {
+    const colors = ['#FF6B6B', '#FFB703', '#4ECDC4', '#6BCB77', '#9B7EDE'];
+    soundEngine.playChopper();
+    narration.triggerHaptic(14);
+    this.drops.push({
+      x: Math.max(180, Math.min(920, this.chopperX)),
+      y: 196,
+      vy: 66,
+      phase: Math.random() * Math.PI * 2,
+      color: colors[this.crates.length % colors.length],
+    });
+    this.chopperCarrying = false;
+    window.setTimeout(() => {
+      this.chopperCarrying = true;
+    }, 1800);
+  }
+
+  private spawnCrateAt(x: number, y: number, color?: string): void {
+    const colors = ['#FFB703', '#4ECDC4', '#F26B5B', '#6BCB77', '#9B7EDE'];
+    const box = Matter.Bodies.rectangle(x, y, 44, 44, {
+      restitution: 0.25,
+      friction: 0.68,
+    });
+    this.sandbox.addBody(box, {
+      kind: 'crate',
+      material: 'wood',
+      draggable: true,
+      color: color ?? colors[this.crates.length % colors.length],
+      label: String(this.crates.length + 1),
+    });
+    this.crates.push(box);
   }
 
   update(dt: number): void {
     this.sandbox.step(dt);
+
+    if (this.shakeTimer > 0) this.shakeTimer = Math.max(0, this.shakeTimer - dt * 2.5);
+
+    // Helicopter patrolling upper sky cleanly below tabs
+    this.chopperX += this.chopperDir * 72 * dt;
+    if (this.chopperX > 980) this.chopperDir = -1;
+    if (this.chopperX < 250) this.chopperDir = 1;
+
+    // Parachute supply crates gently swaying down
+    for (let i = this.drops.length - 1; i >= 0; i--) {
+      const d = this.drops[i];
+      d.phase += dt * 3.2;
+      d.y += d.vy * dt;
+      d.x += Math.sin(d.phase) * 28 * dt;
+      if (d.y >= 518) {
+        this.spawnCrateAt(d.x, d.y, d.color);
+        soundEngine.playSnap();
+        this.app.particles.burstStars(d.x, d.y, 8);
+        this.drops.splice(i, 1);
+      }
+    }
+
+    // Dump truck hydraulic bed animation
+    if (this.dumpTiltTimer > 0) {
+      this.dumpTiltTimer -= dt;
+      this.dumpTilt = Math.min(1, this.dumpTilt + dt * 3.2);
+    } else {
+      this.dumpTilt = Math.max(0, this.dumpTilt - dt * 2.4);
+    }
 
     for (const v of [this.dumpTruck, this.fireTruck, this.trainBody]) {
       if (Math.abs(v.angle) > 0.35) {
@@ -190,27 +277,37 @@ export class TownPhysicsScene implements Scene {
       this.app.particles.emitSmoke(this.trainBody.position.x + 22, this.trainBody.position.y - 44);
     }
 
-    // Fire truck spray & firefighting check
+    // Fire truck pressurized spray & toy house rescue
+    const houseX = 1020;
     if (this.fireSirenTimer > 0) {
       this.fireSirenTimer -= dt;
-      const dir = this.fireTruck.position.x < 1015 ? 1 : -1;
-      if (Math.random() < 0.7) {
+      // Gently drive fire truck closer to burning house if far away
+      const distX = houseX - this.fireTruck.position.x;
+      if (this.fireActive && Math.abs(distX) > 210) {
+        Matter.Body.setVelocity(this.fireTruck, {
+          x: Math.sign(distX) * 3.4,
+          y: this.fireTruck.velocity.y,
+        });
+      }
+      const dir = this.fireTruck.position.x < houseX ? 1 : -1;
+      if (Math.random() < 0.85) {
         this.app.particles.emitWater(
-          this.fireTruck.position.x + dir * 32,
-          this.fireTruck.position.y - 22,
-          dir * 185,
-          -125
+          this.fireTruck.position.x + dir * 24,
+          this.fireTruck.position.y - 30,
+          dir * 210,
+          -190
         );
       }
-      if (this.fireActive && Math.abs(this.fireTruck.position.x - 1015) < 260) {
-        this.fireHealth -= 45 * dt;
+      if (this.fireActive && Math.abs(this.fireTruck.position.x - houseX) < 320) {
+        this.fireHealth -= 48 * dt;
         if (this.fireHealth <= 0) {
           this.fireActive = false;
           this.firesExtinguished += 1;
           this.fireRespawnTimer = this.level === 3 ? 6 : 9;
+          this.rainbowAlpha = Math.max(this.rainbowAlpha, 0.85);
           store.addStars('town', 1);
-          this.app.particles.emitSmoke(1015, 585);
-          this.app.particles.burstStars(1015, 560, 14);
+          this.app.particles.emitSmoke(houseX, 468);
+          this.app.particles.burstStars(houseX, 470, 18);
           void narration.celebrate('Dập tắt rồi! Giỏi quá!', 'praise', 'town_fire_done');
         }
       }
@@ -235,14 +332,14 @@ export class TownPhysicsScene implements Scene {
     for (const c of this.crates) {
       if (
         !this.deliveredCrates.has(c.id) &&
-        c.position.x > 795 &&
-        c.position.x < 988 &&
+        c.position.x > 790 &&
+        c.position.x < 980 &&
         c.position.y > 455 &&
         c.position.y < 555 &&
         c.speed < 1.2
       ) {
         this.deliveredCrates.add(c.id);
-        this.app.particles.burstStars(c.position.x, c.position.y, 10);
+        this.app.particles.burstStars(c.position.x, c.position.y, 12);
         store.addStars('town', 1);
         soundEngine.playSuccessFanfare();
         if (this.deliveredCrates.size >= this.targetCrates) {
@@ -253,7 +350,6 @@ export class TownPhysicsScene implements Scene {
       }
     }
 
-    // Rainbow fades in gently when rain cloud waters daytime sky
     if (this.draggingCloud && !this.isNight) {
       this.rainbowAlpha = Math.min(1, this.rainbowAlpha + dt * 0.45);
     } else if (this.isNight) {
@@ -262,36 +358,34 @@ export class TownPhysicsScene implements Scene {
       this.rainbowAlpha = Math.max(0, this.rainbowAlpha - dt * 0.04);
     }
 
+    // Traffic light affects both Train and Dump Truck!
+    for (const v of [this.trainBody, this.dumpTruck]) {
+      if (this.trafficLight === 'red' && Math.abs(v.velocity.x) > 0.2) {
+        Matter.Body.setVelocity(v, { x: v.velocity.x * 0.8, y: v.velocity.y });
+      } else if (this.trafficLight === 'yellow' && Math.abs(v.velocity.x) > 2.2) {
+        Matter.Body.setVelocity(v, { x: v.velocity.x * 0.93, y: v.velocity.y });
+      }
+    }
+
     if (Math.abs(this.trainBody.velocity.x) > 0.6 && Math.random() < 0.22) {
       this.app.particles.emitSmoke(this.trainBody.position.x + 26, this.trainBody.position.y - 44);
     }
-    // Interactive traffic light stops or slows the train smoothly!
-    if (this.trafficLight === 'red' && Math.abs(this.trainBody.velocity.x) > 0.2) {
-      Matter.Body.setVelocity(this.trainBody, {
-        x: this.trainBody.velocity.x * 0.82,
-        y: this.trainBody.velocity.y,
-      });
-    } else if (this.trafficLight === 'yellow' && Math.abs(this.trainBody.velocity.x) > 2.2) {
-      Matter.Body.setVelocity(this.trainBody, {
-        x: this.trainBody.velocity.x * 0.94,
-        y: this.trainBody.velocity.y,
-      });
-    }
 
     if (this.rocketLaunching) {
-      this.rocketVelY -= 540 * dt;
+      this.rocketVelY -= 560 * dt;
       this.rocketY += this.rocketVelY * dt;
-      this.app.particles.emitFlame(this.rocketX, this.rocketY + 36);
-      if (Math.random() < 0.5) {
-        this.app.particles.emitSmoke(this.rocketX, this.rocketY + 46);
+      this.shakeTimer = Math.max(this.shakeTimer, 0.25);
+      this.app.particles.emitFlame(this.rocketX, this.rocketY + 38);
+      if (Math.random() < 0.6) {
+        this.app.particles.emitSmoke(this.rocketX, this.rocketY + 52);
       }
-      if (this.rocketY < -90) {
+      if (this.rocketY < -95) {
         this.rocketLaunching = false;
-        this.rocketY = 518;
+        this.rocketY = 516;
         this.rocketVelY = 0;
         this.rocketsLaunched += 1;
         store.addStars('town', 1);
-        this.app.particles.burstStars(this.rocketX, 460, 14);
+        this.app.particles.burstStars(this.rocketX, 460, 16);
         void narration.celebrate('Tên lửa bay vút lên trời rồi!');
       }
     }
@@ -316,16 +410,23 @@ export class TownPhysicsScene implements Scene {
   }
 
   render(ctx: CanvasRenderingContext2D, time: number): void {
-    if (this.isNight) {
-      fillFullBackdrop(ctx, '#1A2744', '#263F62');
-    } else {
-      fillFullBackdrop(ctx, '#C8EEFF', '#FAF3E3');
+    ctx.save();
+    if (this.shakeTimer > 0) {
+      ctx.translate(
+        Math.sin(time * 60) * 5 * this.shakeTimer,
+        Math.cos(time * 52) * 3.5 * this.shakeTimer
+      );
     }
 
-    // Stars & golden fireflies at night
+    if (this.isNight) {
+      fillFullBackdrop(ctx, '#162440', '#274469');
+    } else {
+      fillFullBackdrop(ctx, '#AEE4FF', '#FAF3E3', '#DCF4FF');
+    }
+
     if (this.isNight) {
       ctx.fillStyle = '#FFE599';
-      for (let i = 0; i < 24; i++) {
+      for (let i = 0; i < 28; i++) {
         const sx = (i * 197 + 60) % LOGICAL_W;
         const sy = (i * 89 + 40) % 300;
         const r = 1.6 + Math.sin(time * 3 + i) * 1.1;
@@ -335,47 +436,7 @@ export class TownPhysicsScene implements Scene {
       }
     }
 
-    // Soft city skyline silhouettes
-    const buildings = [
-      { x: 280, w: 72, h: 170, c: this.isNight ? '#35496E' : '#F4D8CD' },
-      { x: 365, w: 88, h: 220, c: this.isNight ? '#2D4164' : '#DCEEFB' },
-      { x: 465, w: 68, h: 150, c: this.isNight ? '#384E73' : '#FCE6B8' },
-      { x: 690, w: 84, h: 185, c: this.isNight ? '#2E4366' : '#E2F2D5' },
-      { x: 785, w: 64, h: 145, c: this.isNight ? '#364B70' : '#EADBF8' },
-    ];
-    // Cozy rooftop details & windows
-    for (const b of buildings) {
-      ctx.save();
-      ctx.fillStyle = b.c;
-      roundRectPath(ctx, b.x, 560 - b.h, b.w, b.h + 70, 12);
-      ctx.fill();
-      ctx.fillStyle = this.isNight ? '#24344D' : 'rgba(59, 49, 43, 0.08)';
-      roundRectPath(ctx, b.x + 12, 550 - b.h, b.w - 24, 12, 4);
-      ctx.fill();
-      ctx.fillStyle = this.isNight ? '#FFE082' : 'rgba(255,255,255,0.68)';
-      for (let wy = 580 - b.h; wy < 515; wy += 28) {
-        ctx.fillRect(b.x + 14, wy, 14, 16);
-        ctx.fillRect(b.x + b.w - 28, wy, 14, 16);
-      }
-      ctx.restore();
-    }
-
-    // Gentle twinkling fireflies in night mode
-    if (this.isNight) {
-      ctx.save();
-      for (let i = 0; i < 8; i++) {
-        const fx = 240 + i * 115 + Math.sin(time * 1.4 + i) * 28;
-        const fy = 455 + Math.cos(time * 1.8 + i * 1.3) * 24;
-        const a = 0.35 + Math.sin(time * 4 + i * 2) * 0.35;
-        ctx.fillStyle = `rgba(255, 232, 115, ${a})`;
-        ctx.beginPath();
-        ctx.arc(fx, fy, 4.5, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.restore();
-    }
-
-    // Pastel Rainbow Arc after raining in daytime
+    // Rainbow arc after rain or rescuing house
     if (this.rainbowAlpha > 0.02) {
       ctx.save();
       ctx.globalAlpha = this.rainbowAlpha * 0.65;
@@ -384,22 +445,80 @@ export class TownPhysicsScene implements Scene {
         ctx.strokeStyle = col;
         ctx.lineWidth = 11;
         ctx.beginPath();
-        ctx.arc(640, 590, 390 - i * 11, Math.PI, 0);
+        ctx.arc(640, 595, 398 - i * 11, Math.PI, 0);
         ctx.stroke();
       });
       ctx.restore();
     }
 
-    // Cozy park trees & white picket fence along the hillside
-    for (const tx of [240, 575, 1055]) {
+    // Parallax shaded cityscape with Clock Tower & Bakery awning
+    const buildings = [
+      { x: 265, w: 78, h: 175, c: this.isNight ? '#35496E' : '#F4D8CD', clock: false },
+      { x: 356, w: 94, h: 245, c: this.isNight ? '#2D4164' : '#DCEEFB', clock: true },
+      { x: 462, w: 74, h: 158, c: this.isNight ? '#384E73' : '#FCE6B8', clock: false },
+      { x: 682, w: 86, h: 192, c: this.isNight ? '#2E4366' : '#E2F2D5', clock: false },
+    ];
+    for (const b of buildings) {
       ctx.save();
-      ctx.fillStyle = '#B57D40';
+      ctx.fillStyle = verticalGrad(ctx, 560 - b.h, 628, b.c, 16, -22);
+      roundRectPath(ctx, b.x, 560 - b.h, b.w, b.h + 70, 12);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(59,49,43,0.16)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = this.isNight ? '#24344D' : 'rgba(59, 49, 43, 0.1)';
+      roundRectPath(ctx, b.x + 12, 548 - b.h, b.w - 24, 14, 4);
+      ctx.fill();
+      if (b.clock) {
+        const ccx = b.x + b.w / 2;
+        const ccy = 592 - b.h;
+        ctx.fillStyle = '#FFFDF7';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(ccx, ccy, 19, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(ccx, ccy);
+        ctx.lineTo(ccx + Math.cos(time * 0.5) * 12, ccy + Math.sin(time * 0.5) * 12);
+        ctx.moveTo(ccx, ccy);
+        ctx.lineTo(ccx + Math.cos(time * 0.1) * 9, ccy + Math.sin(time * 0.1) * 9);
+        ctx.stroke();
+      }
+      ctx.fillStyle = this.isNight ? '#FFE082' : 'rgba(255,255,255,0.74)';
+      for (let wy = (b.clock ? 625 : 585) - b.h; wy < 520; wy += 28) {
+        ctx.fillRect(b.x + 15, wy, 14, 16);
+        ctx.fillRect(b.x + b.w - 29, wy, 14, 16);
+      }
+      ctx.restore();
+    }
+
+    // Distant rolling hills
+    ctx.save();
+    ctx.fillStyle = verticalGrad(ctx, 490, 635, this.isNight ? '#2D4F3E' : '#B7E4C7', 16, -24);
+    ctx.beginPath();
+    ctx.moveTo(-900, 628);
+    ctx.lineTo(0, 628);
+    ctx.quadraticCurveTo(280, 488, 640, 560);
+    ctx.quadraticCurveTo(960, 635, LOGICAL_W, 510);
+    ctx.lineTo(LOGICAL_W + 900, 535);
+    ctx.lineTo(LOGICAL_W + 900, 640);
+    ctx.lineTo(-900, 640);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // Shaded park trees & white picket fence
+    for (const tx of [240, 575]) {
+      ctx.save();
+      ctx.fillStyle = verticalGrad(ctx, 560, 628, '#B57D40', 18, -22);
       ctx.strokeStyle = INK;
       ctx.lineWidth = 2.4;
       roundRectPath(ctx, tx - 6, 560, 12, 68, 4);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = this.isNight ? '#2D6A4F' : '#52B788';
+      ctx.fillStyle = radialShade(ctx, tx - 6, 540, 32, this.isNight ? '#2D6A4F' : '#52B788', 22, -22);
       ctx.beginPath();
       ctx.arc(tx, 548, 28, 0, Math.PI * 2);
       ctx.arc(tx - 16, 558, 18, 0, Math.PI * 2);
@@ -418,12 +537,27 @@ export class TownPhysicsScene implements Scene {
     }
     ctx.restore();
 
-    // Streetlamps with warm glowing cones at night
+    // Fireflies at night
+    if (this.isNight) {
+      ctx.save();
+      for (let i = 0; i < 8; i++) {
+        const fx = 240 + i * 115 + Math.sin(time * 1.4 + i) * 28;
+        const fy = 455 + Math.cos(time * 1.8 + i * 1.3) * 24;
+        const a = 0.35 + Math.sin(time * 4 + i * 2) * 0.35;
+        ctx.fillStyle = `rgba(255, 232, 115, ${a})`;
+        ctx.beginPath();
+        ctx.arc(fx, fy, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Streetlamps
     for (const lx of [345, 760]) {
       ctx.save();
       if (this.isNight) {
         const cone = ctx.createRadialGradient(lx, 505, 8, lx, 560, 82);
-        cone.addColorStop(0, 'rgba(255, 232, 130, 0.55)');
+        cone.addColorStop(0, 'rgba(255, 232, 130, 0.58)');
         cone.addColorStop(1, 'rgba(255, 232, 130, 0)');
         ctx.fillStyle = cone;
         ctx.beginPath();
@@ -442,11 +576,9 @@ export class TownPhysicsScene implements Scene {
       ctx.restore();
     }
 
-    // Interactive Traffic Light (tap to toggle Red / Yellow / Green!)
+    // Interactive Traffic Light
     ctx.save();
     ctx.fillStyle = '#524842';
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.4;
     ctx.fillRect(671, 520, 8, 108);
     drawRoundedCard(ctx, 654, 458, 42, 84, 12, '#3B312B', INK, 3);
     const tlColors: Array<{ key: 'red' | 'yellow' | 'green'; y: number; on: string; off: string }> = [
@@ -461,7 +593,7 @@ export class TownPhysicsScene implements Scene {
       ctx.arc(675, light.y, 9, 0, Math.PI * 2);
       ctx.fill();
       if (lit) {
-        ctx.fillStyle = 'rgba(255,255,255,0.45)';
+        ctx.fillStyle = 'rgba(255,255,255,0.52)';
         ctx.beginPath();
         ctx.arc(672, light.y - 3, 2.5, 0, Math.PI * 2);
         ctx.fill();
@@ -469,46 +601,30 @@ export class TownPhysicsScene implements Scene {
     }
     ctx.restore();
 
-    // Rolling hills full-bleed
-    ctx.save();
-    ctx.fillStyle = this.isNight ? '#2D4F3E' : '#B7E4C7';
-    ctx.beginPath();
-    ctx.moveTo(-900, 628);
-    ctx.lineTo(0, 628);
-    ctx.quadraticCurveTo(280, 480, 640, 560);
-    ctx.quadraticCurveTo(960, 635, LOGICAL_W, 505);
-    ctx.lineTo(LOGICAL_W + 900, 535);
-    ctx.lineTo(LOGICAL_W + 900, 640);
-    ctx.lineTo(-900, 640);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
-
     // Sun / Moon interactive toggle
     ctx.save();
-    ctx.translate(155, 84);
-    ctx.fillStyle = this.isNight ? '#FFF1A8' : '#FFD166';
+    ctx.translate(152, 84);
+    ctx.fillStyle = radialShade(ctx, -6, -6, 30, this.isNight ? '#FFF1A8' : '#FFD166', 24, -20);
     ctx.strokeStyle = INK;
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.arc(0, 0, 30, 0, Math.PI * 2);
+    ctx.arc(0, 0, 29, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
     if (this.isNight) {
-      ctx.fillStyle = '#1A2744';
+      ctx.fillStyle = '#162440';
       ctx.beginPath();
-      ctx.arc(10, -6, 20, 0, Math.PI * 2);
+      ctx.arc(10, -6, 19, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
 
-    // Seamless Smiling Rain Cloud
-    drawSmoothCloud(ctx, this.cloudX, this.cloudY, 1.05, {
+    // Rain Cloud
+    drawSmoothCloud(ctx, this.cloudX, this.cloudY, 1.02, {
       outlined: true,
       withFace: true,
       tint: this.draggingCloud ? '#E4F4FF' : '#FFFFFF',
     });
-
     ctx.fillStyle = '#5EC8F2';
     for (const r of this.rainDrops) {
       ctx.beginPath();
@@ -516,125 +632,177 @@ export class TownPhysicsScene implements Scene {
       ctx.fill();
     }
 
-    // Full-bleed Asphalt Road
-    fillFullGround(ctx, 628, '#7A6F67', INK);
-    ctx.fillStyle = '#FFD166';
-    for (let x = -450; x < LOGICAL_W + 450; x += 90) {
-      ctx.fillRect(x, 668, 46, 8);
-    }
-
-    // Mission Chip in top-center safe area
-    const missionW = 470;
-    drawRoundedCard(ctx, 290, 22, missionW, 48, 20, 'rgba(255,253,247,0.94)', INK, 3);
-    drawCrispText(
-      ctx,
-      `Nhiệm vụ: Kho ${this.deliveredCrates.size}/${this.targetCrates}  •  Dập lửa ${this.firesExtinguished}  •  Tên lửa ${this.rocketsLaunched}`,
-      290 + missionW / 2,
-      47,
-      { size: 15, weight: 800, font: FONT_DISPLAY, color: INK }
-    );
-
-    // Warehouse drop zone with pulsing drop arrow when holding a crate
-    const highlightDrop = this.heldCrate !== null;
-    drawRoundedCard(
-      ctx,
-      795,
-      455,
-      195,
-      96,
-      16,
-      highlightDrop ? 'rgba(107, 203, 119, 0.42)' : 'rgba(255, 224, 178, 0.78)',
-      highlightDrop ? '#2A9D8F' : '#FB8500',
-      0
-    );
-    if (highlightDrop) {
-      const ay = 420 + Math.sin(time * 8) * 6;
-      ctx.save();
-      ctx.fillStyle = '#2A9D8F';
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      ctx.moveTo(892, ay + 24);
-      ctx.lineTo(874, ay);
-      ctx.lineTo(910, ay);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
-    }
-    // Mini striped awning on top of warehouse
-    for (let i = 0; i < 6; i++) {
-      ctx.fillStyle = i % 2 === 0 ? '#F26B5B' : '#FFFDF7';
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 1.8;
-      roundRectPath(ctx, 795 + i * 32.5, 444, 32.5, 16, 4);
-      ctx.fill();
-      ctx.stroke();
-    }
-    // Red fire hydrant beside campfire
+    // Rescue Helicopter patrolling sky
     ctx.save();
-    ctx.fillStyle = '#E63946';
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.2;
-    roundRectPath(ctx, 976, 594, 14, 24, 5);
-    ctx.fill();
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(983, 594, 7, Math.PI, 0);
-    ctx.fill();
-    ctx.stroke();
+    ctx.translate(this.chopperX, 162 + Math.sin(time * 2.4) * 7);
+    if (this.chopperDir < 0) ctx.scale(-1, 1);
+    drawHelicopter(ctx, 0, 0, 0.92, time, this.chopperCarrying);
     ctx.restore();
 
-    drawCrispText(ctx, `Kho hàng (${this.deliveredCrates.size}/${this.targetCrates})`, 892, 480, {
-      size: 17,
-      weight: 800,
-      font: FONT_DISPLAY,
-      color: INK,
-    });
-    ctx.save();
-    ctx.translate(890, 560);
-    drawWoodBlock(ctx, 195, 22, '#D9A76A', undefined, 6);
-    ctx.restore();
-
-    // Mini Campfire (tap fire truck nearby to extinguish!)
-    if (this.fireActive) {
+    // Falling Parachute Supply Crates
+    for (const d of this.drops) {
       ctx.save();
-      ctx.translate(1020, 616);
-      ctx.fillStyle = '#8D5B32';
+      ctx.translate(d.x, d.y);
+      ctx.rotate(Math.sin(d.phase) * 0.14);
+      // Canopy
       ctx.strokeStyle = INK;
-      ctx.lineWidth = 2.5;
-      roundRectPath(ctx, -20, -2, 40, 12, 4);
-      ctx.fill();
-      ctx.stroke();
-
-      const flicker = Math.sin(time * 16) * 5;
-      const scale = Math.max(0.4, this.fireHealth / this.fireMaxHealth);
-      ctx.scale(scale, scale);
-      ctx.fillStyle = '#FF595E';
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(0, -48 + flicker);
-      ctx.quadraticCurveTo(22, -16, 14, 0);
-      ctx.lineTo(-14, 0);
-      ctx.quadraticCurveTo(-22, -16, 0, -48 + flicker);
+      ctx.moveTo(-24, -28);
+      ctx.lineTo(-8, 0);
+      ctx.moveTo(24, -28);
+      ctx.lineTo(8, 0);
+      ctx.moveTo(0, -32);
+      ctx.lineTo(0, 0);
+      ctx.stroke();
+      ctx.fillStyle = verticalGrad(ctx, -56, -24, '#F26B5B', 22, -20);
+      ctx.beginPath();
+      ctx.arc(0, -28, 28, Math.PI, 0);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = '#FFD166';
       ctx.beginPath();
-      ctx.arc(0, -12, 9, 0, Math.PI * 2);
+      ctx.arc(0, -28, 14, Math.PI, 0);
+      ctx.closePath();
       ctx.fill();
+      ctx.stroke();
+      drawWoodBlock(ctx, 34, 34, d.color, '★', 7);
       ctx.restore();
     }
 
-    // Magnetic Crane tower with truss crossbars & active magnet glow
+    // Full-bleed Asphalt Road + crosswalk curb
+    fillFullGround(ctx, 628, '#6F655E', INK);
+    ctx.fillStyle = '#E8DFD1';
+    for (let cx = 640; cx <= 720; cx += 22) {
+      ctx.fillRect(cx, 632, 12, 5);
+    }
+    ctx.fillStyle = '#FFD166';
+    for (let x = -450; x < LOGICAL_W + 450; x += 90) {
+      ctx.fillRect(x, 668, 46, 8);
+    }
+
+    // Mission Chip in safe top area
+    drawRoundedCard(ctx, 290, 20, 488, 48, 20, 'rgba(255,253,247,0.95)', INK, 3);
+    drawCrispText(
+      ctx,
+      `Nhiệm vụ: Kho ${this.deliveredCrates.size}/${this.targetCrates}  •  Dập lửa ${this.firesExtinguished}  •  Tên lửa ${this.rocketsLaunched}`,
+      534,
+      45,
+      { size: 15, weight: 800, font: FONT_DISPLAY, color: INK }
+    );
+
+    // Warehouse drop zone
+    const highlightDrop = this.heldCrate !== null;
+    drawRoundedCard(
+      ctx,
+      790,
+      455,
+      190,
+      96,
+      16,
+      highlightDrop ? 'rgba(107, 203, 119, 0.44)' : 'rgba(255, 224, 178, 0.84)',
+      highlightDrop ? '#2A9D8F' : '#FB8500',
+      0
+    );
+    for (let i = 0; i < 6; i++) {
+      ctx.fillStyle = i % 2 === 0 ? '#F26B5B' : '#FFFDF7';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.8;
+      roundRectPath(ctx, 790 + i * 31.6, 444, 31.6, 16, 4);
+      ctx.fill();
+      ctx.stroke();
+    }
+    drawCrispText(ctx, `Kho hàng (${this.deliveredCrates.size}/${this.targetCrates})`, 885, 480, {
+      size: 16.5,
+      weight: 800,
+      font: FONT_DISPLAY,
+      color: INK,
+    });
+    ctx.save();
+    ctx.translate(885, 560);
+    drawWoodBlock(ctx, 190, 22, '#D9A76A', undefined, 6);
+    ctx.restore();
+
+    // 2-Story Toy House Rescue Target (with roof flames & extinguish progress ring!)
+    ctx.save();
+    const hx = 1020;
+    ctx.fillStyle = verticalGrad(ctx, 512, 628, '#FFF3D6', 12, -20);
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.8;
+    roundRectPath(ctx, hx - 40, 512, 80, 116, 8);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = verticalGrad(ctx, 476, 514, '#E07A5F', 20, -24);
+    ctx.beginPath();
+    ctx.moveTo(hx - 48, 514);
+    ctx.lineTo(hx, 476);
+    ctx.lineTo(hx + 48, 514);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Lit windows & door
+    ctx.fillStyle = this.isNight ? '#FFE082' : '#B8E8FC';
+    for (const wx of [hx - 24, hx + 8]) {
+      roundRectPath(ctx, wx, 532, 16, 18, 4);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#D9A76A';
+    roundRectPath(ctx, hx - 12, 580, 24, 48, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    if (this.fireActive) {
+      const ratio = Math.max(0.25, this.fireHealth / this.fireMaxHealth);
+      for (const ox of [-16, 0, 16]) {
+        ctx.save();
+        ctx.translate(hx + ox, 486);
+        const fScale = ratio * (ox === 0 ? 1.15 : 0.78);
+        ctx.scale(fScale, fScale);
+        const fl = Math.sin(time * 16 + ox) * 5;
+        ctx.fillStyle = '#FF595E';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(0, -38 + fl);
+        ctx.quadraticCurveTo(18, -12, 11, 2);
+        ctx.lineTo(-11, 2);
+        ctx.quadraticCurveTo(-18, -12, 0, -38 + fl);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#FFD166';
+        ctx.beginPath();
+        ctx.arc(0, -9, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      // Circular water-extinguish progress ring above house
+      const pctDone = 1 - this.fireHealth / this.fireMaxHealth;
+      if (pctDone > 0.02) {
+        ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.arc(hx, 434, 16, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = '#5AA9E6';
+        ctx.beginPath();
+        ctx.arc(hx, 434, 16, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pctDone);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+
+    // Magnetic Crane tower with truss crossbars
     ctx.save();
     ctx.strokeStyle = INK;
     ctx.lineWidth = 3;
-    ctx.fillStyle = '#FFB703';
+    ctx.fillStyle = verticalGrad(ctx, 170, 628, '#FFB703', 24, -20);
     roundRectPath(ctx, 108, 170, 26, 460, 6);
     ctx.fill();
     ctx.stroke();
-    ctx.strokeStyle = 'rgba(181,125,64,0.55)';
+    ctx.strokeStyle = 'rgba(139, 90, 20, 0.55)';
     ctx.lineWidth = 2.2;
     for (let ty = 200; ty < 605; ty += 36) {
       ctx.beginPath();
@@ -649,7 +817,6 @@ export class TownPhysicsScene implements Scene {
     roundRectPath(ctx, 102, 165, 340, 22, 8);
     ctx.fill();
     ctx.stroke();
-    ctx.strokeStyle = INK;
     ctx.lineWidth = 4;
     ctx.beginPath();
     ctx.moveTo(this.craneHookX, 187);
@@ -669,7 +836,7 @@ export class TownPhysicsScene implements Scene {
 
     // Rocket Launchpad & Rocket
     ctx.save();
-    ctx.fillStyle = '#524842';
+    ctx.fillStyle = verticalGrad(ctx, 566, 628, '#524842', 12, -18);
     ctx.strokeStyle = INK;
     ctx.lineWidth = 3;
     roundRectPath(ctx, this.rocketX - 48, 566, 96, 62, 10);
@@ -678,7 +845,7 @@ export class TownPhysicsScene implements Scene {
     drawRocket(ctx, this.rocketX, this.rocketY, 1.15, this.rocketLaunching, time);
     ctx.restore();
 
-    drawRoundedCard(ctx, 1076, 142, 130, 56, 20, '#F26B5B', INK, 5);
+    drawRoundedCard(ctx, 1076, 142, 130, 54, 20, '#F26B5B', INK, 5);
     drawCrispText(ctx, 'PHÓNG!', 1141, 170, {
       size: 19,
       weight: 800,
@@ -698,7 +865,7 @@ export class TownPhysicsScene implements Scene {
     ctx.save();
     ctx.translate(this.dumpTruck.position.x, this.dumpTruck.position.y);
     ctx.rotate(this.dumpTruck.angle);
-    drawDumpTruck(ctx, 0, 0, 1.05, this.isNight);
+    drawDumpTruck(ctx, 0, 0, 1.05, this.isNight, time, this.dumpTilt);
     ctx.restore();
 
     ctx.save();
@@ -713,18 +880,25 @@ export class TownPhysicsScene implements Scene {
     drawTrain(ctx, 0, 0, 1.05, time);
     ctx.restore();
 
-    // Bottom quick toolbar
-    drawRoundedCard(ctx, 290, 648, 175, 48, 18, '#FFD166', INK, 4);
-    drawRoundedCard(ctx, 485, 648, 175, 48, 18, '#7BDFF2', INK, 4);
-    drawRoundedCard(ctx, 680, 648, 175, 48, 18, '#FFADAD', INK, 4);
-    drawCrispText(ctx, '+ Thùng gỗ', 377, 673, { size: 17, font: FONT_DISPLAY });
-    drawCrispText(ctx, 'Chạy tàu hỏa', 572, 673, { size: 17, font: FONT_DISPLAY });
-    drawCrispText(ctx, 'Xịt cứu hỏa', 767, 673, { size: 17, font: FONT_DISPLAY });
+    // 4-Button Bottom Quick Toolbar (cleanly clear of Bibo!)
+    const btns = [
+      { label: '+ Thùng gỗ', bg: '#FFD166' },
+      { label: 'Trực thăng', bg: '#8ECAE6' },
+      { label: 'Chạy tàu', bg: '#7BDFF2' },
+      { label: 'Xịt cứu hỏa', bg: '#FFADAD' },
+    ];
+    btns.forEach((b, i) => {
+      const bx = 150 + i * 195;
+      drawRoundedCard(ctx, bx, 648, 180, 48, 18, b.bg, INK, 4);
+      drawCrispText(ctx, b.label, bx + 90, 673, { size: 17, font: FONT_DISPLAY });
+    });
+
+    ctx.restore();
     void FONT_BODY;
   }
 
   onPointerDown(ev: PointerEventData): void {
-    if (Math.hypot(ev.x - 155, ev.y - 84) <= 44) {
+    if (Math.hypot(ev.x - 152, ev.y - 84) <= 44) {
       this.isNight = !this.isNight;
       soundEngine.playMarimba(this.isNight ? 2 : 5, 0.22);
       narration.speak(
@@ -734,7 +908,25 @@ export class TownPhysicsScene implements Scene {
       return;
     }
 
-    // Interactive Traffic Light tap (Red = Stop, Yellow = Slow, Green = Go!)
+    // Tap helicopter -> drop supply crate!
+    if (Math.hypot(ev.x - this.chopperX, ev.y - 162) <= 60) {
+      this.triggerChopperDrop();
+      return;
+    }
+
+    // Tap falling parachute crate to open/pop it fast
+    for (let i = this.drops.length - 1; i >= 0; i--) {
+      const d = this.drops[i];
+      if (Math.hypot(ev.x - d.x, ev.y - d.y) <= 42) {
+        this.spawnCrateAt(d.x, d.y, d.color);
+        soundEngine.playPop(1.3);
+        this.app.particles.burstStars(d.x, d.y, 10);
+        this.drops.splice(i, 1);
+        return;
+      }
+    }
+
+    // Interactive Traffic Light tap
     if (ev.x >= 646 && ev.x <= 704 && ev.y >= 450 && ev.y <= 550) {
       this.trafficLight =
         this.trafficLight === 'green'
@@ -742,7 +934,10 @@ export class TownPhysicsScene implements Scene {
           : this.trafficLight === 'yellow'
             ? 'red'
             : 'green';
-      soundEngine.playMarimba(this.trafficLight === 'green' ? 5 : this.trafficLight === 'yellow' ? 3 : 1, 0.24);
+      soundEngine.playMarimba(
+        this.trafficLight === 'green' ? 5 : this.trafficLight === 'yellow' ? 3 : 1,
+        0.24
+      );
       narration.triggerHaptic(12);
       this.app.particles.burstStars(675, 500, 6);
       narration.speak(
@@ -764,12 +959,13 @@ export class TownPhysicsScene implements Scene {
     }
 
     if (
-      (ev.x >= 1076 && ev.x <= 1206 && ev.y >= 142 && ev.y <= 198) ||
+      (ev.x >= 1076 && ev.x <= 1206 && ev.y >= 142 && ev.y <= 196) ||
       Math.hypot(ev.x - this.rocketX, ev.y - this.rocketY) <= 55
     ) {
       if (!this.rocketLaunching) {
         this.rocketLaunching = true;
         this.rocketVelY = -80;
+        this.shakeTimer = 1;
         soundEngine.playRocketLaunch();
         narration.triggerHaptic(22);
         narration.speak('Ba, hai, một, phóng!', { clipId: 'town_rocket', priority: 'chatter' });
@@ -777,75 +973,69 @@ export class TownPhysicsScene implements Scene {
       return;
     }
 
+    // Bottom 4-button toolbar
     if (ev.y >= 648 && ev.y <= 696) {
-      if (ev.x >= 290 && ev.x <= 465) {
-        const colors = ['#FFB703', '#4ECDC4', '#F26B5B', '#6BCB77', '#9B7EDE'];
-        const box = Matter.Bodies.rectangle(210 + Math.random() * 110, 140, 44, 44, {
-          restitution: 0.25,
-          friction: 0.65,
-        });
-        this.sandbox.addBody(box, {
-          kind: 'crate',
-          material: 'wood',
-          draggable: true,
-          color: colors[this.crates.length % colors.length],
-          label: String(this.crates.length + 1),
-        });
-        this.crates.push(box);
+      if (ev.x >= 150 && ev.x <= 330) {
+        this.spawnCrateAt(210 + Math.random() * 110, 140);
         soundEngine.playPop(1.1);
         return;
       }
-
-      if (ev.x >= 485 && ev.x <= 660) {
+      if (ev.x >= 345 && ev.x <= 525) {
+        this.triggerChopperDrop();
+        return;
+      }
+      if (ev.x >= 540 && ev.x <= 720) {
         soundEngine.playTrainWhistle();
-        this.trainAutoDir = this.trainBody.position.x > 850 ? -1 : 1;
-        Matter.Body.setVelocity(this.trainBody, { x: 11 * this.trainAutoDir, y: -2 });
+        if (this.trafficLight === 'red') {
+          this.trafficLight = 'green';
+        }
+        Matter.Body.setVelocity(this.trainBody, { x: 8.5 * this.trainAutoDir, y: -1 });
+        this.trainAutoDir *= -1;
         narration.speak('Tu tu! Tàu chạy nha!', { clipId: 'town_train', priority: 'chatter' });
         return;
       }
-
-      if (ev.x >= 680 && ev.x <= 855) {
+      if (ev.x >= 735 && ev.x <= 915) {
         soundEngine.playFireSiren();
-        this.fireSirenTimer = 2.2;
-        if (this.fireActive && Math.abs(this.fireTruck.position.x - 1015) >= 260) {
-          narration.speak('Có lửa nè, xịt nước lẹ!', {
-            clipId: 'town_fire',
-            priority: 'essential',
-          });
-        }
+        this.fireSirenTimer = 4.2;
+        narration.speak('Có lửa nè, xịt nước lẹ!', { clipId: 'town_fire', priority: 'chatter' });
         return;
       }
     }
 
+    // Magnetic crane hook grab
     if (Math.hypot(ev.x - this.craneHookX, ev.y - this.craneHookY) <= 44) {
       this.draggingCrane = true;
-      soundEngine.playPop(0.9);
+      soundEngine.playSnap();
       return;
     }
 
-    const hit = this.sandbox.startDrag(ev.id, ev.x, ev.y);
-    if (hit === this.dumpTruck) {
+    const hitBody = this.sandbox.startDrag(ev.id, ev.x, ev.y);
+    if (hitBody === this.dumpTruck) {
       soundEngine.playCarHorn();
-    } else if (hit === this.fireTruck) {
+      this.dumpTiltTimer = 1.6;
+      if (this.trafficLight === 'green') {
+        Matter.Body.setVelocity(this.dumpTruck, { x: 5.5, y: 0 });
+      }
+    } else if (hitBody === this.fireTruck) {
       soundEngine.playFireSiren();
-      this.fireSirenTimer = 2.0;
-    } else if (hit === this.trainBody) {
+      this.fireSirenTimer = 3.2;
+    } else if (hitBody === this.trainBody) {
       soundEngine.playTrainWhistle();
     }
   }
 
   onPointerMove(ev: PointerEventData): void {
     if (this.draggingCloud) {
-      this.cloudX = Math.max(180, Math.min(LOGICAL_W - 180, ev.x));
-      this.cloudY = Math.max(88, Math.min(260, ev.y));
+      this.cloudX = Math.max(120, Math.min(LOGICAL_W - 120, ev.x));
+      this.cloudY = Math.max(96, Math.min(260, ev.y));
       return;
     }
     if (this.draggingCrane) {
-      this.craneHookX = Math.max(150, Math.min(430, ev.x));
-      this.craneHookY = Math.max(210, Math.min(540, ev.y));
+      this.craneHookX = Math.max(145, Math.min(960, ev.x));
+      this.craneHookY = Math.max(205, Math.min(540, ev.y));
       if (!this.heldCrate) {
         for (const c of this.crates) {
-          if (Math.hypot(c.position.x - this.craneHookX, c.position.y - (this.craneHookY + 26)) < 46) {
+          if (Math.hypot(c.position.x - this.craneHookX, c.position.y - this.craneHookY) < 48) {
             this.heldCrate = c;
             soundEngine.playSnap();
             break;
@@ -862,10 +1052,9 @@ export class TownPhysicsScene implements Scene {
     if (this.draggingCrane) {
       this.draggingCrane = false;
       if (this.heldCrate) {
-        soundEngine.playPop(0.85);
+        soundEngine.playPop(0.95);
         this.heldCrate = null;
       }
-      return;
     }
     this.sandbox.endDrag(ev.id);
   }

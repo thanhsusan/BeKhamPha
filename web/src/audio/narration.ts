@@ -12,6 +12,13 @@ export interface SpeakState {
 
 interface AndroidBridgeTts {
   speak?: (text: string, rate: number, pitch: number, interrupt: boolean) => void;
+  speakWithVolume?: (
+    text: string,
+    rate: number,
+    pitch: number,
+    interrupt: boolean,
+    volume: number
+  ) => void;
   stopSpeak?: () => void;
   vibrate?: (ms: number) => void;
   getDeviceInfo?: () => string;
@@ -47,6 +54,11 @@ class NarrationController {
   private tryCursor = 0;
 
   constructor() {
+    store.subscribe(() => {
+      if (this.activeAudio) {
+        this.activeAudio.volume = this.getVoiceVolume();
+      }
+    });
     if (typeof window !== 'undefined') {
       (window as unknown as { __onTtsState?: (active: boolean) => void }).__onTtsState = (
         active: boolean
@@ -102,6 +114,12 @@ class NarrationController {
     }, ms);
   }
 
+  private getVoiceVolume(): number {
+    const v = store.getState().voiceVolume;
+    if (typeof v !== 'number' || !Number.isFinite(v)) return 0.85;
+    return Math.max(0, Math.min(1, v));
+  }
+
   private playClip(clipId: string): boolean {
     const dataUri = VOICE_CLIPS[clipId];
     if (!dataUri || typeof Audio === 'undefined') return false;
@@ -113,6 +131,7 @@ class NarrationController {
     }
 
     const audio = new Audio(dataUri);
+    audio.volume = this.getVoiceVolume();
     this.activeAudio = audio;
     this.speaking = true;
     musicEngine.setDuck(true);
@@ -219,6 +238,16 @@ class NarrationController {
       return;
     }
 
+    const vol = this.getVoiceVolume();
+    if (vol <= 0.01) {
+      this.stopAudioOnly();
+      this.speaking = false;
+      musicEngine.setDuck(false);
+      this.emit();
+      this.clearBubbleLater(Math.min(4800, Math.max(2000, text.length * 60)));
+      return;
+    }
+
     if (interrupt) {
       this.stopAudioOnly();
     }
@@ -239,7 +268,11 @@ class NarrationController {
       this.speaking = true;
       musicEngine.setDuck(true);
       this.emit();
-      bridge.speak(text, rate, pitch, interrupt);
+      if (bridge.speakWithVolume) {
+        bridge.speakWithVolume(text, rate, pitch, interrupt, vol);
+      } else {
+        bridge.speak(text, rate, pitch, interrupt);
+      }
       this.clearBubbleLater(Math.min(6200, Math.max(2400, text.length * 80)));
       return;
     }
@@ -254,6 +287,7 @@ class NarrationController {
       utter.voice = this.viVoice;
       utter.rate = rate;
       utter.pitch = pitch;
+      utter.volume = vol;
       utter.onstart = () => {
         this.speaking = true;
         musicEngine.setDuck(true);

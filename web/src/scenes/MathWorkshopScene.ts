@@ -26,11 +26,14 @@ import {
   FONT_DISPLAY,
   INK,
   drawCrispText,
+  drawCrocodile,
   drawDumpTruck,
   drawRoundedCard,
   drawTRex,
   drawWoodBlock,
+  radialShade,
   roundRectPath,
+  verticalGrad,
 } from '../graphics/painter';
 import { drawStarPath } from '../engine/particles';
 
@@ -57,8 +60,12 @@ export class MathWorkshopScene implements Scene {
 
   private addSubTask!: AddSubTask;
   private poppedBalloons = new Set<number>();
+  private addCounted = new Map<number, number>();
+  private addCountCursor = 0;
 
   private compareTask!: CompareTask;
+  private crocFacing: 'left' | 'right' | 'center' = 'center';
+  private crocChomp = 0;
   private level: DifficultyLevel = 1;
 
   enter(app: GameApp): void {
@@ -86,10 +93,10 @@ export class MathWorkshopScene implements Scene {
     }
     if (this.mode === 'addsub') {
       return this.addSubTask.op === '+'
-        ? 'Cùng đếm xem có tất cả bao nhiêu chiếc xe nhé!'
-        : 'Chạm vào bóng bay bay đi và đếm xem còn lại mấy quả nhé!';
+        ? 'Cùng chạm đếm xem có tất cả bao nhiêu chiếc xe nhé!'
+        : 'Chạm nổ bóng bay và đếm xem còn lại mấy quả nhé!';
     }
-    return 'Bên nào nhiều ngôi sao hơn? Bé chọn dấu ở giữa nhé!';
+    return 'Bên nào nhiều ngôi sao hơn? Bé chọn dấu cho bạn cá sấu ăn nha!';
   }
 
   private switchMode(next: MathMode, isInitial = false): void {
@@ -116,7 +123,7 @@ export class MathWorkshopScene implements Scene {
       const startX = LOGICAL_W / 2 - ((cols - 1) * stepX) / 2;
       this.countItems.push({
         x: startX + col * stepX,
-        y: 238 + row * 124,
+        y: 256 + row * 120,
         order: 0,
         bounce: 0,
       });
@@ -149,7 +156,6 @@ export class MathWorkshopScene implements Scene {
     });
     this.sandbox.addBody(floor, { kind: 'floor', material: 'wood', draggable: false });
 
-    // Compound seesaw beam with end-caps so weights never slide off
     const plankPart = Matter.Bodies.rectangle(640, 395, 580, 22);
     const leftStopPart = Matter.Bodies.rectangle(356, 365, 14, 48);
     const rightStopPart = Matter.Bodies.rectangle(924, 365, 14, 48);
@@ -171,7 +177,6 @@ export class MathWorkshopScene implements Scene {
     this.sandbox.addBody(this.plankBody, { kind: 'plank', material: 'wood', draggable: false });
     Matter.Composite.add(this.sandbox.world, fulcrum);
 
-    // Real heavy target crate pinned on left pan (makes seesaw genuinely tilt left from frame 1!)
     const leftTarget = Matter.Bodies.rectangle(430, 338, 86, 86, {
       density: 0.0032 * this.balanceTask.target,
       friction: 0.9,
@@ -184,14 +189,13 @@ export class MathWorkshopScene implements Scene {
       color: '#F26B5B',
     });
 
-    // Draggable numbered wooden weights on floor tray (centered cleanly for 5 or 6 weights)
     const wColors = ['#FFD166', '#4ECDC4', '#6BCB77', '#5AA9E6', '#9B7EDE', '#FF9F9F'];
     const span = this.balanceTask.weights.length >= 6 ? 128 : 150;
     const startWX = LOGICAL_W / 2 - ((this.balanceTask.weights.length - 1) * span) / 2;
     this.weightBodies = [];
     this.balanceTask.weights.forEach((val, idx) => {
       const wx = startWX + idx * span;
-      const body = Matter.Bodies.rectangle(wx, 575, 72, 72, {
+      const body = Matter.Bodies.rectangle(wx, 575, 74, 74, {
         density: 0.0032 * val,
         friction: 0.88,
         restitution: 0.12,
@@ -218,6 +222,8 @@ export class MathWorkshopScene implements Scene {
   private newAddSubTask(speakIntro = false): void {
     this.addSubTask = generateAddSubTask(store.getState().ageGroup, this.level);
     this.poppedBalloons.clear();
+    this.addCounted.clear();
+    this.addCountCursor = 0;
     if (speakIntro) {
       narration.speak(
         this.addSubTask.op === '+'
@@ -230,6 +236,8 @@ export class MathWorkshopScene implements Scene {
 
   private newCompareTask(speakIntro = false): void {
     this.compareTask = generateCompareTask(store.getState().ageGroup, this.level);
+    this.crocFacing = 'center';
+    this.crocChomp = 0;
     if (speakIntro) {
       narration.speak('Bên nào nhiều sao hơn nè?', {
         clipId: 'math_compare_intro',
@@ -242,11 +250,13 @@ export class MathWorkshopScene implements Scene {
     for (const item of this.countItems) {
       if (item.bounce > 0) item.bounce = Math.max(0, item.bounce - dt * 3);
     }
+    if (this.crocChomp > 0) {
+      this.crocChomp = Math.max(0, this.crocChomp - dt * 1.4);
+    }
 
     if (this.mode === 'balance' && this.sandbox) {
       this.sandbox.step(dt);
 
-      // Gentle rotational torque reflecting net weight difference + smooth angle clamp
       let sumRight = 0;
       const vals: number[] = [];
       for (const wb of this.weightBodies) {
@@ -259,7 +269,7 @@ export class MathWorkshopScene implements Scene {
       this.rightSum = sumRight;
       this.rightValues = vals;
 
-      const diff = sumRight - this.balanceTask.target; // negative => heavy left (tilt CCW)
+      const diff = sumRight - this.balanceTask.target;
       const desiredAngle = Math.max(-0.26, Math.min(0.26, diff * 0.065));
       const angleErr = desiredAngle - this.plankBody.angle;
       Matter.Body.setAngularVelocity(
@@ -288,8 +298,7 @@ export class MathWorkshopScene implements Scene {
   }
 
   render(ctx: CanvasRenderingContext2D, time: number): void {
-    fillFullBackdrop(ctx, '#E3F6ED', '#FAF3E3');
-
+    fillFullBackdrop(ctx, '#DCF5EA', '#FAF3E3', '#EEF8F2');
     this.renderModeBar(ctx);
 
     if (this.mode === 'count') this.renderCountMode(ctx, time);
@@ -306,10 +315,10 @@ export class MathWorkshopScene implements Scene {
       { id: 'compare', label: 'So Sánh' },
     ];
     tabs.forEach((t, i) => {
-      const x = 132 + i * 212;
+      const x = 112 + i * 216;
       const active = this.mode === t.id;
-      drawRoundedCard(ctx, x, 20, 198, 52, 20, active ? '#FFD166' : '#FFFDF7', INK, active ? 5 : 3);
-      drawCrispText(ctx, t.label, x + 99, 47, {
+      drawRoundedCard(ctx, x, 20, 202, 50, 20, active ? '#FFD166' : '#FFFDF7', INK, active ? 5 : 3);
+      drawCrispText(ctx, t.label, x + 101, 46, {
         size: 17,
         weight: 800,
         font: FONT_DISPLAY,
@@ -319,26 +328,52 @@ export class MathWorkshopScene implements Scene {
   }
 
   private renderCountMode(ctx: CanvasRenderingContext2D, time: number): void {
-    drawRoundedCard(ctx, 180, 128, 920, 338, 30, '#FFFDF9', INK, 6);
-    drawRoundedCard(ctx, 500, 112, 280, 32, 14, '#E3F6ED', '#2A9D8F', 2);
-    drawCrispText(ctx, 'Chạm từng món để đếm số nha!', 640, 129, {
-      size: 14,
-      weight: 800,
-      font: FONT_DISPLAY,
-      color: '#1B4332',
-    });
+    // Montessori wooden felt-lined tray
+    drawRoundedCard(ctx, 166, 118, 948, 356, 34, '#D9A76A', INK, 7);
+    drawRoundedCard(ctx, 180, 132, 920, 328, 24, '#FFFDF7', '#B57D40', 0);
+
+    // Live numbered Montessori bead counter bar along top of tray
+    const total = this.countTask.count;
+    const beadGap = Math.min(44, 620 / Math.max(1, total));
+    const beadStartX = 640 - ((total - 1) * beadGap) / 2;
+    ctx.save();
+    ctx.strokeStyle = '#B57D40';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(beadStartX - 24, 162);
+    ctx.lineTo(beadStartX + (total - 1) * beadGap + 24, 162);
+    ctx.stroke();
+    for (let i = 0; i < total; i++) {
+      const lit = i < this.countedSoFar;
+      ctx.fillStyle = radialShade(ctx, beadStartX + i * beadGap - 3, 158, 12, lit ? '#F26B5B' : '#E2D4BC', 20, -20);
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(beadStartX + i * beadGap, 162, 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      if (lit) {
+        drawCrispText(ctx, String(i + 1), beadStartX + i * beadGap, 163, {
+          size: 12,
+          font: FONT_DISPLAY,
+          color: '#FFFDF7',
+        });
+      }
+    }
+    ctx.restore();
+
     this.countItems.forEach((it) => {
       const hop = -Math.sin(it.bounce * Math.PI) * 26;
       const y = it.y + hop;
       if (this.countTask.itemKind === 'car') {
-        drawDumpTruck(ctx, it.x, y, 0.78, it.order > 0);
+        drawDumpTruck(ctx, it.x, y, 0.78, it.order > 0, time, it.order > 0 ? 0.35 : 0);
       } else if (this.countTask.itemKind === 'dino') {
         drawTRex(ctx, it.x, y, 0.88, it.order > 0 ? '#4ECDC4' : '#6BCB77', it.order > 0, time);
       } else if (this.countTask.itemKind === 'star') {
         ctx.save();
         ctx.translate(it.x, y);
         drawStarPath(ctx, 36);
-        ctx.fillStyle = it.order > 0 ? '#FF9F1C' : '#FFD166';
+        ctx.fillStyle = radialShade(ctx, -6, -6, 36, it.order > 0 ? '#FF9F1C' : '#FFD166', 26, -24);
         ctx.fill();
         ctx.lineWidth = 3;
         ctx.strokeStyle = INK;
@@ -347,13 +382,17 @@ export class MathWorkshopScene implements Scene {
       } else {
         ctx.save();
         ctx.translate(it.x, y);
-        ctx.fillStyle = it.order > 0 ? '#4ECDC4' : '#F26B5B';
+        ctx.fillStyle = radialShade(ctx, -8, -8, 32, it.order > 0 ? '#4ECDC4' : '#F26B5B', 26, -24);
         ctx.strokeStyle = INK;
         ctx.lineWidth = 3;
         ctx.beginPath();
         ctx.arc(0, 0, 32, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,0.45)';
+        ctx.beginPath();
+        ctx.ellipse(-11, -11, 8, 5, -0.5, 0, Math.PI * 2);
+        ctx.fill();
         ctx.restore();
       }
 
@@ -391,10 +430,38 @@ export class MathWorkshopScene implements Scene {
   }
 
   private renderBalanceMode(ctx: CanvasRenderingContext2D): void {
-    // Fulcrum triangle stand with sturdy wooden plinth & brass pin
+    const isLevel = this.rightSum === this.balanceTask.target && Math.abs(this.plankBody.angle) < 0.08;
+
+    // Ornate arched brass dial gauge behind fulcrum
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(640, 395, 86, Math.PI * 1.15, Math.PI * 1.85);
+    ctx.strokeStyle = '#D9A76A';
+    ctx.lineWidth = 14;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(640, 395, 86, Math.PI * 1.44, Math.PI * 1.56);
+    ctx.strokeStyle = '#6BCB77';
+    ctx.lineWidth = 14;
+    ctx.stroke();
+    ctx.restore();
+
+    // Golden balance glow when level
+    if (isLevel) {
+      const glow = ctx.createRadialGradient(640, 395, 10, 640, 395, 160);
+      glow.addColorStop(0, 'rgba(107, 203, 119, 0.36)');
+      glow.addColorStop(1, 'rgba(107, 203, 119, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(640, 395, 160, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Walnut plinth + brass triangle stand
     ctx.save();
     drawRoundedCard(ctx, 560, 504, 160, 22, 8, '#8D5B32', INK, 3);
-    ctx.fillStyle = '#B57D40';
+    ctx.fillStyle = verticalGrad(ctx, 395, 508, '#B57D40', 22, -24);
     ctx.strokeStyle = INK;
     ctx.lineWidth = 3.5;
     ctx.beginPath();
@@ -404,15 +471,14 @@ export class MathWorkshopScene implements Scene {
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = '#FFD166';
+    ctx.fillStyle = radialShade(ctx, 637, 392, 12, '#FFD166', 28, -22);
     ctx.beginPath();
-    ctx.arc(640, 395, 10, 0, Math.PI * 2);
+    ctx.arc(640, 395, 11, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
     ctx.restore();
 
-    // Balance Needle Gauge above fulcrum
-    const isLevel = this.rightSum === this.balanceTask.target && Math.abs(this.plankBody.angle) < 0.08;
+    // Balance pointer needle
     ctx.save();
     ctx.translate(640, 395);
     ctx.rotate(this.plankBody.angle * 1.4);
@@ -421,7 +487,7 @@ export class MathWorkshopScene implements Scene {
     ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(0, 0);
-    ctx.lineTo(0, -64);
+    ctx.lineTo(0, -78);
     ctx.stroke();
     ctx.fillStyle = isLevel ? '#6BCB77' : '#FFD166';
     ctx.strokeStyle = INK;
@@ -456,7 +522,7 @@ export class MathWorkshopScene implements Scene {
       color: isLevel ? '#1B4332' : INK,
     });
 
-    // Plank visual with left/right wooden end-cap rails
+    // Plank beam
     ctx.save();
     ctx.translate(this.plankBody.position.x, this.plankBody.position.y);
     ctx.rotate(this.plankBody.angle);
@@ -483,10 +549,26 @@ export class MathWorkshopScene implements Scene {
           drawWoodBlock(ctx, 86, 86, meta.color ?? '#F26B5B', meta.label, 14);
           ctx.restore();
         } else if (meta?.kind === 'weight') {
+          const val = Number(meta.data?.value ?? 1);
           ctx.save();
           ctx.translate(b.position.x, b.position.y);
           ctx.rotate(b.angle);
-          drawWoodBlock(ctx, 72, 72, meta.color ?? '#FFD166', meta.label, 14);
+          drawWoodBlock(ctx, 74, 74, meta.color ?? '#FFD166', undefined, 14);
+          drawCrispText(ctx, String(val), 0, -9, {
+            size: 32,
+            weight: 800,
+            font: FONT_DISPLAY,
+            color: INK,
+          });
+          // Tactile counting dots engraved beneath numeral!
+          const dotSpan = 10;
+          const dx0 = -((val - 1) * dotSpan) / 2;
+          ctx.fillStyle = INK;
+          for (let i = 0; i < Math.min(5, val); i++) {
+            ctx.beginPath();
+            ctx.arc(dx0 + i * dotSpan, 18, 3.2, 0, Math.PI * 2);
+            ctx.fill();
+          }
           ctx.restore();
         }
       }
@@ -495,71 +577,113 @@ export class MathWorkshopScene implements Scene {
 
   private renderAddSubMode(ctx: CanvasRenderingContext2D, time: number): void {
     const t = this.addSubTask;
-    drawRoundedCard(ctx, 180, 128, 920, 342, 30, '#FFFDF9', INK, 6);
+    drawRoundedCard(ctx, 166, 122, 948, 352, 32, '#D9A76A', INK, 7);
+    drawRoundedCard(ctx, 180, 134, 920, 328, 24, '#FFFDF9', '#B57D40', 0);
 
-    drawCrispText(ctx, `${t.a}  ${t.op === '+' ? '+' : '−'}  ${t.b}  =  ?`, LOGICAL_W / 2, 182, {
+    drawCrispText(ctx, `${t.a}  ${t.op === '+' ? '+' : '−'}  ${t.b}  =  ?`, LOGICAL_W / 2, 180, {
       size: 46,
       weight: 800,
       font: FONT_DISPLAY,
       color: INK,
     });
 
-    const totalShown = t.a + (t.op === '+' ? t.b : 0);
-    const startX = LOGICAL_W / 2 - ((Math.min(totalShown, 8) - 1) * 95) / 2;
-    for (let i = 0; i < totalShown; i++) {
-      const x = startX + (i % 8) * 95;
-      const y = 278 + Math.floor(i / 8) * 95;
-      const popped = t.op === '-' && this.poppedBalloons.has(i);
-      const hintFade = t.op === '-' && i >= t.a - t.b && !popped;
+    if (t.op === '+') {
+      // Two color-coded visual bays for clear concrete addition!
+      const totalShown = t.a + t.b;
+      const startX = LOGICAL_W / 2 - ((Math.min(totalShown, 8) - 1) * 95) / 2;
+      for (let i = 0; i < totalShown; i++) {
+        const x = startX + (i % 8) * 95;
+        const y = 278 + Math.floor(i / 8) * 95;
+        const isGroupB = i >= t.a;
+        const countBadge = this.addCounted.get(i);
+        ctx.save();
+        ctx.fillStyle = isGroupB ? 'rgba(90,169,230,0.16)' : 'rgba(255,183,3,0.18)';
+        roundRectPath(ctx, x - 44, y - 40, 88, 78, 16);
+        ctx.fill();
+        ctx.restore();
+        drawDumpTruck(ctx, x, y, 0.56, isGroupB, time, countBadge ? 0.35 : 0);
+        if (countBadge) {
+          ctx.save();
+          ctx.fillStyle = '#E63946';
+          ctx.strokeStyle = '#FFF9EE';
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.arc(x, y - 34, 14, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          drawCrispText(ctx, String(countBadge), x, y - 33, {
+            size: 15,
+            font: FONT_DISPLAY,
+            color: '#FFF9EE',
+          });
+          ctx.restore();
+        }
+      }
+      drawCrispText(ctx, 'Chạm từng xe để đếm gộp nha!', LOGICAL_W / 2, 434, {
+        size: 16,
+        weight: 800,
+        font: FONT_BODY,
+        color: '#2A9D8F',
+      });
+    } else {
+      // Balloon Subtraction with festive string bar!
+      const totalShown = t.a;
+      const bStartX = LOGICAL_W / 2 - ((Math.min(totalShown, 8) - 1) * 95) / 2;
       ctx.save();
-      if (popped) ctx.globalAlpha = 0.14;
-      else if (hintFade) ctx.globalAlpha = 0.72;
-      if (t.op === '+') {
-        drawDumpTruck(ctx, x, y, 0.56, i >= t.a);
-      } else {
-        ctx.translate(x, y + Math.sin(time * 3 + i) * 4);
+      ctx.strokeStyle = '#B57D40';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(bStartX - 36, 336);
+      ctx.lineTo(bStartX + (Math.min(totalShown, 8) - 1) * 95 + 36, 336);
+      ctx.stroke();
+      ctx.restore();
+
+      for (let i = 0; i < totalShown; i++) {
+        const x = bStartX + (i % 8) * 95;
+        const y = 278 + Math.floor(i / 8) * 95;
+        const popped = this.poppedBalloons.has(i);
+        const hintFade = i >= t.a - t.b && !popped;
+        ctx.save();
+        ctx.translate(x, y + (popped ? 0 : Math.sin(time * 3 + i) * 4));
         if (!popped) {
-          ctx.fillStyle = hintFade ? '#FFB703' : i % 2 === 0 ? '#F26B5B' : '#5AA9E6';
+          ctx.fillStyle = radialShade(ctx, -6, -8, 28, hintFade ? '#FFB703' : i % 2 === 0 ? '#F26B5B' : '#5AA9E6', 28, -22);
           ctx.strokeStyle = INK;
           ctx.lineWidth = 2.8;
           ctx.beginPath();
-          ctx.ellipse(0, 0, 22, 28, 0, 0, Math.PI * 2);
+          ctx.ellipse(0, 0, 23, 29, 0, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
-          // Glossy balloon highlight
-          ctx.fillStyle = 'rgba(255,255,255,0.52)';
+          ctx.fillStyle = 'rgba(255,255,255,0.58)';
           ctx.beginPath();
           ctx.ellipse(-7, -10, 5, 9, -0.3, 0, Math.PI * 2);
           ctx.fill();
           ctx.beginPath();
-          ctx.moveTo(0, 28);
-          ctx.lineTo(0, 44);
+          ctx.moveTo(0, 29);
+          ctx.quadraticCurveTo(5, 44, 0, 56);
           ctx.stroke();
           if (hintFade) {
-            // Subtle pop-target ring on balloons to pop
             ctx.strokeStyle = '#E63946';
             ctx.setLineDash([4, 4]);
             ctx.beginPath();
-            ctx.arc(0, 0, 31, 0, Math.PI * 2);
+            ctx.arc(0, 0, 32, 0, Math.PI * 2);
             ctx.stroke();
             ctx.setLineDash([]);
           }
         } else {
-          // Tiny popped ring trace
           ctx.strokeStyle = '#A69686';
-          ctx.lineWidth = 2;
+          ctx.lineWidth = 2.2;
           ctx.beginPath();
-          ctx.moveTo(-10, -10);
-          ctx.lineTo(10, 10);
-          ctx.moveTo(10, -10);
-          ctx.lineTo(-10, 10);
+          ctx.moveTo(0, 36);
+          ctx.lineTo(0, 58);
+          ctx.moveTo(-8, -8);
+          ctx.lineTo(8, 8);
+          ctx.moveTo(8, -8);
+          ctx.lineTo(-8, 8);
           ctx.stroke();
         }
+        ctx.restore();
       }
-      ctx.restore();
-    }
 
-    if (t.op === '-') {
       drawCrispText(
         ctx,
         `Chạm nổ ${t.b} bóng bay! (Đã nổ ${this.poppedBalloons.size}/${t.b})`,
@@ -585,8 +709,19 @@ export class MathWorkshopScene implements Scene {
   }
 
   private renderCompareMode(ctx: CanvasRenderingContext2D, time: number): void {
-    drawRoundedCard(ctx, 140, 134, 400, 320, 28, '#FFFDF9', INK, 6);
-    drawRoundedCard(ctx, 740, 134, 400, 320, 28, '#FFFDF9', INK, 6);
+    // Blue pond backdrop behind central baby crocodile
+    ctx.save();
+    ctx.fillStyle = radialShade(ctx, 640, 310, 118, '#B8F2E6', 22, -18);
+    ctx.strokeStyle = 'rgba(42,157,143,0.3)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(640, 315, 118, 86, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    drawRoundedCard(ctx, 116, 134, 404, 320, 28, '#FFFDF9', INK, 6);
+    drawRoundedCard(ctx, 760, 134, 404, 320, 28, '#FFFDF9', INK, 6);
 
     const drawTrayStars = (cx: number, count: number) => {
       const cols = Math.min(4, count);
@@ -602,7 +737,7 @@ export class MathWorkshopScene implements Scene {
         ctx.save();
         ctx.translate(sx, sy);
         drawStarPath(ctx, starR);
-        ctx.fillStyle = '#FFB703';
+        ctx.fillStyle = radialShade(ctx, -4, -4, starR, '#FFB703', 28, -22);
         ctx.fill();
         ctx.lineWidth = 2.5;
         ctx.strokeStyle = INK;
@@ -614,23 +749,25 @@ export class MathWorkshopScene implements Scene {
       }
     };
 
-    drawTrayStars(340, this.compareTask.left);
-    drawTrayStars(940, this.compareTask.right);
+    drawTrayStars(318, this.compareTask.left);
+    drawTrayStars(962, this.compareTask.right);
 
-    drawCrispText(ctx, String(this.compareTask.left), 340, 424, {
-      size: 34,
+    drawCrispText(ctx, String(this.compareTask.left), 318, 424, {
+      size: 36,
       weight: 800,
       font: FONT_DISPLAY,
       color: INK,
     });
-    drawCrispText(ctx, String(this.compareTask.right), 940, 424, {
-      size: 34,
+    drawCrispText(ctx, String(this.compareTask.right), 962, 424, {
+      size: 36,
       weight: 800,
       font: FONT_DISPLAY,
       color: INK,
     });
 
-    // Friendly hungry crocodile mouths cue!
+    // Animated full-body Baby Crocodile in center pond!
+    drawCrocodile(ctx, 640, 304, 1.15, this.crocFacing, this.crocChomp, time);
+
     const ops: Array<{ op: '>' | '<' | '='; hint: string }> = [
       { op: '>', hint: 'Trái nhiều' },
       { op: '=', hint: 'Bằng nhau' },
@@ -639,12 +776,11 @@ export class MathWorkshopScene implements Scene {
     ops.forEach((item, idx) => {
       const bx = 425 + idx * 150;
       drawRoundedCard(ctx, bx, 502, 128, 106, 24, '#FFD166', INK, 6);
-      // Friendly green hungry crocodile mouth: '>' opens LEFT toward bigger left side, '<' opens RIGHT toward bigger right side!
       if (item.op !== '=') {
         ctx.save();
         ctx.translate(bx + 64, 542);
         if (item.op === '<') ctx.scale(-1, 1);
-        ctx.fillStyle = '#52B788';
+        ctx.fillStyle = verticalGrad(ctx, -24, 24, '#52B788', 22, -22);
         ctx.strokeStyle = INK;
         ctx.lineWidth = 3.2;
         ctx.lineJoin = 'round';
@@ -656,9 +792,7 @@ export class MathWorkshopScene implements Scene {
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
-        // Cute teeth along inner open jaw
         ctx.fillStyle = '#FFFDF7';
-        ctx.strokeStyle = INK;
         ctx.lineWidth = 1.6;
         ctx.beginPath();
         ctx.moveTo(-18, -16);
@@ -674,7 +808,6 @@ export class MathWorkshopScene implements Scene {
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
-        // Tiny crocodile eye near hinge
         ctx.fillStyle = INK;
         ctx.beginPath();
         ctx.arc(8, -11, 3, 0, Math.PI * 2);
@@ -695,30 +828,18 @@ export class MathWorkshopScene implements Scene {
         color: '#5E4F45',
       });
     });
-    void FONT_BODY;
   }
 
   onPointerDown(ev: PointerEventData): void {
-    if (ev.y >= 20 && ev.y <= 72) {
-      if (ev.x >= 132 && ev.x <= 330) {
-        soundEngine.playPop();
-        this.switchMode('count');
-        return;
-      }
-      if (ev.x >= 344 && ev.x <= 542) {
-        soundEngine.playPop();
-        this.switchMode('balance');
-        return;
-      }
-      if (ev.x >= 556 && ev.x <= 754) {
-        soundEngine.playPop();
-        this.switchMode('addsub');
-        return;
-      }
-      if (ev.x >= 768 && ev.x <= 966) {
-        soundEngine.playPop();
-        this.switchMode('compare');
-        return;
+    if (ev.y >= 20 && ev.y <= 70) {
+      const ids: MathMode[] = ['count', 'balance', 'addsub', 'compare'];
+      for (let i = 0; i < 4; i++) {
+        const bx = 112 + i * 216;
+        if (ev.x >= bx && ev.x <= bx + 202) {
+          soundEngine.playPop();
+          this.switchMode(ids[i]);
+          return;
+        }
       }
     }
 
@@ -768,8 +889,26 @@ export class MathWorkshopScene implements Scene {
     }
 
     if (this.mode === 'addsub') {
-      // Real balloon popping interaction for Subtraction mode!
-      if (this.addSubTask.op === '-') {
+      if (this.addSubTask.op === '+') {
+        const totalShown = this.addSubTask.a + this.addSubTask.b;
+        const startX = LOGICAL_W / 2 - ((Math.min(totalShown, 8) - 1) * 95) / 2;
+        for (let i = 0; i < totalShown; i++) {
+          const x = startX + (i % 8) * 95;
+          const y = 278 + Math.floor(i / 8) * 95;
+          if (Math.hypot(ev.x - x, ev.y - y) <= 44) {
+            if (!this.addCounted.has(i)) {
+              this.addCountCursor += 1;
+              this.addCounted.set(i, this.addCountCursor);
+              soundEngine.playCarHorn();
+              narration.speak(numberToVi(this.addCountCursor), {
+                clipId: `num_${this.addCountCursor}`,
+                priority: 'chatter',
+              });
+            }
+            return;
+          }
+        }
+      } else {
         const totalShown = this.addSubTask.a;
         const bStartX = LOGICAL_W / 2 - ((Math.min(totalShown, 8) - 1) * 95) / 2;
         for (let i = 0; i < totalShown; i++) {
@@ -800,41 +939,43 @@ export class MathWorkshopScene implements Scene {
         if (ev.x >= bx && ev.x <= bx + 128 && ev.y >= 502 && ev.y <= 610) {
           if (opt === this.addSubTask.answer) {
             store.addStars('math', 1);
-            this.app.particles.burstConfetti(bx + 64, 502, 20);
-            void narration.celebrate(`Giỏi quá! Đáp án là ${opt}!`, 'math_good');
+            this.app.particles.burstConfetti(bx + 64, 502, 22);
+            void narration.celebrate('Đúng rồi! Thông minh quá!', 'math_good');
             window.setTimeout(() => {
               if (this.mode === 'addsub' && this.app.getCurrentSceneId() === 'math') {
                 this.newAddSubTask();
               }
             }, 1900);
           } else {
-            void narration.encourage('Không sao đâu, xem lại chút nha!');
+            void narration.encourage('Thử lại nha con!');
           }
         }
       });
       return;
     }
 
-    if (this.mode === 'compare') {
-      const ops: Array<'>' | '<' | '='> = ['>', '=', '<'];
-      ops.forEach((op, idx) => {
-        const bx = 425 + idx * 150;
-        if (ev.x >= bx && ev.x <= bx + 128 && ev.y >= 502 && ev.y <= 608) {
-          if (op === this.compareTask.answer) {
-            store.addStars('math', 1);
-            this.app.particles.burstConfetti(bx + 64, 502, 20);
-            void narration.celebrate('Đúng rồi! Mắt con tinh quá!', 'math_good');
-            window.setTimeout(() => {
-              if (this.mode === 'compare' && this.app.getCurrentSceneId() === 'math') {
-                this.newCompareTask();
-              }
-            }, 1900);
-          } else {
-            void narration.encourage('Chưa đúng rồi, chọn lại nha!');
-          }
+    const ops: Array<'>' | '=' | '<'> = ['>', '=', '<'];
+    ops.forEach((op, idx) => {
+      const bx = 425 + idx * 150;
+      if (ev.x >= bx && ev.x <= bx + 128 && ev.y >= 502 && ev.y <= 608) {
+        if (op === this.compareTask.answer) {
+          this.crocFacing = op === '>' ? 'left' : op === '<' ? 'right' : 'center';
+          this.crocChomp = 1;
+          soundEngine.playCrunch();
+          store.addStars('math', 1);
+          this.app.particles.burstConfetti(640, 290, 24);
+          this.app.particles.burstHearts(640, 250, 8);
+          void narration.celebrate('Đúng rồi! Cá sấu thích bên nhiều hơn!', 'math_good');
+          window.setTimeout(() => {
+            if (this.mode === 'compare' && this.app.getCurrentSceneId() === 'math') {
+              this.newCompareTask();
+            }
+          }, 2100);
+        } else {
+          void narration.encourage('Thử lại nha con!');
         }
-      });
-    }
+      }
+    });
   }
 
   onPointerMove(ev: PointerEventData): void {

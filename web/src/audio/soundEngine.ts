@@ -300,6 +300,86 @@ class SoundEngine {
     setTimeout(() => this.playPop(0.95), 90);
   }
 
+  playBrushSand(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const len = Math.floor(ctx.sampleRate * 0.09);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      d[i] = (Math.random() * 2 - 1) * Math.sin((i / len) * Math.PI);
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(1600 + Math.random() * 450, now);
+    filter.Q.value = 1.8;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.11, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+    src.connect(filter);
+    filter.connect(g);
+    g.connect(ctx.destination);
+    src.start(now);
+  }
+
+  playCardFlip(): void {
+    this.playWoodClack(0.45, 1.45);
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(340, now);
+    osc.frequency.exponentialRampToValueAtTime(620, now + 0.075);
+    g.gain.setValueAtTime(0.12, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.085);
+  }
+
+  playChopper(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    [0, 0.1, 0.2].forEach((offset) => {
+      const len = Math.floor(ctx.sampleRate * 0.065);
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        d[i] = (Math.random() * 2 - 1) * Math.sin((i / len) * Math.PI);
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 420;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.22, now + offset);
+      g.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.065);
+      src.connect(filter);
+      filter.connect(g);
+      g.connect(ctx.destination);
+      src.start(now + offset);
+    });
+  }
+
+  playStirSplash(): void {
+    this.playBubble();
+    this.playMarimba(Math.floor(Math.random() * 4) + 1, 0.1);
+  }
+
+  playCrunch(): void {
+    this.playWoodClack(0.9, 0.72);
+    setTimeout(() => this.playWoodClack(0.75, 1.05), 95);
+    setTimeout(() => this.playPop(1.1), 175);
+  }
+
   playSuccessFanfare(): void {
     const notes = [0, 2, 4, 5, 7];
     notes.forEach((n, idx) => {

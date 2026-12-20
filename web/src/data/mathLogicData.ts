@@ -343,3 +343,36 @@ export const PUZZLE_BLUEPRINTS: PuzzleBlueprint[] = [
     ],
   },
 ];
+
+export interface MemoryCardSpec {
+  pairId: string;
+  artKey: string;
+  label: string;
+  color: string;
+}
+
+const MEMORY_POOL: MemoryCardSpec[] = [
+  { pairId: 'dino', artKey: 'dino', label: 'Khủng long', color: '#D8F3DC' },
+  { pairId: 'rocket', artKey: 'rocket', label: 'Tên lửa', color: '#FFE3D8' },
+  { pairId: 'firetruck', artKey: 'firetruck', label: 'Xe cứu hỏa', color: '#FFD9E2' },
+  { pairId: 'puppy', artKey: 'puppy', label: 'Cún con', color: '#FFF0C2' },
+  { pairId: 'cat', artKey: 'cat', label: 'Mèo con', color: '#FFE7BD' },
+  { pairId: 'fish', artKey: 'fish', label: 'Cá vàng', color: '#D2E9FF' },
+  { pairId: 'flower', artKey: 'flower', label: 'Bông hoa', color: '#FFE4EE' },
+  { pairId: 'train', artKey: 'train', label: 'Tàu hỏa', color: '#CFEFFF' },
+  { pairId: 'elephant', artKey: 'elephant', label: 'Voi con', color: '#E2E9FF' },
+  { pairId: 'boat', artKey: 'boat', label: 'Thuyền buồm', color: '#D6F6F2' },
+  { pairId: 'bee', artKey: 'bee', label: 'Ong vàng', color: '#FFF5C2' },
+  { pairId: 'star_lantern', artKey: 'star_lantern', label: 'Đèn sao', color: '#FFEDD5' },
+];
+
+export function generateMemoryDeck(level: DifficultyLevel = 1): MemoryCardSpec[] {
+  const pairCount = level === 1 ? 3 : level === 2 ? 4 : 6;
+  const chosen = [...MEMORY_POOL].sort(() => Math.random() - 0.5).slice(0, pairCount);
+  const deck = [...chosen, ...chosen];
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  return deck;
+}

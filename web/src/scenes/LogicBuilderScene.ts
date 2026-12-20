@@ -11,12 +11,14 @@ import { soundEngine } from '../audio/soundEngine';
 import { narration } from '../audio/narration';
 import { DifficultyLevel, store } from '../state/store';
 import {
+  MemoryCardSpec,
   PUZZLE_BLUEPRINTS,
   PatternItem,
   PatternTask,
   PuzzleBlueprint,
   PuzzleSlot,
   SortItem,
+  generateMemoryDeck,
   generatePatternTask,
   generateSortTask,
 } from '../data/mathLogicData';
@@ -28,12 +30,21 @@ import {
   drawRoundedCard,
   drawTrain,
   drawWoodBlock,
+  radialShade,
   roundRectPath,
+  verticalGrad,
 } from '../graphics/painter';
 import { drawLetterArt } from '../graphics/letterArt';
 import { drawStarPath } from '../engine/particles';
 
-type LogicMode = 'puzzle' | 'tower' | 'pattern';
+type LogicMode = 'puzzle' | 'tower' | 'pattern' | 'memory';
+
+interface MemoryCardState {
+  spec: MemoryCardSpec;
+  flipped: boolean;
+  matched: boolean;
+  flipAnim: number; // 0 = face down, 1 = face up
+}
 
 export class LogicBuilderScene implements Scene {
   id = 'logic' as const;
@@ -51,6 +62,7 @@ export class LogicBuilderScene implements Scene {
   private wreckingBall: Matter.Body | null = null;
   private towerPeakHeight = 0;
   private towerGoalAwarded = false;
+  private shakeTimer = 0;
 
   private subLogic: 'pattern' | 'sort' = 'pattern';
   private patternTask!: PatternTask;
@@ -58,6 +70,14 @@ export class LogicBuilderScene implements Scene {
   private trainDriving = false;
   private sortItems: SortItem[] = [];
   private sortBodies: Matter.Body[] = [];
+
+  // Memory Flip Cards mini-game!
+  private memoryCards: MemoryCardState[] = [];
+  private memoryOpenIndices: number[] = [];
+  private memoryLock = false;
+  private memoryPairsFound = 0;
+  private memoryTotalPairs = 3;
+
   private level: DifficultyLevel = 1;
 
   enter(app: GameApp): void {
@@ -81,6 +101,9 @@ export class LogicBuilderScene implements Scene {
   }
 
   getRepeatInstruction(): string {
+    if (this.mode === 'memory') {
+      return 'Chạm lật hai thẻ giống nhau để ghép đôi nha!';
+    }
     if (this.mode === 'puzzle') {
       return 'Hãy ghép các khối gỗ vào khung hình để tạo thành đồ chơi nhé!';
     }
@@ -107,7 +130,22 @@ export class LogicBuilderScene implements Scene {
 
     if (next === 'puzzle') this.setupPuzzle(this.puzzleIdx, isInitial);
     else if (next === 'tower') this.setupTower(isInitial);
+    else if (next === 'memory') this.setupMemoryDeck();
     else this.setupPatternOrSort('pattern', isInitial);
+  }
+
+  private setupMemoryDeck(): void {
+    const deck = generateMemoryDeck(this.level);
+    this.memoryCards = deck.map((spec) => ({
+      spec,
+      flipped: false,
+      matched: false,
+      flipAnim: 0,
+    }));
+    this.memoryOpenIndices = [];
+    this.memoryLock = false;
+    this.memoryPairsFound = 0;
+    this.memoryTotalPairs = deck.length / 2;
   }
 
   private setupPuzzle(idx: number, speakIntro = false): void {
@@ -158,6 +196,7 @@ export class LogicBuilderScene implements Scene {
   private setupTower(speakIntro = false): void {
     this.towerPeakHeight = 0;
     this.towerGoalAwarded = false;
+    this.shakeTimer = 0;
     this.sandbox?.dispose();
     this.sandbox = new PhysicsSandbox({
       gravityY: 1.0,
@@ -170,7 +209,6 @@ export class LogicBuilderScene implements Scene {
     });
     this.sandbox.addBody(floor, { kind: 'floor', material: 'wood', draggable: false });
 
-    // Real swinging Wrecking Ball on a chain anchored at (285, 130)
     const ball = Matter.Bodies.circle(220, 390, 32, {
       density: 0.009,
       restitution: 0.65,
@@ -281,6 +319,17 @@ export class LogicBuilderScene implements Scene {
   update(dt: number): void {
     this.sandbox?.step(dt);
 
+    if (this.shakeTimer > 0) this.shakeTimer = Math.max(0, this.shakeTimer - dt * 2.8);
+
+    if (this.mode === 'memory') {
+      for (const c of this.memoryCards) {
+        const target = c.flipped || c.matched ? 1 : 0;
+        if (Math.abs(c.flipAnim - target) < 0.02) c.flipAnim = target;
+        else c.flipAnim += (target - c.flipAnim) * Math.min(1, dt * 11);
+      }
+      return;
+    }
+
     if (this.puzzleCompletedAnim > 0) {
       this.puzzleCompletedAnim += dt;
     }
@@ -289,6 +338,14 @@ export class LogicBuilderScene implements Scene {
       let minY = 622;
       for (const b of this.towerBodies) {
         if (b.speed < 1.2 && b.position.y < minY) minY = b.position.y;
+      }
+      if (this.wreckingBall && this.wreckingBall.speed > 7.5) {
+        for (const b of this.towerBodies) {
+          if (Math.hypot(b.position.x - this.wreckingBall.position.x, b.position.y - this.wreckingBall.position.y) < 72) {
+            this.shakeTimer = Math.max(this.shakeTimer, 0.55);
+            break;
+          }
+        }
       }
       const hCm = Math.max(0, Math.round((622 - minY) / 6));
       if (hCm > this.towerPeakHeight) this.towerPeakHeight = hCm;
@@ -375,26 +432,37 @@ export class LogicBuilderScene implements Scene {
   }
 
   render(ctx: CanvasRenderingContext2D, time: number): void {
-    fillFullBackdrop(ctx, '#E0EEFF', '#FAF3E3');
+    ctx.save();
+    if (this.shakeTimer > 0) {
+      ctx.translate(
+        Math.sin(time * 58) * 6 * this.shakeTimer,
+        Math.cos(time * 48) * 4 * this.shakeTimer
+      );
+    }
 
+    fillFullBackdrop(ctx, '#D8EAFF', '#FAF3E3', '#ECF5FF');
     this.renderModeBar(ctx);
 
-    if (this.mode === 'puzzle') this.renderPuzzleMode(ctx);
+    if (this.mode === 'puzzle') this.renderPuzzleMode(ctx, time);
     else if (this.mode === 'tower') this.renderTowerMode(ctx);
+    else if (this.mode === 'memory') this.renderMemoryMode(ctx, time);
     else this.renderPatternSortMode(ctx, time);
+
+    ctx.restore();
   }
 
   private renderModeBar(ctx: CanvasRenderingContext2D): void {
     const tabs: Array<{ id: LogicMode; label: string }> = [
-      { id: 'puzzle', label: 'Ghép Hình Nam Châm' },
-      { id: 'tower', label: 'Tháp Gỗ Vật Lý' },
-      { id: 'pattern', label: 'Quy Luật & Phân Loại' },
+      { id: 'puzzle', label: 'Ghép Hình' },
+      { id: 'tower', label: 'Tháp Gỗ' },
+      { id: 'pattern', label: 'Quy Luật' },
+      { id: 'memory', label: 'Lật Thẻ' },
     ];
     tabs.forEach((t, i) => {
-      const x = 230 + i * 225;
+      const x = 112 + i * 216;
       const active = this.mode === t.id;
-      drawRoundedCard(ctx, x, 20, 208, 52, 20, active ? '#FFD166' : '#FFFDF7', INK, active ? 5 : 3);
-      drawCrispText(ctx, t.label, x + 104, 47, {
+      drawRoundedCard(ctx, x, 20, 202, 50, 20, active ? '#FFD166' : '#FFFDF7', INK, active ? 5 : 3);
+      drawCrispText(ctx, t.label, x + 101, 46, {
         size: 17,
         weight: 800,
         font: FONT_DISPLAY,
@@ -412,9 +480,11 @@ export class LogicBuilderScene implements Scene {
     ghost = false
   ): void {
     ctx.save();
-    ctx.fillStyle = ghost ? 'rgba(59, 49, 43, 0.12)' : color;
+    ctx.fillStyle = ghost
+      ? 'rgba(59, 49, 43, 0.1)'
+      : verticalGrad(ctx, -h * 0.5, h * 0.5, color, 24, -22);
     ctx.strokeStyle = ghost ? '#A69686' : INK;
-    ctx.lineWidth = ghost ? 2.5 : 3;
+    ctx.lineWidth = ghost ? 2.6 : 3;
     if (ghost) ctx.setLineDash([7, 7]);
 
     if (shape === 'circle') {
@@ -422,6 +492,12 @@ export class LogicBuilderScene implements Scene {
       ctx.arc(0, 0, w * 0.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+      if (!ghost) {
+        ctx.fillStyle = 'rgba(255,255,255,0.34)';
+        ctx.beginPath();
+        ctx.ellipse(-w * 0.16, -h * 0.18, w * 0.18, h * 0.1, -0.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
     } else if (shape === 'triangle') {
       ctx.beginPath();
       ctx.moveTo(0, -h * 0.5);
@@ -434,15 +510,19 @@ export class LogicBuilderScene implements Scene {
       roundRectPath(ctx, -w * 0.5, -h * 0.5, w, h, 10);
       ctx.fill();
       ctx.stroke();
+      if (!ghost) {
+        ctx.fillStyle = 'rgba(255,255,255,0.28)';
+        roundRectPath(ctx, -w * 0.5 + 4, -h * 0.5 + 3, w - 8, Math.min(10, h * 0.22), 5);
+        ctx.fill();
+      }
     }
     ctx.setLineDash([]);
     ctx.restore();
   }
 
-  private renderPuzzleMode(ctx: CanvasRenderingContext2D): void {
+  private renderPuzzleMode(ctx: CanvasRenderingContext2D, time: number): void {
     const bp = this.getBlueprint();
     drawRoundedCard(ctx, 290, 112, 700, 342, 30, '#FFFDF9', INK, 6);
-    // Subtle wooden pegboard dot grid inside blueprint frame
     ctx.save();
     ctx.fillStyle = 'rgba(181, 125, 64, 0.16)';
     for (let px = 330; px <= 950; px += 40) {
@@ -472,6 +552,37 @@ export class LogicBuilderScene implements Scene {
       ctx.restore();
     }
 
+    // Lively completion rocket/boat flare!
+    if (this.puzzleCompletedAnim > 0 && bp.id === 'rocket') {
+      ctx.save();
+      ctx.fillStyle = '#FF9F1C';
+      ctx.beginPath();
+      ctx.moveTo(610, 382 + animDy);
+      ctx.lineTo(640, 424 + Math.sin(time * 28) * 10 + animDy);
+      ctx.lineTo(670, 382 + animDy);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Magnetic snap beam when block approaches its matching slot
+    for (const b of this.puzzleBodies) {
+      const slot = getBodyMeta(b)?.data?.slot as PuzzleSlot | undefined;
+      if (!slot || this.snappedSlots.has(slot.id)) continue;
+      if (Math.hypot(b.position.x - slot.x, b.position.y - slot.y) < 150) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(78,205,196,0.65)';
+        ctx.lineWidth = 4;
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.moveTo(b.position.x, b.position.y);
+        ctx.lineTo(slot.x, slot.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+    }
+
     fillFullGround(ctx, 622, '#E8C594', INK);
 
     for (const b of this.puzzleBodies) {
@@ -493,11 +604,17 @@ export class LogicBuilderScene implements Scene {
   }
 
   private renderTowerMode(ctx: CanvasRenderingContext2D): void {
+    // Subtle construction steel beam frame in background
+    ctx.save();
+    ctx.fillStyle = 'rgba(90,169,230,0.16)';
+    ctx.fillRect(272, 118, 26, 510);
+    ctx.fillRect(102, 118, 220, 22);
+    ctx.restore();
+
     fillFullGround(ctx, 622, '#E8C594', INK);
 
-    // Height meter ruler on right side with Level Goal Marker
     const goalCm = this.getTowerGoalCm();
-    drawRoundedCard(ctx, 1106, 170, 126, 415, 20, 'rgba(255,253,248,0.9)', INK, 4);
+    drawRoundedCard(ctx, 1106, 170, 126, 415, 20, 'rgba(255,253,248,0.92)', INK, 4);
     drawCrispText(ctx, `Kỷ lục`, 1169, 198, { size: 16, font: FONT_DISPLAY, color: '#6D5D52' });
     drawCrispText(ctx, `${this.towerPeakHeight} cm`, 1169, 228, {
       size: 24,
@@ -509,7 +626,17 @@ export class LogicBuilderScene implements Scene {
       font: FONT_BODY,
       color: this.towerGoalAwarded ? '#2A9D8F' : '#6D5D52',
     });
-    // Ruler scale ticks along meter card
+
+    // Live vertical height bar inside ruler card
+    const fillRatio = Math.min(1, this.towerPeakHeight / Math.max(1, goalCm));
+    const barH = 270;
+    ctx.fillStyle = '#EAE0CC';
+    roundRectPath(ctx, 1196, 286, 16, barH, 8);
+    ctx.fill();
+    ctx.fillStyle = verticalGrad(ctx, 286 + barH * (1 - fillRatio), 286 + barH, this.towerGoalAwarded ? '#6BCB77' : '#FFB703', 18, -18);
+    roundRectPath(ctx, 1196, 286 + barH * (1 - fillRatio), 16, Math.max(10, barH * fillRatio), 8);
+    ctx.fill();
+
     ctx.save();
     ctx.strokeStyle = '#B5A89B';
     ctx.lineWidth = 2;
@@ -524,6 +651,7 @@ export class LogicBuilderScene implements Scene {
       }
     }
     ctx.restore();
+
     const goalY = Math.max(280, Math.min(565, 622 - goalCm * 6));
     ctx.save();
     ctx.strokeStyle = this.towerGoalAwarded ? '#2A9D8F' : '#F26B5B';
@@ -535,7 +663,6 @@ export class LogicBuilderScene implements Scene {
     ctx.stroke();
     ctx.setLineDash([]);
     ctx.restore();
-    // Goal flag pill on left side of goal line
     drawRoundedCard(
       ctx,
       366,
@@ -554,7 +681,6 @@ export class LogicBuilderScene implements Scene {
       color: this.towerGoalAwarded ? '#1B4332' : '#E63946',
     });
 
-    // Swinging wrecking ball chain
     if (this.wreckingBall) {
       ctx.save();
       ctx.strokeStyle = '#524842';
@@ -563,21 +689,19 @@ export class LogicBuilderScene implements Scene {
       ctx.moveTo(285, 130);
       ctx.lineTo(this.wreckingBall.position.x, this.wreckingBall.position.y);
       ctx.stroke();
-
       ctx.fillStyle = '#3B312B';
       ctx.beginPath();
       ctx.arc(285, 130, 10, 0, Math.PI * 2);
       ctx.fill();
-
       ctx.translate(this.wreckingBall.position.x, this.wreckingBall.position.y);
-      ctx.fillStyle = '#F26B5B';
+      ctx.fillStyle = radialShade(ctx, -10, -10, 34, '#F26B5B', 26, -26);
       ctx.strokeStyle = INK;
       ctx.lineWidth = 3.5;
       ctx.beginPath();
       ctx.arc(0, 0, 32, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = 'rgba(255,255,255,0.35)';
+      ctx.fillStyle = 'rgba(255,255,255,0.42)';
       ctx.beginPath();
       ctx.arc(-10, -10, 9, 0, Math.PI * 2);
       ctx.fill();
@@ -616,6 +740,99 @@ export class LogicBuilderScene implements Scene {
     });
   }
 
+  private getMemoryGridLayout(): { cols: number; rows: number; cw: number; ch: number; gapX: number; gapY: number; startX: number; startY: number } {
+    const count = this.memoryCards.length;
+    const cols = count <= 6 ? 3 : 4;
+    const rows = Math.ceil(count / cols);
+    const cw = rows >= 3 ? 168 : 186;
+    const ch = rows >= 3 ? 132 : 168;
+    const gapX = 24;
+    const gapY = rows >= 3 ? 18 : 26;
+    const totalW = cols * cw + (cols - 1) * gapX;
+    const totalH = rows * ch + (rows - 1) * gapY;
+    return {
+      cols,
+      rows,
+      cw,
+      ch,
+      gapX,
+      gapY,
+      startX: (LOGICAL_W - totalW) / 2,
+      startY: rows >= 3 ? 174 : 206,
+    };
+  }
+
+  private renderMemoryMode(ctx: CanvasRenderingContext2D, time: number): void {
+    fillFullGround(ctx, 626, '#E8C594', INK);
+
+    // Progress pill safely below subtitle
+    drawRoundedCard(ctx, 430, 122, 420, 42, 18, 'rgba(255,253,247,0.95)', INK, 3);
+    drawCrispText(
+      ctx,
+      this.memoryPairsFound >= this.memoryTotalPairs
+        ? 'Xuất sắc! Con ghép đủ đôi rồi! ★'
+        : `Tìm cặp giống nhau: ${this.memoryPairsFound}/${this.memoryTotalPairs} đôi`,
+      640,
+      144,
+      { size: 17, weight: 800, font: FONT_DISPLAY, color: this.memoryPairsFound >= this.memoryTotalPairs ? '#2A9D8F' : INK }
+    );
+
+    const layout = this.getMemoryGridLayout();
+    this.memoryCards.forEach((card, i) => {
+      const col = i % layout.cols;
+      const row = Math.floor(i / layout.cols);
+      const cx = layout.startX + col * (layout.cw + layout.gapX) + layout.cw / 2;
+      const cy = layout.startY + row * (layout.ch + layout.gapY) + layout.ch / 2;
+      const scaleX = Math.max(0.06, Math.abs(Math.cos(card.flipAnim * Math.PI)));
+      const showFront = card.flipAnim >= 0.5;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(scaleX, 1);
+
+      if (showFront) {
+        drawRoundedCard(
+          ctx,
+          -layout.cw / 2,
+          -layout.ch / 2,
+          layout.cw,
+          layout.ch,
+          24,
+          card.spec.color,
+          card.matched ? '#2A9D8F' : INK,
+          card.matched ? 3 : 5
+        );
+        drawLetterArt(ctx, card.spec.artKey, 0, -14, layout.ch * 0.56, time);
+        drawCrispText(ctx, card.spec.label, 0, layout.ch * 0.32, {
+          size: 16,
+          weight: 800,
+          font: FONT_DISPLAY,
+          color: INK,
+        });
+      } else {
+        drawRoundedCard(ctx, -layout.cw / 2, -layout.ch / 2, layout.cw, layout.ch, 24, '#FFB703', INK, 6);
+        ctx.save();
+        ctx.translate(0, 0);
+        drawStarPath(ctx, 28);
+        ctx.fillStyle = '#FFF9EE';
+        ctx.fill();
+        ctx.lineWidth = 2.4;
+        ctx.strokeStyle = INK;
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.restore();
+    });
+
+    drawRoundedCard(ctx, LOGICAL_W - 210, 640, 165, 50, 18, '#6BCB77', INK, 4);
+    drawCrispText(ctx, 'Ván mới', LOGICAL_W - 127, 666, {
+      size: 18,
+      weight: 800,
+      font: FONT_DISPLAY,
+      color: '#16301B',
+    });
+  }
+
   private renderPatternSortMode(ctx: CanvasRenderingContext2D, time: number): void {
     drawRoundedCard(
       ctx,
@@ -644,7 +861,6 @@ export class LogicBuilderScene implements Scene {
 
     if (this.subLogic === 'pattern') {
       drawRoundedCard(ctx, 110, 184, 1060, 240, 28, '#FFFDF9', INK, 6);
-      // Railway track with wooden sleepers
       ctx.fillStyle = '#8D5B32';
       for (let rx = 148; rx <= 1120; rx += 32) {
         ctx.fillRect(rx, 388, 12, 8);
@@ -655,19 +871,25 @@ export class LogicBuilderScene implements Scene {
       const totalCars = this.patternTask.sequence.length + 1;
       const startX = 335;
 
-      // Steam locomotive leading the train!
       ctx.save();
       drawTrain(ctx, 200 + this.trainOffset, 355, 0.92, time);
       ctx.restore();
 
       for (let i = 0; i < totalCars; i++) {
         const cx = startX + i * 136 + this.trainOffset;
+        // Coupler bar linking adjacent cars
+        ctx.fillStyle = '#524842';
+        ctx.fillRect(cx - 78, 336, 30, 8);
         drawRoundedCard(ctx, cx - 50, 252, 100, 104, 20, '#FFF1D0', INK, 4);
-        // Car wheels
         ctx.fillStyle = INK;
         ctx.beginPath();
         ctx.arc(cx - 26, 366, 11, 0, Math.PI * 2);
         ctx.arc(cx + 26, 366, 11, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#FFD166';
+        ctx.beginPath();
+        ctx.arc(cx - 26, 366, 4.5, 0, Math.PI * 2);
+        ctx.arc(cx + 26, 366, 4.5, 0, Math.PI * 2);
         ctx.fill();
 
         if (i < this.patternTask.sequence.length) {
@@ -700,19 +922,30 @@ export class LogicBuilderScene implements Scene {
       ];
       for (const bk of baskets) {
         drawRoundedCard(ctx, bk.x, 185, 240, 180, 26, bk.bg, INK, 5);
-        // Cute category emblem watermark inside basket
+        // Scenic habitat line inside each basket
         ctx.save();
-        ctx.globalAlpha = 0.25;
+        if (bk.cat === 'road') {
+          ctx.fillStyle = '#7A6F67';
+          ctx.fillRect(bk.x + 8, 326, 224, 30);
+          ctx.fillStyle = '#FFD166';
+          for (let rx = bk.x + 22; rx < bk.x + 215; rx += 42) {
+            ctx.fillRect(rx, 339, 20, 4);
+          }
+        } else if (bk.cat === 'water') {
+          ctx.fillStyle = '#4ECDC4';
+          ctx.fillRect(bk.x + 8, 326, 224, 30);
+        }
+        ctx.globalAlpha = 0.28;
         drawLetterArt(
           ctx,
           bk.cat === 'sky' ? 'cloud' : bk.cat === 'road' ? 'car' : 'fish',
           bk.x + 120,
-          302,
-          96,
+          292,
+          90,
           time
         );
         ctx.restore();
-        drawCrispText(ctx, bk.title, bk.x + 120, 224, {
+        drawCrispText(ctx, bk.title, bk.x + 120, 222, {
           size: 23,
           weight: 800,
           font: FONT_DISPLAY,
@@ -748,7 +981,7 @@ export class LogicBuilderScene implements Scene {
   ): void {
     ctx.save();
     ctx.translate(x, y);
-    ctx.fillStyle = item.color;
+    ctx.fillStyle = radialShade(ctx, -6, -8, 34, item.color, 26, -24);
     ctx.strokeStyle = INK;
     ctx.lineWidth = 3;
     if (item.shape === 'circle') {
@@ -777,22 +1010,70 @@ export class LogicBuilderScene implements Scene {
   }
 
   onPointerDown(ev: PointerEventData): void {
-    if (ev.y >= 20 && ev.y <= 72) {
-      if (ev.x >= 230 && ev.x <= 438) {
-        soundEngine.playPop();
-        this.switchMode('puzzle');
+    if (ev.y >= 20 && ev.y <= 70) {
+      const ids: LogicMode[] = ['puzzle', 'tower', 'pattern', 'memory'];
+      for (let i = 0; i < 4; i++) {
+        const bx = 112 + i * 216;
+        if (ev.x >= bx && ev.x <= bx + 202) {
+          soundEngine.playPop();
+          this.switchMode(ids[i]);
+          return;
+        }
+      }
+    }
+
+    if (this.mode === 'memory') {
+      if (ev.x >= LOGICAL_W - 210 && ev.x <= LOGICAL_W - 45 && ev.y >= 640 && ev.y <= 690) {
+        this.setupMemoryDeck();
+        soundEngine.playCardFlip();
         return;
       }
-      if (ev.x >= 455 && ev.x <= 663) {
-        soundEngine.playPop();
-        this.switchMode('tower');
-        return;
+      if (this.memoryLock) return;
+      const layout = this.getMemoryGridLayout();
+      for (let i = 0; i < this.memoryCards.length; i++) {
+        const card = this.memoryCards[i];
+        if (card.matched || card.flipped) continue;
+        const col = i % layout.cols;
+        const row = Math.floor(i / layout.cols);
+        const x = layout.startX + col * (layout.cw + layout.gapX);
+        const y = layout.startY + row * (layout.ch + layout.gapY);
+        if (ev.x >= x && ev.x <= x + layout.cw && ev.y >= y && ev.y <= y + layout.ch) {
+          card.flipped = true;
+          soundEngine.playCardFlip();
+          this.memoryOpenIndices.push(i);
+          if (this.memoryOpenIndices.length === 2) {
+            const [i1, i2] = this.memoryOpenIndices;
+            const c1 = this.memoryCards[i1];
+            const c2 = this.memoryCards[i2];
+            if (c1.spec.pairId === c2.spec.pairId) {
+              c1.matched = true;
+              c2.matched = true;
+              this.memoryOpenIndices = [];
+              this.memoryPairsFound += 1;
+              soundEngine.playSnap();
+              this.app.particles.burstStars(x + layout.cw / 2, y + layout.ch / 2, 12);
+              if (this.memoryPairsFound >= this.memoryTotalPairs) {
+                store.addStars('logic', 1);
+                this.app.particles.burstConfetti(640, 260, 28);
+                void narration.celebrate('Xuất sắc! Con ghép đủ đôi rồi!', 'praise');
+              } else {
+                narration.speak(c1.spec.label, { priority: 'chatter' });
+              }
+            } else {
+              this.memoryLock = true;
+              soundEngine.playGentleTryAgain();
+              window.setTimeout(() => {
+                c1.flipped = false;
+                c2.flipped = false;
+                this.memoryOpenIndices = [];
+                this.memoryLock = false;
+              }, 750);
+            }
+          }
+          return;
+        }
       }
-      if (ev.x >= 680 && ev.x <= 888) {
-        soundEngine.playPop();
-        this.switchMode('pattern');
-        return;
-      }
+      return;
     }
 
     if (this.mode === 'puzzle') {
@@ -809,26 +1090,26 @@ export class LogicBuilderScene implements Scene {
       if (ev.y >= 640 && ev.y <= 692) {
         if (ev.x >= 250 && ev.x <= 422) {
           this.spawnTowerBlock('box');
-          soundEngine.playPop();
+          soundEngine.playWoodClack(0.7, 1.1);
           return;
         }
         if (ev.x >= 440 && ev.x <= 612) {
           this.spawnTowerBlock('plank');
-          soundEngine.playPop();
+          soundEngine.playWoodClack(0.8, 0.9);
           return;
         }
         if (ev.x >= 630 && ev.x <= 802) {
           this.spawnTowerBlock('triangle');
-          soundEngine.playPop();
+          soundEngine.playWoodClack(0.7, 1.3);
           return;
         }
         if (ev.x >= 820 && ev.x <= 992) {
-          soundEngine.playDinoRoar();
-          narration.triggerHaptic(30);
+          soundEngine.playTrainWhistle();
+          this.shakeTimer = 1;
           for (const b of this.towerBodies) {
             Matter.Body.applyForce(b, b.position, {
-              x: (Math.random() - 0.5) * 0.08,
-              y: -0.12,
+              x: (Math.random() - 0.5) * 0.14,
+              y: -0.09,
             });
           }
           return;
@@ -838,50 +1119,47 @@ export class LogicBuilderScene implements Scene {
       return;
     }
 
-    if (this.mode === 'pattern') {
-      if (ev.y >= 118 && ev.y <= 162) {
-        if (ev.x >= 430 && ev.x <= 630) {
-          soundEngine.playPop();
-          this.setupPatternOrSort('pattern');
-          return;
-        }
-        if (ev.x >= 650 && ev.x <= 850) {
-          soundEngine.playPop();
-          this.setupPatternOrSort('sort');
-          return;
-        }
+    if (ev.y >= 118 && ev.y <= 162) {
+      if (ev.x >= 430 && ev.x <= 630) {
+        soundEngine.playPop();
+        this.setupPatternOrSort('pattern');
+        return;
       }
-
-      if (this.subLogic === 'pattern') {
-        const patOpts = this.patternTask.options;
-        const patSpan = patOpts.length >= 4 ? 170 : 200;
-        const patStartX = LOGICAL_W / 2 - ((patOpts.length - 1) * patSpan + 140) / 2;
-        patOpts.forEach((opt, i) => {
-          const bx = patStartX + i * patSpan;
-          if (ev.x >= bx && ev.x <= bx + 140 && ev.y >= 476 && ev.y <= 601) {
-            if (
-              opt.shape === this.patternTask.answer.shape &&
-              opt.color === this.patternTask.answer.color
-            ) {
-              this.trainDriving = true;
-              soundEngine.playTrainWhistle();
-              store.addStars('logic', 1);
-              this.app.particles.burstConfetti(bx + 70, 480, 22);
-              void narration.celebrate(`Chuẩn luôn! Chính là ${opt.label}!`);
-              window.setTimeout(() => {
-                if (this.mode === 'pattern' && this.app.getCurrentSceneId() === 'logic') {
-                  this.setupPatternOrSort('sort');
-                }
-              }, 2200);
-            } else {
-              void narration.encourage('Gần đúng rồi, thử lại nha con!');
-            }
-          }
-        });
-      } else {
-        this.sandbox?.startDrag(ev.id, ev.x, ev.y);
+      if (ev.x >= 650 && ev.x <= 850) {
+        soundEngine.playPop();
+        this.setupPatternOrSort('sort');
+        return;
       }
     }
+
+    if (this.subLogic === 'pattern') {
+      if (this.trainDriving) return;
+      const patOpts = this.patternTask.options;
+      const patSpan = patOpts.length >= 4 ? 170 : 200;
+      const startX = LOGICAL_W / 2 - ((patOpts.length - 1) * patSpan + 140) / 2;
+      patOpts.forEach((opt, i) => {
+        const bx = startX + i * patSpan;
+        if (ev.x >= bx && ev.x <= bx + 140 && ev.y >= 476 && ev.y <= 601) {
+          if (opt.shape === this.patternTask.answer.shape && opt.color === this.patternTask.answer.color) {
+            this.trainDriving = true;
+            soundEngine.playTrainWhistle();
+            store.addStars('logic', 1);
+            this.app.particles.burstConfetti(640, 260, 24);
+            void narration.celebrate('Đúng rồi! Đoàn tàu lăn bánh nào!');
+            window.setTimeout(() => {
+              if (this.mode === 'pattern' && this.app.getCurrentSceneId() === 'logic') {
+                this.setupPatternOrSort('sort');
+              }
+            }, 2200);
+          } else {
+            void narration.encourage('Chưa đúng rồi, xem lại quy luật nha!');
+          }
+        }
+      });
+      return;
+    }
+
+    this.sandbox?.startDrag(ev.id, ev.x, ev.y);
   }
 
   onPointerMove(ev: PointerEventData): void {

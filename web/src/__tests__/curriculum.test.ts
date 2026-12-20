@@ -5,6 +5,7 @@ import {
   generateBalanceTask,
   generateCompareTask,
   generateCountTask,
+  generateMemoryDeck,
   generatePatternTask,
   generateSortTask,
   PUZZLE_BLUEPRINTS,
@@ -90,6 +91,22 @@ describe('Math & Logic Generators', () => {
     expect(generateSortTask(2).length).toBe(4);
     expect(generateSortTask(3).length).toBe(6);
     expect(PUZZLE_BLUEPRINTS.length).toBe(6);
+
+    for (const [level, expectedLen] of [
+      [1, 6],
+      [2, 8],
+      [3, 12],
+    ] as const) {
+      const deck = generateMemoryDeck(level);
+      expect(deck.length).toBe(expectedLen);
+      const counts = new Map<string, number>();
+      for (const card of deck) {
+        counts.set(card.pairId, (counts.get(card.pairId) ?? 0) + 1);
+      }
+      for (const cnt of counts.values()) {
+        expect(cnt).toBe(2);
+      }
+    }
   });
 });
 
@@ -115,14 +132,22 @@ describe('Family Bonding & Store', () => {
 
     expect(store.getState().musicEnabled).toBe(true);
     expect(store.getState().musicVolume).toBeGreaterThan(0);
+    expect(store.getState().voiceVolume).toBe(0.85);
     expect(store.getState().voiceMode).toBe('parent_priority');
     expect(store.getState().voiceChatter).toBe('minimal');
 
-    store.update({ musicEnabled: false, musicVolume: 0.25, voiceMode: 'recorded_only' });
+    store.update({ musicEnabled: false, musicVolume: 0.25, voiceVolume: 0.4, voiceMode: 'recorded_only' });
     expect(store.getState().musicEnabled).toBe(false);
     expect(store.getState().musicVolume).toBe(0.25);
+    expect(store.getState().voiceVolume).toBe(0.4);
     expect(store.getState().voiceEnabled).toBe(false);
     expect(store.getState().parentVoiceEnabled).toBe(true);
+
+    store.update({ voiceVolume: -0.5, musicVolume: 2.0 });
+    expect(store.getState().voiceVolume).toBe(0);
+    expect(store.getState().musicVolume).toBe(1);
+    store.update({ voiceVolume: 1.8 });
+    expect(store.getState().voiceVolume).toBe(1);
 
     store.setWorldLevel('math', 1);
     const w1 = store.recordWorldWin('math', 1);

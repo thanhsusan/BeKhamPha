@@ -313,6 +313,13 @@ export class ParentOverlay {
               </div>
             </div>
             <div class="setting-row">
+              <div>
+                <div class="setting-label">Âm lượng giọng Bot <span id="lbl-voice-vol" class="voice-cat-pill">${Math.round(st.voiceVolume * 100)}%</span></div>
+                <div class="setting-sub">Chỉnh độ to nhỏ khi bot thuyết minh</div>
+              </div>
+              <input type="range" min="0" max="100" value="${Math.round(st.voiceVolume * 100)}" class="volume-slider" style="width:130px;" id="rng-voice-vol" />
+            </div>
+            <div class="setting-row">
               <div class="setting-label">Nghe thử giọng bot miền Nam</div>
               <button class="action-btn play sm" id="btn-test-voice">Nghe thử</button>
             </div>
@@ -325,7 +332,7 @@ export class ParentOverlay {
               <button class="switch-btn ${st.musicEnabled ? 'on' : ''}" id="sw-music">${st.musicEnabled ? 'BẬT' : 'TẮT'}</button>
             </div>
             <div class="setting-row">
-              <div class="setting-label">Âm lượng nhạc nền</div>
+              <div class="setting-label">Âm lượng nhạc nền <span id="lbl-music-vol" class="voice-cat-pill">${Math.round(st.musicVolume * 100)}%</span></div>
               <input type="range" min="0" max="100" value="${Math.round(st.musicVolume * 100)}" class="volume-slider" style="width:130px;" id="rng-music-vol" />
             </div>
           </div>
@@ -378,11 +385,25 @@ export class ParentOverlay {
         if (next) musicEngine.unlockAndStart();
         this.render();
       });
+      const voiceVolSlider = body.querySelector('#rng-voice-vol') as HTMLInputElement | null;
+      const voiceVolLbl = body.querySelector('#lbl-voice-vol');
+      voiceVolSlider?.addEventListener('input', () => {
+        const pct = Number(voiceVolSlider.value);
+        if (voiceVolLbl) voiceVolLbl.textContent = `${pct}%`;
+        store.update({ voiceVolume: pct / 100 });
+      });
       const volSlider = body.querySelector('#rng-music-vol') as HTMLInputElement | null;
+      const musicVolLbl = body.querySelector('#lbl-music-vol');
       volSlider?.addEventListener('input', () => {
-        store.update({ musicVolume: Number(volSlider.value) / 100 });
+        const pct = Number(volSlider.value);
+        if (musicVolLbl) musicVolLbl.textContent = `${pct}%`;
+        store.update({ musicVolume: pct / 100 });
       });
       body.querySelector('#btn-test-voice')?.addEventListener('click', () => {
+        if (store.getState().voiceVolume <= 0.01) {
+          window.alert('Âm lượng giọng Bot đang ở 0%. Ba Má kéo thanh trượt lên để nghe thử nha!');
+          return;
+        }
         const prevMode = store.getState().voiceMode;
         if (prevMode === 'sfx_only' || prevMode === 'recorded_only') {
           store.update({ voiceMode: 'parent_priority' });

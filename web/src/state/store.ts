@@ -21,6 +21,7 @@ export interface AppState {
   soundEnabled: boolean;
   musicEnabled: boolean;
   musicVolume: number;
+  voiceVolume: number;
   voiceEnabled: boolean;
   parentVoiceEnabled: boolean;
   voiceMode: VoiceMode;
@@ -40,6 +41,10 @@ export interface AppState {
 
 const STORAGE_KEY = 'be_kham_pha_state_v1';
 
+function clamp01(v: number): number {
+  return Math.max(0, Math.min(1, v));
+}
+
 function getTodayStr(): string {
   const d = new Date();
   const y = d.getFullYear();
@@ -57,6 +62,7 @@ export function createDefaultState(): AppState {
     soundEnabled: true,
     musicEnabled: true,
     musicVolume: 0.42,
+    voiceVolume: 0.85,
     voiceEnabled: true,
     parentVoiceEnabled: true,
     voiceMode: 'parent_priority',
@@ -148,6 +154,14 @@ class Store {
       if (!parsed.voiceChatter) {
         merged.voiceChatter = 'minimal';
       }
+      merged.musicVolume =
+        typeof merged.musicVolume === 'number' && Number.isFinite(merged.musicVolume)
+          ? clamp01(merged.musicVolume)
+          : def.musicVolume;
+      merged.voiceVolume =
+        typeof merged.voiceVolume === 'number' && Number.isFinite(merged.voiceVolume)
+          ? clamp01(merged.voiceVolume)
+          : def.voiceVolume;
       if (merged.todayDate !== getTodayStr()) {
         merged.todayDate = getTodayStr();
         merged.todayPlaySeconds = 0;
@@ -198,6 +212,12 @@ class Store {
         ? { ...this.state.parentVoiceSlotsEnabled, ...patch.parentVoiceSlotsEnabled }
         : this.state.parentVoiceSlotsEnabled,
     };
+    if (patch.musicVolume !== undefined && Number.isFinite(patch.musicVolume)) {
+      next.musicVolume = clamp01(patch.musicVolume);
+    }
+    if (patch.voiceVolume !== undefined && Number.isFinite(patch.voiceVolume)) {
+      next.voiceVolume = clamp01(patch.voiceVolume);
+    }
     // Keep legacy boolean flags synchronized with voiceMode
     if (patch.voiceMode) {
       next.voiceEnabled = patch.voiceMode === 'parent_priority' || patch.voiceMode === 'bot_light';

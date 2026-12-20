@@ -22,11 +22,24 @@ import {
   drawSoupPot,
   drawTeddyBear,
   drawWateringCan,
+  radialShade,
   roundRectPath,
+  verticalGrad,
 } from '../graphics/painter';
+import { drawLetterArt } from '../graphics/letterArt';
 import { drawHeartPath } from '../engine/particles';
 
 type FamilyMode = 'cook' | 'chores' | 'emotions' | 'bonding';
+type CookPhase = 'add' | 'stir' | 'serve';
+
+interface FlowerPotState {
+  id: string;
+  x: number;
+  growth: number;
+  petalA: string;
+  petalB: string;
+  center: string;
+}
 
 export class FamilyHomeScene implements Scene {
   id = 'family' as const;
@@ -35,21 +48,33 @@ export class FamilyHomeScene implements Scene {
   private mode: FamilyMode = 'cook';
   private sandbox: PhysicsSandbox | null = null;
 
+  // 3-Stage Kitchen: add -> stir -> serve!
+  private cookPhase: CookPhase = 'add';
   private ingredients: Matter.Body[] = [];
   private potCount = 0;
+  private stirProgress = 0;
+  private stirAngle = 0;
+  private lastStirSound = 0;
+  private servedBowls = new Set<string>();
   private familyHappyTimer = 0;
+  private recipeTarget: Array<'carrot' | 'broccoli' | 'tomato' | 'corn' | 'egg'> = [];
 
-  private flowerGrowth = 0;
-  private watering = false;
+  // 3-Pot Balcony Garden + Toys + Water Pitcher!
+  private pots: FlowerPotState[] = [];
+  private activePotIdx: number | null = null;
   private waterDrops: Array<{ x: number; y: number; vy: number }> = [];
+  private gardenDone = false;
   private choreSub: 'flower' | 'toys' | 'water' = 'flower';
   private toyBodies: Matter.Body[] = [];
   private servedMembers = new Set<string>();
+  private pouringTarget: string | null = null;
   private level: DifficultyLevel = 1;
-  private recipeTarget: Array<'carrot' | 'broccoli' | 'tomato' | 'corn' | 'egg'> = [];
 
+  // Emotions & Interactive Teddy Care
   private selectedEmotion: EmotionCard = EMOTION_CARDS[0];
   private teddyMood: 'sad' | 'happy' = 'sad';
+  private teddyBlanket = false;
+  private teddyMusic = false;
   private breathingActive = false;
   private breathPhase = 0;
 
@@ -73,13 +98,17 @@ export class FamilyHomeScene implements Scene {
 
   getRepeatInstruction(): string {
     if (this.mode === 'cook') {
-      return 'Cùng nấu bữa cơm gia đình ấm áp nào! Kéo rau củ vào nồi canh nhé!';
+      if (this.cookPhase === 'add') return 'Kéo rau củ vào nồi canh nha!';
+      if (this.cookPhase === 'stir') return 'Chạm khuấy nồi canh cho thơm nha!';
+      return 'Chạm vào Ông, Bà, Ba, Má để múc canh mời cả nhà nha!';
     }
     if (this.mode === 'chores') {
-      return 'Giúp Mẹ tưới hoa nhé! Chạm giữ bình tưới nước trên bông hoa nào!';
+      if (this.choreSub === 'flower') return 'Chạm giữ từng chậu hoa để tưới nước cho nở rực rỡ nha!';
+      if (this.choreSub === 'toys') return 'Kéo đồ chơi cất gọn vô thùng nha!';
+      return 'Chạm từng người để rót ly nước mát mời nhé!';
     }
     if (this.mode === 'emotions') {
-      return 'Góc Cảm Xúc và Yêu Thương! Hôm nay con cảm thấy thế nào?';
+      return 'Góc Cảm Xúc! Ôm Gấu, đắp chăn hoặc tập thở cánh sen bình tĩnh nha!';
     }
     return BONDING_CARDS[this.bondingIdx % BONDING_CARDS.length].prompt;
   }
@@ -92,7 +121,8 @@ export class FamilyHomeScene implements Scene {
     this.toyBodies = [];
     this.servedMembers.clear();
     this.waterDrops = [];
-    this.watering = false;
+    this.activePotIdx = null;
+    this.pouringTarget = null;
 
     if (next === 'cook') {
       this.setupCookMode(isInitial);
@@ -100,6 +130,8 @@ export class FamilyHomeScene implements Scene {
       this.setupChoresSub(this.level >= 2 ? 'toys' : 'flower', isInitial);
     } else if (next === 'emotions') {
       this.teddyMood = 'sad';
+      this.teddyBlanket = false;
+      this.teddyMusic = false;
       this.breathingActive = false;
       if (isInitial) {
         narration.speak('Hôm nay con thấy sao nè?', {
@@ -120,11 +152,17 @@ export class FamilyHomeScene implements Scene {
     this.sandbox = null;
     this.toyBodies = [];
     this.servedMembers.clear();
-    this.watering = false;
+    this.activePotIdx = null;
     this.waterDrops = [];
+    this.pouringTarget = null;
 
     if (sub === 'flower') {
-      this.flowerGrowth = 0;
+      this.gardenDone = false;
+      this.pots = [
+        { id: 'sunflower', x: 410, growth: 0, petalA: '#FFD166', petalB: '#FFB703', center: '#8D5B32' },
+        { id: 'daisy', x: 640, growth: 0, petalA: '#FF758F', petalB: '#FF9EBB', center: '#FFD166' },
+        { id: 'tulip', x: 870, growth: 0, petalA: '#5AA9E6', petalB: '#8ECAE6', center: '#FFF3B0' },
+      ];
       if (speakIntro) {
         narration.speak('Giữ bình tưới hoa cho Má nha!', {
           clipId: 'family_chores_flower',
@@ -139,19 +177,26 @@ export class FamilyHomeScene implements Scene {
       });
       const floor = Matter.Bodies.rectangle(640, 600, 900, 32, { isStatic: true, friction: 0.7 });
       this.sandbox.addBody(floor, { kind: 'floor', material: 'wood', draggable: false });
+      const toyPool = [
+        { art: 'car', label: 'Xe tải', color: '#FFE7BD' },
+        { art: 'ball', label: 'Bóng', color: '#FFD9E2' },
+        { art: 'teddy', label: 'Gấu bông', color: '#FFF0C2' },
+        { art: 'rocket', label: 'Tên lửa', color: '#D2E9FF' },
+        { art: 'star_lantern', label: 'Đèn sao', color: '#D8F3DC' },
+      ];
       const count = this.level === 1 ? 3 : this.level === 2 ? 4 : 5;
-      const colors = ['#FF6B6B', '#FFD166', '#4ECDC4', '#5AA9E6', '#9B7EDE'];
       for (let i = 0; i < count; i++) {
-        const b = Matter.Bodies.rectangle(295 + i * 95, 495, 52, 52, {
-          restitution: 0.35,
+        const b = Matter.Bodies.rectangle(295 + i * 95, 495, 62, 62, {
+          restitution: 0.32,
           friction: 0.5,
         });
         this.sandbox.addBody(b, {
           kind: 'toy',
           material: 'wood',
           draggable: true,
-          color: colors[i % colors.length],
-          label: String(i + 1),
+          color: toyPool[i].color,
+          label: toyPool[i].label,
+          data: { artKey: toyPool[i].art },
         });
         this.toyBodies.push(b);
       }
@@ -172,7 +217,11 @@ export class FamilyHomeScene implements Scene {
   }
 
   private setupCookMode(speakIntro = false): void {
+    this.cookPhase = 'add';
     this.potCount = 0;
+    this.stirProgress = 0;
+    this.stirAngle = 0;
+    this.servedBowls.clear();
     this.sandbox = new PhysicsSandbox({
       gravityY: 0.9,
       particles: this.app.particles,
@@ -191,7 +240,6 @@ export class FamilyHomeScene implements Scene {
       { name: 'Ngô ngọt', veggie: 'corn' },
       { name: 'Trứng ốp la', veggie: 'egg' },
     ];
-    // Lv.3 gives a 3-item special recipe order for the soup!
     this.recipeTarget =
       this.level === 3
         ? [...foods]
@@ -231,37 +279,35 @@ export class FamilyHomeScene implements Scene {
 
     if (this.mode === 'cook' && this.sandbox) {
       this.sandbox.step(dt);
-      const potX = 640;
-      const potY = 475;
-      for (let i = this.ingredients.length - 1; i >= 0; i--) {
-        const ing = this.ingredients[i];
-        if (Math.hypot(ing.position.x - potX, ing.position.y - potY) < 68) {
-          const v = getBodyMeta(ing)?.data?.veggie as 'carrot' | 'broccoli' | 'tomato' | 'corn' | 'egg';
-          if (this.level === 3 && this.recipeTarget.length > 0 && !this.recipeTarget.includes(v)) {
-            Matter.Body.setVelocity(ing, { x: (ing.position.x < 640 ? -1 : 1) * 5, y: -6 });
-            void narration.encourage('Chọn đúng món trên thực đơn nha!');
-            continue;
-          }
-          if (this.recipeTarget.length > 0) {
-            const idx = this.recipeTarget.indexOf(v);
-            if (idx >= 0) this.recipeTarget.splice(idx, 1);
-          }
-          this.sandbox.removeBody(ing);
-          this.ingredients.splice(i, 1);
-          this.potCount += 1;
-          soundEngine.playSplash();
-          this.app.particles.emitWater(potX, potY - 20, 0, -120);
-          const done =
-            this.level === 3 ? this.recipeTarget.length === 0 : this.ingredients.length === 0;
-          if (done) {
-            this.familyHappyTimer = 3.5;
-            store.addStars('family', 1);
-            this.app.particles.burstHearts(640, 250, 14);
-            void narration.celebrate(
-              'Canh chín thơm rồi! Giỏi quá!',
-              'praise',
-              'family_cook_done'
-            );
+      if (this.cookPhase === 'add') {
+        const potX = 640;
+        const potY = 475;
+        for (let i = this.ingredients.length - 1; i >= 0; i--) {
+          const ing = this.ingredients[i];
+          if (Math.hypot(ing.position.x - potX, ing.position.y - potY) < 72) {
+            const v = getBodyMeta(ing)?.data?.veggie as 'carrot' | 'broccoli' | 'tomato' | 'corn' | 'egg';
+            if (this.level === 3 && this.recipeTarget.length > 0 && !this.recipeTarget.includes(v)) {
+              Matter.Body.setVelocity(ing, { x: (ing.position.x < 640 ? -1 : 1) * 5, y: -6 });
+              void narration.encourage('Chọn đúng món trên thực đơn nha!');
+              continue;
+            }
+            if (this.recipeTarget.length > 0) {
+              const idx = this.recipeTarget.indexOf(v);
+              if (idx >= 0) this.recipeTarget.splice(idx, 1);
+            }
+            this.sandbox.removeBody(ing);
+            this.ingredients.splice(i, 1);
+            this.potCount += 1;
+            soundEngine.playSplash();
+            this.app.particles.emitWater(potX, potY - 20, 0, -120);
+
+            const readyToStir =
+              this.level === 3 ? this.recipeTarget.length === 0 : this.potCount >= Math.min(3, this.ingredients.length + this.potCount);
+            if (readyToStir && (this.level === 3 || this.ingredients.length === 0)) {
+              this.cookPhase = 'stir';
+              this.stirProgress = 0;
+              narration.speak('Khuấy nồi canh cho thơm nha!', { priority: 'essential' });
+            }
           }
         }
       }
@@ -271,7 +317,7 @@ export class FamilyHomeScene implements Scene {
       this.sandbox.step(dt);
       for (let i = this.toyBodies.length - 1; i >= 0; i--) {
         const b = this.toyBodies[i];
-        if (Math.abs(b.position.x - 910) < 92 && Math.abs(b.position.y - 520) < 76) {
+        if (Math.abs(b.position.x - 910) < 96 && Math.abs(b.position.y - 520) < 82) {
           this.sandbox.removeBody(b);
           this.toyBodies.splice(i, 1);
           soundEngine.playSnap();
@@ -286,23 +332,32 @@ export class FamilyHomeScene implements Scene {
     }
 
     if (this.mode === 'chores' && this.choreSub === 'flower') {
-      if (this.watering && Math.random() < 0.6) {
-        this.waterDrops.push({ x: 640 + (Math.random() - 0.5) * 38, y: 282, vy: 220 });
+      if (this.activePotIdx !== null) {
+        const pot = this.pots[this.activePotIdx];
+        if (pot && Math.random() < 0.72) {
+          this.waterDrops.push({ x: pot.x + (Math.random() - 0.5) * 32, y: 294, vy: 230 });
+        }
       }
       for (let i = this.waterDrops.length - 1; i >= 0; i--) {
         const d = this.waterDrops[i];
         d.vy += 380 * dt;
         d.y += d.vy * dt;
         if (d.y > 460) {
+          // Find nearest pot under drop
+          const targetPot = this.pots.reduce((best, p) =>
+            Math.abs(p.x - d.x) < Math.abs(best.x - d.x) ? p : best
+          );
           this.waterDrops.splice(i, 1);
-          if (this.flowerGrowth < 1) {
-            this.flowerGrowth = Math.min(1, this.flowerGrowth + 0.045);
+          if (targetPot && targetPot.growth < 1) {
+            targetPot.growth = Math.min(1, targetPot.growth + 0.055);
             soundEngine.playRainDrop();
-            if (this.flowerGrowth >= 1) {
-              this.watering = false;
+            if (targetPot.growth >= 1 && !this.gardenDone && this.pots.every((p) => p.growth >= 1)) {
+              this.gardenDone = true;
+              this.activePotIdx = null;
               store.addStars('family', 1);
-              this.app.particles.burstHearts(640, 380, 12);
-              void narration.celebrate('Hoa nở rực rỡ rồi! {name} chăm chỉ giúp {mom} giỏi quá!');
+              this.app.particles.burstConfetti(640, 340, 26);
+              this.app.particles.burstHearts(640, 320, 14);
+              void narration.celebrate('Hoa nở rực rỡ cả vườn rồi! {name} chăm chỉ quá!');
             }
           }
         }
@@ -315,11 +370,15 @@ export class FamilyHomeScene implements Scene {
   }
 
   render(ctx: CanvasRenderingContext2D, time: number): void {
-    fillFullBackdrop(ctx, '#FFEFE5', '#FAF3E3');
+    fillFullBackdrop(ctx, '#FFECE0', '#FAF3E3', '#FFF6EE');
 
-    // Cozy home window backdrop with warm pastel curtains & hanging pendant lamp in Cook mode
     if (this.mode === 'cook') {
+      // Cozy pastel kitchen tile band + sunlit window
       ctx.save();
+      ctx.fillStyle = 'rgba(255, 224, 200, 0.35)';
+      for (let tx = 0; tx < LOGICAL_W; tx += 64) {
+        ctx.fillRect(tx, 340, 62, 62);
+      }
       drawRoundedCard(ctx, 560, 118, 160, 118, 18, '#CFEFFF', INK, 0);
       ctx.strokeStyle = INK;
       ctx.lineWidth = 3;
@@ -329,15 +388,13 @@ export class FamilyHomeScene implements Scene {
       ctx.moveTo(560, 177);
       ctx.lineTo(720, 177);
       ctx.stroke();
-      // Soft coral curtains on left & right of window
-      ctx.fillStyle = '#FFADAD';
+      ctx.fillStyle = verticalGrad(ctx, 114, 242, '#FFADAD', 18, -20);
       roundRectPath(ctx, 542, 114, 28, 128, 10);
       ctx.fill();
       ctx.stroke();
       roundRectPath(ctx, 710, 114, 28, 128, 10);
       ctx.fill();
       ctx.stroke();
-      // Cute framed heart picture on left wall
       drawRoundedCard(ctx, 116, 134, 68, 56, 10, '#FFFDF7', '#B57D40', 3);
       ctx.fillStyle = '#F26B5B';
       ctx.beginPath();
@@ -364,15 +421,15 @@ export class FamilyHomeScene implements Scene {
     const tabs: Array<{ id: FamilyMode; label: string }> = [
       { id: 'cook', label: 'Nấu Bữa Cơm' },
       { id: 'chores', label: `Giúp ${st.dadLabel} ${st.momLabel}` },
-      { id: 'emotions', label: 'Cảm Xúc & Bình Tĩnh' },
+      { id: 'emotions', label: 'Cảm Xúc' },
       { id: 'bonding', label: 'Thẻ Gắn Kết' },
     ];
     tabs.forEach((t, i) => {
-      const x = 112 + i * 218;
+      const x = 112 + i * 216;
       const active = this.mode === t.id;
-      drawRoundedCard(ctx, x, 20, 204, 52, 20, active ? '#FFD166' : '#FFFDF7', INK, active ? 5 : 3);
-      drawCrispText(ctx, t.label, x + 102, 47, {
-        size: 16,
+      drawRoundedCard(ctx, x, 20, 202, 50, 20, active ? '#FFD166' : '#FFFDF7', INK, active ? 5 : 3);
+      drawCrispText(ctx, t.label, x + 101, 46, {
+        size: 16.5,
         weight: 800,
         font: FONT_DISPLAY,
         color: INK,
@@ -382,55 +439,108 @@ export class FamilyHomeScene implements Scene {
 
   private renderCookMode(ctx: CanvasRenderingContext2D, time: number): void {
     const st = store.getState();
-    const happy = this.familyHappyTimer > 0;
-    const members: Array<{ role: 'grandpa' | 'dad' | 'mom' | 'grandma'; label: string; x: number }> = [
-      { role: 'grandpa', label: 'Ông', x: 240 },
-      { role: 'dad', label: st.dadLabel, x: 430 },
-      { role: 'mom', label: st.momLabel, x: 850 },
-      { role: 'grandma', label: 'Bà', x: 1040 },
+    const happy = this.familyHappyTimer > 0 || this.cookPhase === 'serve';
+    const members: Array<{ id: string; role: 'grandpa' | 'dad' | 'mom' | 'grandma'; label: string; x: number }> = [
+      { id: 'grandpa', role: 'grandpa', label: 'Ông', x: 240 },
+      { id: 'dad', role: 'dad', label: st.dadLabel, x: 430 },
+      { id: 'mom', role: 'mom', label: st.momLabel, x: 850 },
+      { id: 'grandma', role: 'grandma', label: 'Bà', x: 1040 },
     ];
     for (const m of members) {
-      drawFamilyMember(ctx, m.role, m.x, 225, 1.1, happy, time);
-      drawCrispText(ctx, m.label, m.x, 294, {
-        size: 19,
+      const served = this.servedBowls.has(m.id);
+      drawFamilyMember(ctx, m.role, m.x, 225, 1.08, happy || served, time);
+      drawCrispText(ctx, served ? `${m.label} ★` : m.label, m.x, 294, {
+        size: 18,
         weight: 800,
+        font: FONT_DISPLAY,
+        color: served ? '#2A9D8F' : INK,
+      });
+      // Serve soup bowl badge in serve phase!
+      if (this.cookPhase === 'serve') {
+        ctx.save();
+        ctx.translate(m.x, 336);
+        ctx.fillStyle = served ? '#FFD166' : '#FFFDF7';
+        ctx.strokeStyle = served ? '#2A9D8F' : INK;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.arc(0, 0, 22, 0, Math.PI);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        if (served) {
+          ctx.fillStyle = '#FB8500';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 18, 5, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+
+    // Warm kitchen counter
+    fillFullGround(ctx, 608, '#E8C594', INK);
+    drawSoupPot(
+      ctx,
+      640,
+      498,
+      1.35,
+      this.potCount > 0,
+      time,
+      this.cookPhase === 'stir' ? this.stirAngle : undefined
+    );
+
+    if (this.cookPhase === 'add') {
+      for (const ing of this.ingredients) {
+        const veggie = (getBodyMeta(ing)?.data?.veggie ?? 'carrot') as
+          | 'carrot'
+          | 'tomato'
+          | 'broccoli'
+          | 'corn'
+          | 'egg';
+        drawFoodVeggie(ctx, veggie, ing.position.x, ing.position.y, ing.angle, 1.08);
+      }
+      if (this.level === 3 && this.recipeTarget.length > 0) {
+        drawRoundedCard(ctx, 452, 314, 376, 66, 20, 'rgba(255,253,247,0.95)', '#FB8500', 3);
+        drawCrispText(ctx, 'Thực đơn:', 505, 348, { size: 15, font: FONT_DISPLAY, color: INK });
+        this.recipeTarget.forEach((veg, idx) => {
+          drawFoodVeggie(ctx, veg, 585 + idx * 72, 348, 0, 0.72);
+        });
+      }
+    } else if (this.cookPhase === 'stir') {
+      drawRoundedCard(ctx, 430, 326, 420, 48, 20, '#FFF3D1', '#FB8500', 3);
+      drawCrispText(ctx, 'Quay ngón tay trên nồi để khuấy canh nha!', 640, 351, {
+        size: 16,
         font: FONT_DISPLAY,
         color: INK,
       });
-    }
-
-    fillFullGround(ctx, 608, '#E8C594', INK);
-    drawSoupPot(ctx, 640, 498, 1.35, this.potCount > 0, time);
-
-    for (const ing of this.ingredients) {
-      const veggie = (getBodyMeta(ing)?.data?.veggie ?? 'carrot') as
-        | 'carrot'
-        | 'tomato'
-        | 'broccoli'
-        | 'corn'
-        | 'egg';
-      drawFoodVeggie(ctx, veggie, ing.position.x, ing.position.y, ing.angle, 1.08);
-    }
-
-    // Lv.3 Special Soup Recipe banner
-    if (this.level === 3 && this.recipeTarget.length > 0) {
-      drawRoundedCard(ctx, 452, 314, 376, 66, 20, 'rgba(255,253,247,0.95)', '#FB8500', 3);
-      drawCrispText(ctx, 'Thực đơn:', 505, 348, { size: 15, font: FONT_DISPLAY, color: INK });
-      this.recipeTarget.forEach((veg, idx) => {
-        drawFoodVeggie(ctx, veg, 585 + idx * 72, 348, 0, 0.72);
+      // Circular stir progress ring
+      ctx.save();
+      ctx.strokeStyle = 'rgba(59,49,43,0.18)';
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.arc(640, 498, 98, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = '#6BCB77';
+      ctx.beginPath();
+      ctx.arc(640, 498, 98, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * this.stirProgress);
+      ctx.stroke();
+      ctx.restore();
+    } else if (this.servedBowls.size < 4) {
+      drawRoundedCard(ctx, 415, 376, 450, 46, 20, '#D8F3DC', '#2A9D8F', 3);
+      drawCrispText(ctx, `Chạm vào từng người để mời canh (${this.servedBowls.size}/4)!`, 640, 400, {
+        size: 16,
+        font: FONT_DISPLAY,
+        color: '#1B4332',
       });
-    }
-
-    if (this.ingredients.length === 0 || (this.level === 3 && this.recipeTarget.length === 0)) {
+    } else {
       drawRoundedCard(ctx, 540, 636, 200, 52, 18, '#7BDFF2', INK, 4);
       drawCrispText(ctx, 'Nấu nồi mới', 640, 663, { size: 19, font: FONT_DISPLAY });
     }
   }
 
   private renderChoresMode(ctx: CanvasRenderingContext2D, time: number): void {
-    // Sub-selector for 3 warm family chores
     const subs: Array<{ id: 'flower' | 'toys' | 'water'; label: string }> = [
-      { id: 'flower', label: 'Tưới hoa' },
+      { id: 'flower', label: 'Tưới 3 chậu hoa' },
       { id: 'toys', label: 'Dọn đồ chơi' },
       { id: 'water', label: 'Mời nước' },
     ];
@@ -444,8 +554,15 @@ export class FamilyHomeScene implements Scene {
     drawRoundedCard(ctx, 210, 172, 860, 446, 30, '#FFFDF9', INK, 6);
 
     if (this.choreSub === 'toys') {
+      // Cozy pastel bedroom rug
+      ctx.save();
+      ctx.fillStyle = radialShade(ctx, 540, 540, 260, '#FFE4EE', 10, -14);
+      ctx.beginPath();
+      ctx.ellipse(540, 558, 250, 28, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
       fillFullGround(ctx, 584, '#E8C594', INK);
-      // Wooden Toy Chest lifted slightly off floor line with slats & lid rim
       drawRoundedCard(ctx, 818, 460, 184, 114, 18, '#D9A76A', INK, 5);
       ctx.save();
       ctx.strokeStyle = 'rgba(139, 90, 43, 0.35)';
@@ -465,13 +582,15 @@ export class FamilyHomeScene implements Scene {
         outlineColor: INK,
         outlineWidth: 3,
       });
+
       for (const b of this.toyBodies) {
         const meta = getBodyMeta(b);
+        const artKey = (meta?.data?.artKey as string) ?? 'ball';
         ctx.save();
         ctx.translate(b.position.x, b.position.y);
         ctx.rotate(b.angle);
-        drawRoundedCard(ctx, -26, -26, 52, 52, 12, meta?.color ?? '#FF6B6B', INK, 3);
-        drawCrispText(ctx, meta?.label ?? '', 0, 1, { size: 22, font: FONT_DISPLAY, color: '#FFFDF7' });
+        drawRoundedCard(ctx, -32, -32, 64, 64, 16, meta?.color ?? '#FFF0C2', INK, 3);
+        drawLetterArt(ctx, artKey, 0, -2, 46, time);
         ctx.restore();
       }
       if (this.toyBodies.length === 0) {
@@ -488,96 +607,134 @@ export class FamilyHomeScene implements Scene {
         { id: 'mom', role: 'mom' as const, label: st.momLabel, x: 640 },
         { id: 'grandma', role: 'grandma' as const, label: 'Bà', x: 860 },
       ];
-      drawCrispText(ctx, 'Chạm từng người để mời ly nước mát nha!', 640, 214, {
+      drawCrispText(ctx, 'Chạm từng người để rót ly nước mát mời nhé!', 640, 214, {
         size: 19,
         font: FONT_DISPLAY,
         color: INK,
       });
       for (const tg of targets) {
         const served = this.servedMembers.has(tg.id);
-        drawFamilyMember(ctx, tg.role, tg.x, 340, 1.15, served, time);
+        const pouring = this.pouringTarget === tg.id;
+        drawFamilyMember(ctx, tg.role, tg.x, 340, 1.12, served, time);
         drawCrispText(ctx, served ? `${tg.label} cảm ơn con!` : `Mời ${tg.label}`, tg.x, 446, {
-          size: 18,
+          size: 17.5,
           font: FONT_DISPLAY,
           color: served ? '#2A9D8F' : INK,
         });
-        // Glass of cool water
+        // Glass of cool shimmering water
         ctx.save();
-        ctx.translate(tg.x, 512);
-        ctx.fillStyle = served ? '#7BDFF2' : '#FFFDF7';
+        ctx.translate(tg.x, 520);
+        ctx.fillStyle = '#FFFDF7';
         ctx.strokeStyle = INK;
         ctx.lineWidth = 3;
         roundRectPath(ctx, -22, -26, 44, 52, 8);
         ctx.fill();
         ctx.stroke();
+        if (served || pouring) {
+          ctx.fillStyle = verticalGrad(ctx, -18, 22, '#7BDFF2', 18, -22);
+          roundRectPath(ctx, -18, pouring ? -4 : -14, 36, pouring ? 26 : 36, 5);
+          ctx.fill();
+          // Ice sparkle
+          ctx.fillStyle = 'rgba(255,255,255,0.65)';
+          ctx.fillRect(-10, -8, 10, 8);
+        }
         ctx.restore();
+        if (pouring) {
+          drawWateringCan(ctx, tg.x - 42, 468, 0.56, true);
+        }
       }
       return;
     }
 
-    drawRoundedCard(ctx, 505, 192, 270, 92, 24, this.watering ? '#7BDFF2' : '#FFE599', INK, 5);
-    drawWateringCan(ctx, 560, 238, 0.72, this.watering);
-    drawCrispText(ctx, this.watering ? 'Đang tưới...' : 'Giữ bình tưới!', 675, 238, {
-      size: 20,
+    // 3-Pot Sunny Balcony Garden!
+    drawCrispText(ctx, 'Chạm giữ từng chậu hoa để tưới nước cho nở nhé!', 640, 206, {
+      size: 18,
       font: FONT_DISPLAY,
-      color: INK,
+      color: '#2D6A4F',
     });
+
+    if (this.activePotIdx !== null) {
+      const pot = this.pots[this.activePotIdx];
+      drawWateringCan(ctx, pot.x - 36, 266, 0.72, true);
+    }
 
     ctx.fillStyle = '#5EC8F2';
     for (const d of this.waterDrops) {
       ctx.beginPath();
-      ctx.arc(d.x, d.y, 6, 0, Math.PI * 2);
+      ctx.arc(d.x, d.y, 5.5, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    const stemH = 40 + this.flowerGrowth * 110;
-    ctx.save();
-    ctx.strokeStyle = '#4B9B55';
-    ctx.lineWidth = 8;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(640, 515);
-    ctx.lineTo(640, 515 - stemH);
-    ctx.stroke();
+    for (const pot of this.pots) {
+      const stemH = 34 + pot.growth * 116;
+      ctx.save();
+      ctx.strokeStyle = '#4B9B55';
+      ctx.lineWidth = 8;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(pot.x, 515);
+      ctx.lineTo(pot.x, 515 - stemH);
+      ctx.stroke();
 
-    // Sprouting green leaves as flower grows
-    if (this.flowerGrowth > 0.2) {
-      ctx.fillStyle = '#6BCB77';
+      if (pot.growth > 0.2) {
+        ctx.fillStyle = '#6BCB77';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.ellipse(pot.x - 18, 515 - stemH * 0.45, 18, 8, -0.45, 0, Math.PI * 2);
+        ctx.ellipse(pot.x + 18, 515 - stemH * 0.62, 18, 8, 0.45, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      const petalScale = 0.3 + pot.growth * 0.9;
+      ctx.save();
+      ctx.translate(pot.x, 515 - stemH);
+      ctx.scale(petalScale, petalScale);
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.8;
+      const pCount = pot.id === 'sunflower' ? 8 : 6;
+      for (let i = 0; i < pCount; i++) {
+        const a = (Math.PI * 2 * i) / pCount + time * 0.45;
+        ctx.fillStyle = i % 2 === 0 ? pot.petalA : pot.petalB;
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * 23, Math.sin(a) * 23, 13, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.fillStyle = radialShade(ctx, -3, -3, 14, pot.center, 22, -20);
+      ctx.beginPath();
+      ctx.arc(0, 0, 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      // Terracotta pot
+      ctx.fillStyle = '#6C4A2C';
       ctx.strokeStyle = INK;
       ctx.lineWidth = 2.4;
       ctx.beginPath();
-      ctx.ellipse(620, 515 - stemH * 0.45, 20, 9, -0.45, 0, Math.PI * 2);
-      ctx.ellipse(660, 515 - stemH * 0.62, 20, 9, 0.45, 0, Math.PI * 2);
+      ctx.ellipse(pot.x, 515, 48, 10, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-    }
-
-    const petalScale = 0.35 + this.flowerGrowth * 0.9;
-    ctx.translate(640, 515 - stemH);
-    ctx.scale(petalScale, petalScale);
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 3;
-    for (let i = 0; i < 6; i++) {
-      const a = (Math.PI * 2 * i) / 6 + time * 0.5;
-      ctx.fillStyle = i % 2 === 0 ? '#FF758F' : '#FF9EBB';
+      ctx.fillStyle = verticalGrad(ctx, 515, 582, '#D97B48', 18, -24);
       ctx.beginPath();
-      ctx.arc(Math.cos(a) * 24, Math.sin(a) * 24, 15, 0, Math.PI * 2);
+      ctx.moveTo(pot.x - 45, 515);
+      ctx.lineTo(pot.x + 45, 515);
+      ctx.lineTo(pot.x + 34, 582);
+      ctx.lineTo(pot.x - 34, 582);
+      ctx.closePath();
       ctx.fill();
       ctx.stroke();
+      drawRoundedCard(ctx, pot.x - 52, 504, 104, 19, 8, '#E6915E', INK, 0);
+      ctx.restore();
     }
-    ctx.fillStyle = '#FFD166';
-    ctx.beginPath();
-    ctx.arc(0, 0, 15, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
 
-    // Visiting fluttering butterfly when flower blooms!
-    if (this.flowerGrowth >= 0.85) {
-      ctx.save();
-      const bfx = 640 + Math.cos(time * 2.2) * 78;
-      const bfy = 515 - stemH - 22 + Math.sin(time * 4.2) * 18;
+    if (this.gardenDone) {
+      const bfx = 640 + Math.cos(time * 2.2) * 140;
+      const bfy = 328 + Math.sin(time * 4.2) * 24;
       const flap = 0.4 + Math.abs(Math.sin(time * 11)) * 0.7;
+      ctx.save();
       ctx.translate(bfx, bfy);
       ctx.fillStyle = '#FFD166';
       ctx.strokeStyle = INK;
@@ -589,49 +746,26 @@ export class FamilyHomeScene implements Scene {
       ctx.stroke();
       ctx.restore();
     }
-
-    // Terracotta flower pot with rich soil mound & lip rim
-    ctx.save();
-    ctx.fillStyle = '#6C4A2C';
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.6;
-    ctx.beginPath();
-    ctx.ellipse(640, 515, 58, 12, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#D97B48';
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 3.2;
-    ctx.beginPath();
-    ctx.moveTo(575, 515);
-    ctx.lineTo(705, 515);
-    ctx.lineTo(685, 585);
-    ctx.lineTo(595, 585);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    drawRoundedCard(ctx, 566, 504, 148, 22, 9, '#E6915E', INK, 0);
-    ctx.restore();
   }
 
-  private renderEmotionsMode(ctx: CanvasRenderingContext2D, time: number): void {
+  private renderEmotionsMode(ctx: CanvasRenderingContext2D, _time: number): void {
     EMOTION_CARDS.forEach((em, i) => {
       const ex = 148 + i * 204;
       const active = this.selectedEmotion.id === em.id;
-      drawRoundedCard(ctx, ex, 126, 184, 126, 22, active ? em.color : '#FFFDF9', INK, active ? 6 : 3);
-      drawCrispText(ctx, em.label, ex + 92, 224, {
-        size: 19,
+      drawRoundedCard(ctx, ex, 126, 184, 120, 22, active ? em.color : '#FFFDF9', INK, active ? 6 : 3);
+      drawCrispText(ctx, em.label, ex + 92, 222, {
+        size: 18.5,
         weight: 800,
         font: FONT_DISPLAY,
         color: INK,
       });
 
       ctx.save();
-      ctx.fillStyle = active ? '#FFF9EE' : em.color;
+      ctx.fillStyle = radialShade(ctx, ex + 86, 160, 26, active ? '#FFF9EE' : em.color, 18, -16);
       ctx.strokeStyle = INK;
       ctx.lineWidth = 2.6;
       ctx.beginPath();
-      ctx.arc(ex + 92, 168, 26, 0, Math.PI * 2);
+      ctx.arc(ex + 92, 168, 25, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
@@ -653,52 +787,63 @@ export class FamilyHomeScene implements Scene {
       ctx.restore();
     });
 
-    drawRoundedCard(ctx, 180, 286, 420, 315, 28, '#FFFDF9', INK, 6);
-    drawTeddyBear(ctx, 390, 420, 1.55, this.teddyMood);
-    drawCrispText(
-      ctx,
-      this.teddyMood === 'sad' ? 'Bạn Gấu hơi buồn, chạm để ôm bạn!' : 'Bạn Gấu vui trở lại rồi!',
-      390,
-      560,
-      { size: 19, weight: 800, font: FONT_DISPLAY }
-    );
+    // Teddy Care Panel with 3 interactive actions!
+    drawRoundedCard(ctx, 180, 272, 420, 336, 28, '#FFFDF9', INK, 6);
+    drawTeddyBear(ctx, 390, 404, 1.48, this.teddyMood, {
+      blanket: this.teddyBlanket,
+      music: this.teddyMusic,
+    });
+    const careBtns = [
+      { label: 'Ôm Gấu', bg: '#FFADAD', active: this.teddyMood === 'happy' },
+      { label: 'Đắp chăn', bg: '#7BDFF2', active: this.teddyBlanket },
+      { label: 'Nhạc ru', bg: '#FFD166', active: this.teddyMusic },
+    ];
+    careBtns.forEach((cb, i) => {
+      const bx = 206 + i * 126;
+      drawRoundedCard(ctx, bx, 536, 114, 48, 16, cb.active ? cb.bg : '#F3E9D8', INK, cb.active ? 4 : 2);
+      drawCrispText(ctx, cb.label, bx + 57, 561, { size: 15, font: FONT_DISPLAY, color: INK });
+    });
 
-    drawRoundedCard(ctx, 660, 286, 440, 315, 28, '#EBF7FF', INK, 6);
+    // Blooming 8-Petal Lotus Breathing Panel!
+    drawRoundedCard(ctx, 660, 272, 440, 336, 28, '#EBF7FF', INK, 6);
     const breathWave = this.breathingActive
       ? (Math.sin((this.breathPhase / 4) * Math.PI - Math.PI / 2) + 1) * 0.5
-      : 0.35;
-    const rad = 46 + breathWave * 42;
+      : 0.42;
+    const petalLen = 38 + breathWave * 46;
     ctx.save();
-    // Layered serene lotus breathing rings
-    ctx.fillStyle = 'rgba(78, 205, 196, 0.22)';
+    ctx.translate(880, 412);
+    for (let i = 0; i < 8; i++) {
+      ctx.save();
+      ctx.rotate((Math.PI * 2 * i) / 8 + breathWave * 0.28);
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(78, 205, 196, 0.52)' : 'rgba(255, 158, 187, 0.48)';
+      ctx.strokeStyle = '#2A9D8F';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.ellipse(0, -petalLen * 0.52, 18 + breathWave * 8, petalLen * 0.52, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.fillStyle = '#FFD166';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.4;
     ctx.beginPath();
-    ctx.arc(880, 420, rad + 22, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(78, 205, 196, 0.45)';
-    ctx.strokeStyle = '#2A9D8F';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.arc(880, 420, rad, 0, Math.PI * 2);
+    ctx.arc(0, 0, 18 + breathWave * 8, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
-    ctx.beginPath();
-    ctx.arc(880, 420, rad * 0.45, 0, Math.PI * 2);
-    ctx.fill();
     ctx.restore();
 
     const breathLabel = !this.breathingActive
-      ? 'Chạm để tập thở bình tĩnh'
+      ? 'Chạm hoa sen để tập thở bình tĩnh'
       : Math.sin((this.breathPhase / 4) * Math.PI) >= 0
         ? 'Hít vào thật sâu...'
         : 'Thở ra nhẹ nhàng...';
-    drawCrispText(ctx, breathLabel, 880, 560, {
-      size: 20,
+    drawCrispText(ctx, breathLabel, 880, 562, {
+      size: 19,
       weight: 800,
       font: FONT_DISPLAY,
       color: INK,
     });
-    void time;
   }
 
   private renderBondingMode(ctx: CanvasRenderingContext2D, time: number): void {
@@ -706,10 +851,14 @@ export class FamilyHomeScene implements Scene {
     const st = store.getState();
 
     drawRoundedCard(ctx, 210, 126, 860, 392, 32, '#FFFDF9', INK, 7);
-    // Warm postcard heart stamps in corners
     ctx.save();
     ctx.fillStyle = 'rgba(242, 107, 91, 0.28)';
-    for (const [hx, hy] of [[248, 152], [1032, 152], [248, 476], [1032, 476]]) {
+    for (const [hx, hy] of [
+      [248, 152],
+      [1032, 152],
+      [248, 476],
+      [1032, 476],
+    ]) {
       ctx.save();
       ctx.translate(hx, hy);
       drawHeartPath(ctx, 18);
@@ -781,36 +930,74 @@ export class FamilyHomeScene implements Scene {
     });
   }
 
+  private stirPotAt(x: number, y: number): void {
+    if (this.cookPhase !== 'stir') return;
+    if (Math.hypot(x - 640, y - 498) < 120) {
+      this.stirAngle += 0.24;
+      this.stirProgress = Math.min(1, this.stirProgress + 0.035);
+      const now = performance.now();
+      if (now - this.lastStirSound > 160) {
+        soundEngine.playStirSplash();
+        this.app.particles.burstStars(640 + Math.cos(this.stirAngle) * 32, 468, 3);
+        this.lastStirSound = now;
+      }
+      if (this.stirProgress >= 1) {
+        this.cookPhase = 'serve';
+        soundEngine.playSuccessFanfare();
+        this.app.particles.burstHearts(640, 420, 12);
+        narration.speak('Canh chín thơm rồi! Mời cả nhà nha!', {
+          clipId: 'family_cook_done',
+          priority: 'essential',
+        });
+      }
+    }
+  }
+
   onPointerDown(ev: PointerEventData): void {
-    if (ev.y >= 20 && ev.y <= 72) {
-      if (ev.x >= 112 && ev.x <= 316) {
-        soundEngine.playPop();
-        this.switchMode('cook');
-        return;
-      }
-      if (ev.x >= 330 && ev.x <= 534) {
-        soundEngine.playPop();
-        this.switchMode('chores');
-        return;
-      }
-      if (ev.x >= 548 && ev.x <= 752) {
-        soundEngine.playPop();
-        this.switchMode('emotions');
-        return;
-      }
-      if (ev.x >= 766 && ev.x <= 970) {
-        soundEngine.playPop();
-        this.switchMode('bonding');
-        return;
+    if (ev.y >= 20 && ev.y <= 70) {
+      const ids: FamilyMode[] = ['cook', 'chores', 'emotions', 'bonding'];
+      for (let i = 0; i < 4; i++) {
+        const bx = 112 + i * 216;
+        if (ev.x >= bx && ev.x <= bx + 202) {
+          soundEngine.playPop();
+          this.switchMode(ids[i]);
+          return;
+        }
       }
     }
 
     if (this.mode === 'cook') {
-      const done =
-        this.ingredients.length === 0 || (this.level === 3 && this.recipeTarget.length === 0);
-      if (done && ev.x >= 540 && ev.x <= 740 && ev.y >= 636 && ev.y <= 688) {
-        soundEngine.playPop();
-        this.setupCookMode();
+      if (this.cookPhase === 'serve') {
+        if (this.servedBowls.size >= 4 && ev.x >= 540 && ev.x <= 740 && ev.y >= 636 && ev.y <= 688) {
+          this.setupCookMode(false);
+          return;
+        }
+        const members = [
+          { id: 'grandpa', x: 240, label: 'Ông' },
+          { id: 'dad', x: 430, label: store.getState().dadLabel },
+          { id: 'mom', x: 850, label: store.getState().momLabel },
+          { id: 'grandma', x: 1040, label: 'Bà' },
+        ];
+        for (const m of members) {
+          if (Math.hypot(ev.x - m.x, ev.y - 260) <= 68 && !this.servedBowls.has(m.id)) {
+            this.servedBowls.add(m.id);
+            soundEngine.playSplash();
+            this.app.particles.burstHearts(m.x, 220, 8);
+            if (this.servedBowls.size >= 4) {
+              this.familyHappyTimer = 4;
+              store.addStars('family', 1);
+              this.app.particles.burstConfetti(640, 240, 26);
+              void narration.celebrate('Cả nhà ăn cơm ngon miệng quá! Giỏi lắm!');
+            } else {
+              narration.speak(`Mời ${m.label} dùng canh ạ!`, { priority: 'chatter' });
+            }
+            return;
+          }
+        }
+        return;
+      }
+      if (this.cookPhase === 'stir') {
+        this.stirPotAt(ev.x, ev.y);
         return;
       }
       this.sandbox?.startDrag(ev.id, ev.x, ev.y);
@@ -835,7 +1022,15 @@ export class FamilyHomeScene implements Scene {
           return;
         }
       }
-
+      if (this.choreSub === 'flower') {
+        this.pots.forEach((pot, idx) => {
+          if (Math.abs(ev.x - pot.x) <= 72 && ev.y >= 240 && ev.y <= 590) {
+            this.activePotIdx = idx;
+            soundEngine.playBubble();
+          }
+        });
+        return;
+      }
       if (this.choreSub === 'toys') {
         if (this.toyBodies.length === 0 && ev.x >= 430 && ev.x <= 650 && ev.y >= 320 && ev.y <= 376) {
           this.setupChoresSub('toys', false);
@@ -844,103 +1039,124 @@ export class FamilyHomeScene implements Scene {
         this.sandbox?.startDrag(ev.id, ev.x, ev.y);
         return;
       }
-
-      if (this.choreSub === 'water') {
-        const map = [
-          { id: 'dad', x: 420 },
-          { id: 'mom', x: 640 },
-          { id: 'grandma', x: 860 },
-        ];
-        for (const m of map) {
-          if (Math.abs(ev.x - m.x) < 72 && ev.y >= 260 && ev.y <= 545 && !this.servedMembers.has(m.id)) {
-            this.servedMembers.add(m.id);
+      const st = store.getState();
+      const targets = [
+        { id: 'dad', label: st.dadLabel, x: 420 },
+        { id: 'mom', label: st.momLabel, x: 640 },
+        { id: 'grandma', label: 'Bà', x: 860 },
+      ];
+      for (const tg of targets) {
+        if (Math.abs(ev.x - tg.x) <= 78 && ev.y >= 260 && ev.y <= 555) {
+          if (!this.servedMembers.has(tg.id)) {
+            this.pouringTarget = tg.id;
             soundEngine.playSplash();
-            this.app.particles.burstHearts(m.x, 340, 8);
-            if (this.servedMembers.size === 3) {
-              store.addStars('family', 1);
-              void narration.celebrate('Con ngoan quá, cả nhà cảm ơn con nha!');
-            }
-            return;
+            window.setTimeout(() => {
+              this.pouringTarget = null;
+              this.servedMembers.add(tg.id);
+              this.app.particles.burstHearts(tg.x, 300, 8);
+              if (this.servedMembers.size >= targets.length) {
+                store.addStars('family', 1);
+                this.app.particles.burstConfetti(640, 260, 24);
+                void narration.celebrate('Ngoan quá! Cả nhà cảm ơn con nha!');
+              }
+            }, 420);
           }
+          return;
         }
-        return;
-      }
-
-      if (ev.x >= 505 && ev.x <= 775 && ev.y >= 192 && ev.y <= 284) {
-        this.watering = true;
-        soundEngine.playBubble();
-        if (this.flowerGrowth >= 1) this.flowerGrowth = 0;
       }
       return;
     }
 
     if (this.mode === 'emotions') {
-      const emoClips: Record<EmotionCard['id'], string> = {
-        happy: 'emo_happy',
-        sad: 'emo_sad',
-        angry: 'emo_angry',
-        surprised: 'emo_surprised',
-        loved: 'emo_loved',
-      };
       EMOTION_CARDS.forEach((em, i) => {
         const ex = 148 + i * 204;
-        if (ev.x >= ex && ev.x <= ex + 184 && ev.y >= 126 && ev.y <= 252) {
+        if (ev.x >= ex && ev.x <= ex + 184 && ev.y >= 126 && ev.y <= 246) {
           this.selectedEmotion = em;
           soundEngine.playMarimba(i);
-          narration.speak(em.speech, { clipId: emoClips[em.id] });
+          narration.speak(em.speech, { clipId: `emo_${em.id}`, priority: 'essential' });
         }
       });
-
-      if (ev.x >= 180 && ev.x <= 600 && ev.y >= 286 && ev.y <= 601) {
+      // Teddy care action buttons
+      if (ev.y >= 536 && ev.y <= 584) {
+        if (ev.x >= 206 && ev.x <= 320) {
+          this.teddyMood = 'happy';
+          this.app.particles.burstHearts(390, 380, 12);
+          soundEngine.playSuccessFanfare();
+          store.addStars('family', 1);
+          void narration.celebrate('Ôm Gấu ấm quá, Gấu cười rồi!', 'praise', 'family_teddy_hug');
+          return;
+        }
+        if (ev.x >= 332 && ev.x <= 446) {
+          this.teddyBlanket = !this.teddyBlanket;
+          this.teddyMood = 'happy';
+          soundEngine.playPop(1.2);
+          this.app.particles.burstStars(390, 420, 8);
+          return;
+        }
+        if (ev.x >= 458 && ev.x <= 572) {
+          this.teddyMusic = !this.teddyMusic;
+          this.teddyMood = 'happy';
+          soundEngine.playLullabyChime();
+          return;
+        }
+      }
+      // Tap Teddy directly -> hug!
+      if (ev.x >= 240 && ev.x <= 540 && ev.y >= 300 && ev.y <= 520) {
         this.teddyMood = 'happy';
-        soundEngine.playPop(1.2);
-        this.app.particles.burstHearts(390, 390, 12);
+        this.app.particles.burstHearts(390, 380, 12);
+        soundEngine.playSuccessFanfare();
         store.addStars('family', 1);
-        narration.speak('Ôm bạn Gấu thật ấm áp! Bạn Gấu hết buồn và cười tươi rồi!', {
-          clipId: 'family_teddy_hug',
-        });
+        void narration.celebrate('Ôm Gấu ấm quá, Gấu cười rồi!', 'praise', 'family_teddy_hug');
         return;
       }
-
-      if (ev.x >= 660 && ev.x <= 1100 && ev.y >= 286 && ev.y <= 601) {
+      if (ev.x >= 660 && ev.x <= 1100 && ev.y >= 272 && ev.y <= 608) {
         this.breathingActive = !this.breathingActive;
         this.breathPhase = 0;
-        soundEngine.playMarimba(4);
+        soundEngine.playLullabyChime();
         if (this.breathingActive) {
-          narration.speak('Nào, mình cùng hít vào thật sâu và thở ra thật êm nhé!', {
+          narration.speak('Hít sâu vô, thở ra nhẹ nè!', {
             clipId: 'family_breath',
+            priority: 'essential',
           });
         }
-        return;
       }
+      return;
     }
 
-    if (this.mode === 'bonding') {
-      const card = BONDING_CARDS[this.bondingIdx % BONDING_CARDS.length];
-      if (ev.x >= 360 && ev.x <= 680 && ev.y >= 548 && ev.y <= 620) {
-        store.addStars('family', 1);
-        store.incrementBonding();
-        this.app.particles.burstHearts(520, 520, 14);
-        this.app.particles.burstConfetti(640, 320, 22);
-        void narration.celebrate(card.praise, 'praise');
-        return;
-      }
-      if (ev.x >= 705 && ev.x <= 925 && ev.y >= 548 && ev.y <= 620) {
-        this.bondingIdx = (this.bondingIdx + 1) % BONDING_CARDS.length;
-        soundEngine.playPop();
-        narration.speak(BONDING_CARDS[this.bondingIdx].prompt, {
-          clipId: `bonding_${this.bondingIdx}`,
-        });
-      }
+    if (ev.x >= 360 && ev.x <= 680 && ev.y >= 548 && ev.y <= 620) {
+      store.incrementBonding();
+      store.addStars('family', 1);
+      this.app.particles.burstHearts(520, 460, 16);
+      this.app.particles.burstConfetti(640, 260, 22);
+      void narration.celebrate('Cả nhà thương con lắm! Tặng con ngôi sao nha!');
+      return;
+    }
+    if (ev.x >= 705 && ev.x <= 925 && ev.y >= 548 && ev.y <= 620) {
+      this.bondingIdx = (this.bondingIdx + 1) % BONDING_CARDS.length;
+      soundEngine.playPop();
+      const card = BONDING_CARDS[this.bondingIdx];
+      void narration.speakSlotOrFallback('hello_family', card.prompt, `bonding_${this.bondingIdx}`, 'essential');
     }
   }
 
   onPointerMove(ev: PointerEventData): void {
+    if (this.mode === 'cook' && this.cookPhase === 'stir') {
+      this.stirPotAt(ev.x, ev.y);
+      return;
+    }
+    if (this.mode === 'chores' && this.choreSub === 'flower' && this.activePotIdx !== null) {
+      this.pots.forEach((pot, idx) => {
+        if (Math.abs(ev.x - pot.x) <= 72) {
+          this.activePotIdx = idx;
+        }
+      });
+      return;
+    }
     this.sandbox?.moveDrag(ev.id, ev.x, ev.y);
   }
 
   onPointerUp(ev: PointerEventData): void {
-    this.watering = false;
+    this.activePotIdx = null;
     this.sandbox?.endDrag(ev.id);
   }
 }

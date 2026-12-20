@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.media.MediaPlayer
 import android.media.MediaRecorder
 import android.os.Build
+import android.os.Bundle
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -149,13 +150,21 @@ class AndroidBridge(
 
     @JavascriptInterface
     fun speak(text: String, rate: Float, pitch: Float, interrupt: Boolean) {
+        speakWithVolume(text, rate, pitch, interrupt, 1.0f)
+    }
+
+    @JavascriptInterface
+    fun speakWithVolume(text: String, rate: Float, pitch: Float, interrupt: Boolean, volume: Float) {
         // Never spell Vietnamese with a non-Vietnamese system voice!
-        if (!ttsReady || !hasVietnameseTts || text.isBlank()) return
+        if (!ttsReady || !hasVietnameseTts || text.isBlank() || volume <= 0.01f) return
         activity.runOnUiThread {
             tts?.setSpeechRate(rate.coerceIn(0.75f, 1.35f))
             tts?.setPitch(pitch.coerceIn(0.8f, 1.3f))
             val mode = if (interrupt) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
-            tts?.speak(text, mode, null, "bekhampha_${System.currentTimeMillis()}")
+            val params = Bundle().apply {
+                putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, volume.coerceIn(0f, 1f))
+            }
+            tts?.speak(text, mode, params, "bekhampha_${System.currentTimeMillis()}")
         }
     }
 
