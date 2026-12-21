@@ -47,6 +47,10 @@ class MainActivity : AppCompatActivity() {
         applyImmersiveMode()
 
         webView = WebView(this)
+        webView.setBackgroundColor(android.graphics.Color.parseColor("#FAF3E3"))
+        webView.overScrollMode = android.view.View.OVER_SCROLL_NEVER
+        webView.isHorizontalScrollBarEnabled = false
+        webView.isVerticalScrollBarEnabled = false
         setContentView(webView)
 
         val assetLoader = WebViewAssetLoader.Builder()

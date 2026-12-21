@@ -28,6 +28,7 @@ import {
   drawCrispText,
   drawCrocodile,
   drawDumpTruck,
+  drawModeTab,
   drawRoundedCard,
   drawTRex,
   drawWoodBlock,
@@ -116,6 +117,7 @@ export class MathWorkshopScene implements Scene {
     this.countedSoFar = 0;
     this.countItems = [];
     const cols = Math.min(6, this.countTask.count);
+    const rows = Math.ceil(this.countTask.count / cols);
     const stepX = cols > 5 ? 126 : 145;
     for (let i = 0; i < this.countTask.count; i++) {
       const col = i % cols;
@@ -123,7 +125,7 @@ export class MathWorkshopScene implements Scene {
       const startX = LOGICAL_W / 2 - ((cols - 1) * stepX) / 2;
       this.countItems.push({
         x: startX + col * stepX,
-        y: 256 + row * 120,
+        y: rows === 1 ? 316 : 248 + row * 130,
         order: 0,
         bounce: 0,
       });
@@ -145,14 +147,16 @@ export class MathWorkshopScene implements Scene {
 
     this.sandbox?.dispose();
     this.sandbox = new PhysicsSandbox({
-      gravityY: 1.0,
+      gravityY: 1.75,
       particles: this.app.particles,
-      bounds: { left: 30, top: 80, right: LOGICAL_W - 30, bottom: 642 },
+      bounds: { left: 30, top: 88, right: LOGICAL_W - 30, bottom: 636 },
     });
 
-    const floor = Matter.Bodies.rectangle(LOGICAL_W / 2, 668, LOGICAL_W + 400, 56, {
+    const floor = Matter.Bodies.rectangle(LOGICAL_W / 2, 664, LOGICAL_W + 400, 56, {
       isStatic: true,
-      friction: 0.8,
+      restitution: 0.02,
+      friction: 0.92,
+      frictionStatic: 1.0,
     });
     this.sandbox.addBody(floor, { kind: 'floor', material: 'wood', draggable: false });
 
@@ -161,9 +165,10 @@ export class MathWorkshopScene implements Scene {
     const rightStopPart = Matter.Bodies.rectangle(924, 365, 14, 48);
     this.plankBody = Matter.Body.create({
       parts: [plankPart, leftStopPart, rightStopPart],
-      friction: 0.85,
-      frictionAir: 0.05,
-      density: 0.0025,
+      friction: 0.95,
+      frictionStatic: 1.0,
+      frictionAir: 0.06,
+      density: 0.003,
       collisionFilter: { group: -1 },
     });
 
@@ -179,7 +184,9 @@ export class MathWorkshopScene implements Scene {
 
     const leftTarget = Matter.Bodies.rectangle(430, 338, 86, 86, {
       density: 0.0032 * this.balanceTask.target,
-      friction: 0.9,
+      friction: 0.95,
+      frictionStatic: 1.0,
+      restitution: 0.02,
     });
     this.sandbox.addBody(leftTarget, {
       kind: 'targetCrate',
@@ -190,15 +197,17 @@ export class MathWorkshopScene implements Scene {
     });
 
     const wColors = ['#FFD166', '#4ECDC4', '#6BCB77', '#5AA9E6', '#9B7EDE', '#FF9F9F'];
-    const span = this.balanceTask.weights.length >= 6 ? 128 : 150;
+    const span = this.balanceTask.weights.length >= 6 ? 128 : 148;
     const startWX = LOGICAL_W / 2 - ((this.balanceTask.weights.length - 1) * span) / 2;
     this.weightBodies = [];
     this.balanceTask.weights.forEach((val, idx) => {
       const wx = startWX + idx * span;
-      const body = Matter.Bodies.rectangle(wx, 575, 74, 74, {
+      const body = Matter.Bodies.rectangle(wx, 594, 74, 74, {
         density: 0.0032 * val,
-        friction: 0.88,
-        restitution: 0.12,
+        friction: 0.92,
+        frictionStatic: 0.98,
+        restitution: 0.04,
+        frictionAir: 0.04,
       });
       this.sandbox!.addBody(body, {
         kind: 'weight',
@@ -308,29 +317,26 @@ export class MathWorkshopScene implements Scene {
   }
 
   private renderModeBar(ctx: CanvasRenderingContext2D): void {
-    const tabs: Array<{ id: MathMode; label: string }> = [
-      { id: 'count', label: 'Đếm Đồ Chơi' },
-      { id: 'balance', label: 'Cân Thăng Bằng' },
-      { id: 'addsub', label: 'Cộng & Trừ' },
-      { id: 'compare', label: 'So Sánh' },
+    const tabs: Array<{ id: MathMode; label: string; icon: 'abacus' | 'scale' | 'balloon_math' | 'croc_icon' }> = [
+      { id: 'count', label: 'Đếm Đồ Chơi', icon: 'abacus' },
+      { id: 'balance', label: 'Cân Thăng Bằng', icon: 'scale' },
+      { id: 'addsub', label: 'Cộng & Trừ', icon: 'balloon_math' },
+      { id: 'compare', label: 'So Sánh', icon: 'croc_icon' },
     ];
     tabs.forEach((t, i) => {
-      const x = 112 + i * 216;
-      const active = this.mode === t.id;
-      drawRoundedCard(ctx, x, 20, 202, 50, 20, active ? '#FFD166' : '#FFFDF7', INK, active ? 5 : 3);
-      drawCrispText(ctx, t.label, x + 101, 46, {
-        size: 17,
-        weight: 800,
-        font: FONT_DISPLAY,
-        color: INK,
+      const x = 104 + i * 218;
+      drawModeTab(ctx, x, 14, 206, 60, {
+        icon: t.icon,
+        label: t.label,
+        active: this.mode === t.id,
       });
     });
   }
 
   private renderCountMode(ctx: CanvasRenderingContext2D, time: number): void {
     // Montessori wooden felt-lined tray
-    drawRoundedCard(ctx, 166, 118, 948, 356, 34, '#D9A76A', INK, 7);
-    drawRoundedCard(ctx, 180, 132, 920, 328, 24, '#FFFDF7', '#B57D40', 0);
+    drawRoundedCard(ctx, 166, 118, 948, 350, 34, '#D9A76A', INK, 7);
+    drawRoundedCard(ctx, 180, 132, 920, 322, 24, '#FFFDF7', '#B57D40', 0);
 
     // Live numbered Montessori bead counter bar along top of tray
     const total = this.countTask.count;
@@ -340,20 +346,20 @@ export class MathWorkshopScene implements Scene {
     ctx.strokeStyle = '#B57D40';
     ctx.lineWidth = 4;
     ctx.beginPath();
-    ctx.moveTo(beadStartX - 24, 162);
-    ctx.lineTo(beadStartX + (total - 1) * beadGap + 24, 162);
+    ctx.moveTo(beadStartX - 24, 152);
+    ctx.lineTo(beadStartX + (total - 1) * beadGap + 24, 152);
     ctx.stroke();
     for (let i = 0; i < total; i++) {
       const lit = i < this.countedSoFar;
-      ctx.fillStyle = radialShade(ctx, beadStartX + i * beadGap - 3, 158, 12, lit ? '#F26B5B' : '#E2D4BC', 20, -20);
+      ctx.fillStyle = radialShade(ctx, beadStartX + i * beadGap - 3, 148, 12, lit ? '#F26B5B' : '#E2D4BC', 20, -20);
       ctx.strokeStyle = INK;
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(beadStartX + i * beadGap, 162, 12, 0, Math.PI * 2);
+      ctx.arc(beadStartX + i * beadGap, 152, 12, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
       if (lit) {
-        drawCrispText(ctx, String(i + 1), beadStartX + i * beadGap, 163, {
+        drawCrispText(ctx, String(i + 1), beadStartX + i * beadGap, 153, {
           size: 12,
           font: FONT_DISPLAY,
           color: '#FFFDF7',
@@ -498,7 +504,16 @@ export class MathWorkshopScene implements Scene {
     ctx.stroke();
     ctx.restore();
 
-    // Live Equation Pill above right pan
+    // Left Target Goal Pill ("Cần: X") cleanly above left pan
+    drawRoundedCard(ctx, 310, 132, 180, 46, 18, '#FFE5E5', '#E63946', 3);
+    drawCrispText(ctx, `Cần: ${this.balanceTask.target}`, 400, 156, {
+      size: 21,
+      weight: 800,
+      font: FONT_DISPLAY,
+      color: '#B52B27',
+    });
+
+    // Live Equation Pill cleanly above right pan
     const eqText = isLevel
       ? 'CÂN BẰNG! ★'
       : this.rightValues.length > 0
@@ -506,16 +521,16 @@ export class MathWorkshopScene implements Scene {
         : 'Đặt cân vào đây';
     drawRoundedCard(
       ctx,
-      705,
-      192,
-      215,
+      735,
+      132,
+      230,
       46,
       18,
       isLevel ? '#D8F3DC' : '#FFFDF9',
       isLevel ? '#2A9D8F' : INK,
       3
     );
-    drawCrispText(ctx, eqText, 812, 216, {
+    drawCrispText(ctx, eqText, 850, 156, {
       size: 19,
       weight: 800,
       font: FONT_DISPLAY,
@@ -537,7 +552,25 @@ export class MathWorkshopScene implements Scene {
     ctx.restore();
     ctx.restore();
 
-    fillFullGround(ctx, 640, '#E8C594', INK);
+    fillFullGround(ctx, 636, '#E8C594', INK);
+
+    // Organized Wooden Weight Tray with faint slot outlines!
+    const wCount = this.balanceTask.weights.length;
+    const span = wCount >= 6 ? 128 : 148;
+    const trayW = wCount * span + 44;
+    const trayX = LOGICAL_W / 2 - trayW / 2;
+    drawRoundedCard(ctx, trayX, 548, trayW, 88, 20, '#D9A76A', INK, 4);
+    const startWX = LOGICAL_W / 2 - ((wCount - 1) * span) / 2;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(108, 74, 44, 0.35)';
+    ctx.setLineDash([5, 5]);
+    ctx.lineWidth = 2;
+    for (let i = 0; i < wCount; i++) {
+      roundRectPath(ctx, startWX + i * span - 40, 554, 80, 78, 14);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    ctx.restore();
 
     if (this.sandbox) {
       for (const b of Matter.Composite.allBodies(this.sandbox.world)) {
@@ -590,14 +623,16 @@ export class MathWorkshopScene implements Scene {
     if (t.op === '+') {
       // Two color-coded visual bays for clear concrete addition!
       const totalShown = t.a + t.b;
-      const startX = LOGICAL_W / 2 - ((Math.min(totalShown, 8) - 1) * 95) / 2;
+      const twoRows = totalShown > 8;
+      const rowCols = Math.min(totalShown, 8);
+      const startX = LOGICAL_W / 2 - ((rowCols - 1) * 95) / 2;
       for (let i = 0; i < totalShown; i++) {
         const x = startX + (i % 8) * 95;
-        const y = 278 + Math.floor(i / 8) * 95;
+        const y = twoRows ? 256 + Math.floor(i / 8) * 96 : 292;
         const isGroupB = i >= t.a;
         const countBadge = this.addCounted.get(i);
         ctx.save();
-        ctx.fillStyle = isGroupB ? 'rgba(90,169,230,0.16)' : 'rgba(255,183,3,0.18)';
+        ctx.fillStyle = isGroupB ? 'rgba(90,169,230,0.18)' : 'rgba(255,183,3,0.22)';
         roundRectPath(ctx, x - 44, y - 40, 88, 78, 16);
         ctx.fill();
         ctx.restore();
@@ -619,7 +654,20 @@ export class MathWorkshopScene implements Scene {
           ctx.restore();
         }
       }
-      drawCrispText(ctx, 'Chạm từng xe để đếm gộp nha!', LOGICAL_W / 2, 434, {
+      if (!twoRows && t.a > 0 && t.b > 0) {
+        const splitX = startX + (t.a - 0.5) * 95;
+        ctx.save();
+        ctx.fillStyle = '#FFD166';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(splitX, 292, 16, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        drawCrispText(ctx, '+', splitX, 293, { size: 22, font: FONT_DISPLAY, color: INK });
+        ctx.restore();
+      }
+      drawCrispText(ctx, 'Chạm từng xe để đếm gộp nha!', LOGICAL_W / 2, 438, {
         size: 16,
         weight: 800,
         font: FONT_BODY,
@@ -709,7 +757,7 @@ export class MathWorkshopScene implements Scene {
   }
 
   private renderCompareMode(ctx: CanvasRenderingContext2D, time: number): void {
-    // Blue pond backdrop behind central baby crocodile
+    // Blue pond backdrop behind central baby crocodile with gentle ripple rings
     ctx.save();
     ctx.fillStyle = radialShade(ctx, 640, 310, 118, '#B8F2E6', 22, -18);
     ctx.strokeStyle = 'rgba(42,157,143,0.3)';
@@ -717,6 +765,13 @@ export class MathWorkshopScene implements Scene {
     ctx.beginPath();
     ctx.ellipse(640, 315, 118, 86, 0, 0, Math.PI * 2);
     ctx.fill();
+    ctx.stroke();
+    const rip = (time * 0.45) % 1;
+    ctx.globalAlpha = (1 - rip) * 0.45;
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.ellipse(640, 336, 56 + rip * 42, 22 + rip * 18, 0, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
 
@@ -831,11 +886,11 @@ export class MathWorkshopScene implements Scene {
   }
 
   onPointerDown(ev: PointerEventData): void {
-    if (ev.y >= 20 && ev.y <= 70) {
+    if (ev.y >= 12 && ev.y <= 76) {
       const ids: MathMode[] = ['count', 'balance', 'addsub', 'compare'];
       for (let i = 0; i < 4; i++) {
-        const bx = 112 + i * 216;
-        if (ev.x >= bx && ev.x <= bx + 202) {
+        const bx = 104 + i * 218;
+        if (ev.x >= bx && ev.x <= bx + 206) {
           soundEngine.playPop();
           this.switchMode(ids[i]);
           return;
@@ -891,10 +946,11 @@ export class MathWorkshopScene implements Scene {
     if (this.mode === 'addsub') {
       if (this.addSubTask.op === '+') {
         const totalShown = this.addSubTask.a + this.addSubTask.b;
+        const twoRows = totalShown > 8;
         const startX = LOGICAL_W / 2 - ((Math.min(totalShown, 8) - 1) * 95) / 2;
         for (let i = 0; i < totalShown; i++) {
           const x = startX + (i % 8) * 95;
-          const y = 278 + Math.floor(i / 8) * 95;
+          const y = twoRows ? 256 + Math.floor(i / 8) * 96 : 292;
           if (Math.hypot(ev.x - x, ev.y - y) <= 44) {
             if (!this.addCounted.has(i)) {
               this.addCountCursor += 1;

@@ -14,6 +14,9 @@ import { BONDING_CARDS, EMOTION_CARDS } from '../data/familyData';
 import { VOICE_CATALOG } from '../audio/voiceCatalog';
 import { VOICE_CLIPS } from '../audio/voiceClips.generated';
 import { store } from '../state/store';
+import Matter from 'matter-js';
+import { PhysicsSandbox } from '../engine/physics';
+import { computeRenderDpr } from '../engine/appShell';
 
 function hasSubsetSum(nums: number[], target: number): boolean {
   const dp = new Set<number>([0]);
@@ -172,5 +175,62 @@ describe('Family Bonding & Store', () => {
       expect(uri.startsWith('data:audio/mpeg;base64,')).toBe(true);
       expect(uri.length).toBeGreaterThan(500);
     }
+  });
+});
+
+describe('Physics Realism & Render Performance', () => {
+  it('uses sleeping, weighty gravity, low wall bounce, and velocity clamping', () => {
+    const sandbox = new PhysicsSandbox({ enableFoley: false });
+    expect(sandbox.engine.enableSleeping).toBe(true);
+    expect(sandbox.engine.gravity.y).toBeGreaterThanOrEqual(1.5);
+    expect(sandbox.engine.positionIterations).toBeGreaterThanOrEqual(8);
+
+    const walls = Matter.Composite.allBodies(sandbox.world).filter((b) => b.isStatic);
+    expect(walls.length).toBe(4);
+    for (const w of walls) {
+      expect(w.restitution).toBeLessThanOrEqual(0.08);
+    }
+
+    const block = Matter.Bodies.rectangle(640, 200, 60, 60, {
+      restitution: 0.04,
+      friction: 0.9,
+      frictionStatic: 0.95,
+      frictionAir: 0.035,
+    });
+    sandbox.addBody(block, { kind: 'crate', material: 'wood', draggable: true });
+
+    let maxSpeedSeen = 0;
+    for (let i = 0; i < 90; i++) {
+      sandbox.step(1 / 60);
+      const spd = Math.hypot(block.velocity.x, block.velocity.y);
+      if (spd > maxSpeedSeen) maxSpeedSeen = spd;
+    }
+    // Large stutter frame must not blow up stack velocity
+    sandbox.step(0.1);
+    const afterLagSpd = Math.hypot(block.velocity.x, block.velocity.y);
+    expect(maxSpeedSeen).toBeLessThanOrEqual(11.5);
+    expect(afterLagSpd).toBeLessThan(0.8);
+    expect(block.position.y).toBeGreaterThan(600);
+    expect(block.position.y).toBeLessThanOrEqual(700);
+
+    // Drag and rapid flick release must damp launch velocity (no slingshot!)
+    sandbox.startDrag(1, block.position.x, block.position.y, block);
+    sandbox.moveDrag(1, 1000, 120);
+    for (let i = 0; i < 6; i++) sandbox.step(1 / 60);
+    sandbox.endDrag(1);
+    const releaseSpd = Math.hypot(block.velocity.x, block.velocity.y);
+    expect(releaseSpd).toBeLessThanOrEqual(9.0);
+
+    sandbox.dispose();
+  });
+
+  it('caps DPR smartly on high-DPI tablets to preserve smooth 60 FPS', () => {
+    const tabletCssDpr = computeRenderDpr(1280, 800, 2.0);
+    expect(tabletCssDpr).toBeGreaterThanOrEqual(1.0);
+    expect(tabletCssDpr).toBeLessThanOrEqual(1.65);
+    expect(1280 * 800 * tabletCssDpr * tabletCssDpr).toBeLessThanOrEqual(1_950_000);
+
+    const hugeCssDpr = computeRenderDpr(2560, 1600, 2.5);
+    expect(hugeCssDpr).toBe(1.0);
   });
 });

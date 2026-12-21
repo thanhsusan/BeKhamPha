@@ -27,6 +27,7 @@ import {
   FONT_DISPLAY,
   INK,
   drawCrispText,
+  drawModeTab,
   drawRoundedCard,
   drawTrain,
   drawWoodBlock,
@@ -156,27 +157,52 @@ export class LogicBuilderScene implements Scene {
 
     this.sandbox?.dispose();
     this.sandbox = new PhysicsSandbox({
-      gravityY: 0.85,
+      gravityY: 1.7,
       particles: this.app.particles,
-      bounds: { left: 30, top: 80, right: LOGICAL_W - 30, bottom: 625 },
+      bounds: { left: 30, top: 88, right: LOGICAL_W - 30, bottom: 622 },
     });
     const floor = Matter.Bodies.rectangle(LOGICAL_W / 2, 650, LOGICAL_W + 400, 56, {
       isStatic: true,
-      friction: 0.75,
+      restitution: 0.02,
+      friction: 0.92,
+      frictionStatic: 1.0,
     });
     this.sandbox.addBody(floor, { kind: 'floor', material: 'wood', draggable: false });
 
-    const span = bp.slots.length >= 5 ? 160 : 185;
-    const startPX = LOGICAL_W / 2 - ((bp.slots.length - 1) * span) / 2;
+    // Non-overlapping sequential placement using each piece's actual width & height!
+    const widths = bp.slots.map((s) => Math.max(s.w, 48));
+    const sumW = widths.reduce((acc, v) => acc + v, 0);
+    let gap = 34;
+    const maxSpan = 1020;
+    if (bp.slots.length > 1 && sumW + gap * (bp.slots.length - 1) > maxSpan) {
+      gap = Math.max(16, (maxSpan - sumW) / (bp.slots.length - 1));
+    }
+    const totalW = sumW + gap * Math.max(0, bp.slots.length - 1);
+    let cursor = LOGICAL_W / 2 - totalW / 2;
+
     this.puzzleBodies = [];
     bp.slots.forEach((slot, i) => {
-      const sx = startPX + i * span;
+      const pieceW = widths[i];
+      const pieceH = slot.shape === 'circle' ? slot.w : slot.h;
+      const sx = cursor + pieceW * 0.5;
+      cursor += pieceW + gap;
+      const sy = 618 - pieceH * 0.5;
       const body =
         slot.shape === 'circle'
-          ? Matter.Bodies.circle(sx, 560, slot.w * 0.5, { restitution: 0.3, friction: 0.5 })
-          : Matter.Bodies.rectangle(sx, 560, slot.w, slot.h, { restitution: 0.25, friction: 0.6 });
+          ? Matter.Bodies.circle(sx, sy, slot.w * 0.5, {
+              restitution: 0.03,
+              friction: 0.9,
+              frictionStatic: 0.95,
+              frictionAir: 0.04,
+            })
+          : Matter.Bodies.rectangle(sx, sy, slot.w, slot.h, {
+              restitution: 0.03,
+              friction: 0.9,
+              frictionStatic: 0.95,
+              frictionAir: 0.04,
+            });
       if (this.level === 3) {
-        Matter.Body.setAngle(body, (Math.random() - 0.5) * 0.5);
+        Matter.Body.setAngle(body, (Math.random() - 0.5) * 0.35);
       }
       this.sandbox!.addBody(body, {
         kind: 'puzzlePiece',
@@ -199,37 +225,40 @@ export class LogicBuilderScene implements Scene {
     this.shakeTimer = 0;
     this.sandbox?.dispose();
     this.sandbox = new PhysicsSandbox({
-      gravityY: 1.0,
+      gravityY: 1.85,
       particles: this.app.particles,
-      bounds: { left: 30, top: 80, right: LOGICAL_W - 30, bottom: 625 },
+      bounds: { left: 30, top: 88, right: LOGICAL_W - 30, bottom: 622 },
     });
     const floor = Matter.Bodies.rectangle(LOGICAL_W / 2, 650, LOGICAL_W + 400, 56, {
       isStatic: true,
-      friction: 0.85,
+      restitution: 0.02,
+      friction: 0.95,
+      frictionStatic: 1.0,
     });
     this.sandbox.addBody(floor, { kind: 'floor', material: 'wood', draggable: false });
 
-    const ball = Matter.Bodies.circle(220, 390, 32, {
-      density: 0.009,
-      restitution: 0.65,
-      frictionAir: 0.005,
+    const ball = Matter.Bodies.circle(180, 380, 32, {
+      density: 0.012,
+      restitution: 0.32,
+      frictionAir: 0.008,
     });
     const chain = Matter.Constraint.create({
-      pointA: { x: 285, y: 130 },
+      pointA: { x: 225, y: 128 },
       bodyB: ball,
       stiffness: 0.9,
-      length: 260,
+      length: 256,
     });
     this.sandbox.addBody(ball, { kind: 'wreckingBall', material: 'metal', draggable: true });
     Matter.Composite.add(this.sandbox.world, chain);
     this.wreckingBall = ball;
 
+    // Rock-solid starter tower centered at x = 720, resting flush on y = 622!
     this.towerBodies = [];
-    this.spawnTowerBlock('plank', 680, 575);
-    this.spawnTowerBlock('box', 620, 515);
-    this.spawnTowerBlock('box', 740, 515);
-    this.spawnTowerBlock('plank', 680, 455);
-    this.spawnTowerBlock('triangle', 680, 395);
+    this.spawnTowerBlock('plank', 720, 609);
+    this.spawnTowerBlock('box', 666, 566);
+    this.spawnTowerBlock('box', 774, 566);
+    this.spawnTowerBlock('plank', 720, 523);
+    this.spawnTowerBlock('triangle', 720, 482);
 
     if (speakIntro) {
       narration.speak('Xây tháp gỗ cao rồi phá nha!', { clipId: 'logic_tower_intro', priority: 'intro' });
@@ -238,18 +267,26 @@ export class LogicBuilderScene implements Scene {
 
   private spawnTowerBlock(
     shape: 'box' | 'plank' | 'triangle',
-    x = 620 + Math.random() * 120,
-    y = 175
+    x = 430 + (Math.random() - 0.5) * 50,
+    y = 550
   ): void {
     const colors = ['#FFB703', '#F26B5B', '#4ECDC4', '#5AA9E6', '#6BCB77', '#9B7EDE'];
     const color = colors[this.towerBodies.length % colors.length];
+    const common: Matter.IBodyDefinition = {
+      restitution: 0.03,
+      friction: 0.92,
+      frictionStatic: 1.0,
+      frictionAir: 0.025,
+      density: 0.0035,
+    };
     let body: Matter.Body;
     if (shape === 'plank') {
-      body = Matter.Bodies.rectangle(x, y, 165, 26, { restitution: 0.15, friction: 0.85 });
+      body = Matter.Bodies.rectangle(x, y, 165, 26, common);
     } else if (shape === 'triangle') {
-      body = Matter.Bodies.polygon(x, y, 3, 38, { restitution: 0.2, friction: 0.75 });
+      // Flat horizontal base triangle via trapezoid(slope=0.96) so it balances solidly!
+      body = Matter.Bodies.trapezoid(x, y, 68, 56, 0.96, common);
     } else {
-      body = Matter.Bodies.rectangle(x, y, 60, 60, { restitution: 0.2, friction: 0.82 });
+      body = Matter.Bodies.rectangle(x, y, 60, 60, common);
     }
     this.sandbox?.addBody(body, {
       kind: 'tower',
@@ -280,22 +317,26 @@ export class LogicBuilderScene implements Scene {
     } else {
       this.sortItems = generateSortTask(this.level);
       this.sandbox = new PhysicsSandbox({
-        gravityY: 0.85,
+        gravityY: 1.7,
         particles: this.app.particles,
-        bounds: { left: 30, top: 90, right: LOGICAL_W - 30, bottom: 625 },
+        bounds: { left: 30, top: 96, right: LOGICAL_W - 30, bottom: 622 },
       });
       const floor = Matter.Bodies.rectangle(LOGICAL_W / 2, 650, LOGICAL_W + 400, 56, {
         isStatic: true,
-        friction: 0.75,
+        restitution: 0.02,
+        friction: 0.92,
+        frictionStatic: 1.0,
       });
       this.sandbox.addBody(floor, { kind: 'floor', material: 'wood', draggable: false });
 
       const span = this.sortItems.length >= 6 ? 156 : 185;
       const startSX = LOGICAL_W / 2 - ((this.sortItems.length - 1) * span) / 2;
       this.sortItems.forEach((it, i) => {
-        const body = Matter.Bodies.circle(startSX + i * span, 535, 44, {
-          restitution: 0.4,
-          friction: 0.5,
+        const body = Matter.Bodies.circle(startSX + i * span, 574, 44, {
+          restitution: 0.05,
+          friction: 0.85,
+          frictionStatic: 0.95,
+          frictionAir: 0.04,
         });
         this.sandbox!.addBody(body, {
           kind: 'sortItem',
@@ -452,21 +493,18 @@ export class LogicBuilderScene implements Scene {
   }
 
   private renderModeBar(ctx: CanvasRenderingContext2D): void {
-    const tabs: Array<{ id: LogicMode; label: string }> = [
-      { id: 'puzzle', label: 'Ghép Hình' },
-      { id: 'tower', label: 'Tháp Gỗ' },
-      { id: 'pattern', label: 'Quy Luật' },
-      { id: 'memory', label: 'Lật Thẻ' },
+    const tabs: Array<{ id: LogicMode; label: string; icon: 'tangram' | 'tower' | 'pattern_train' | 'memory_cards' }> = [
+      { id: 'puzzle', label: 'Ghép Hình', icon: 'tangram' },
+      { id: 'tower', label: 'Tháp Gỗ', icon: 'tower' },
+      { id: 'pattern', label: 'Quy Luật', icon: 'pattern_train' },
+      { id: 'memory', label: 'Lật Thẻ', icon: 'memory_cards' },
     ];
     tabs.forEach((t, i) => {
-      const x = 112 + i * 216;
-      const active = this.mode === t.id;
-      drawRoundedCard(ctx, x, 20, 202, 50, 20, active ? '#FFD166' : '#FFFDF7', INK, active ? 5 : 3);
-      drawCrispText(ctx, t.label, x + 101, 46, {
-        size: 17,
-        weight: 800,
-        font: FONT_DISPLAY,
-        color: INK,
+      const x = 104 + i * 218;
+      drawModeTab(ctx, x, 14, 206, 60, {
+        icon: t.icon,
+        label: t.label,
+        active: this.mode === t.id,
       });
     });
   }
@@ -607,8 +645,8 @@ export class LogicBuilderScene implements Scene {
     // Subtle construction steel beam frame in background
     ctx.save();
     ctx.fillStyle = 'rgba(90,169,230,0.16)';
-    ctx.fillRect(272, 118, 26, 510);
-    ctx.fillRect(102, 118, 220, 22);
+    ctx.fillRect(212, 118, 26, 510);
+    ctx.fillRect(92, 118, 175, 22);
     ctx.restore();
 
     fillFullGround(ctx, 622, '#E8C594', INK);
@@ -686,12 +724,12 @@ export class LogicBuilderScene implements Scene {
       ctx.strokeStyle = '#524842';
       ctx.lineWidth = 6;
       ctx.beginPath();
-      ctx.moveTo(285, 130);
+      ctx.moveTo(225, 128);
       ctx.lineTo(this.wreckingBall.position.x, this.wreckingBall.position.y);
       ctx.stroke();
       ctx.fillStyle = '#3B312B';
       ctx.beginPath();
-      ctx.arc(285, 130, 10, 0, Math.PI * 2);
+      ctx.arc(225, 128, 10, 0, Math.PI * 2);
       ctx.fill();
       ctx.translate(this.wreckingBall.position.x, this.wreckingBall.position.y);
       ctx.fillStyle = radialShade(ctx, -10, -10, 34, '#F26B5B', 26, -26);
@@ -717,7 +755,7 @@ export class LogicBuilderScene implements Scene {
       if (shape === 'plank') {
         drawWoodBlock(ctx, 165, 26, meta?.color ?? '#D9A76A', undefined, 8);
       } else if (shape === 'triangle') {
-        this.drawShape(ctx, 'triangle', 66, 60, meta?.color ?? '#FFB703', false);
+        this.drawShape(ctx, 'triangle', 68, 56, meta?.color ?? '#FFB703', false);
       } else {
         drawWoodBlock(ctx, 60, 60, meta?.color ?? '#4ECDC4', undefined, 10);
       }
@@ -725,17 +763,21 @@ export class LogicBuilderScene implements Scene {
     }
 
     const buttons = [
-      { x: 250, label: '+ Khối vuông', bg: '#4ECDC4', dark: false },
-      { x: 440, label: '+ Thanh dài', bg: '#FFD166', dark: false },
-      { x: 630, label: '+ Tam giác', bg: '#6BCB77', dark: false },
-      { x: 820, label: 'Rung đất!', bg: '#9B7EDE', dark: true },
+      { icon: 'block_box' as const, label: 'Khối vuông', bg: '#4ECDC4', dark: false },
+      { icon: 'block_plank' as const, label: 'Thanh dài', bg: '#FFD166', dark: false },
+      { icon: 'block_tri' as const, label: 'Tam giác', bg: '#6BCB77', dark: false },
+      { icon: 'quake' as const, label: 'Rung đất!', bg: '#9B7EDE', dark: true },
     ];
-    buttons.forEach((btn) => {
-      drawRoundedCard(ctx, btn.x, 640, 172, 52, 18, btn.bg, INK, 4);
-      drawCrispText(ctx, btn.label, btn.x + 86, 667, {
-        size: 17,
-        font: FONT_DISPLAY,
-        color: btn.dark ? '#FFF9EE' : INK,
+    buttons.forEach((btn, i) => {
+      const bx = 200 + i * 204;
+      drawModeTab(ctx, bx, 638, 192, 56, {
+        icon: btn.icon,
+        label: btn.label,
+        active: true,
+        activeBg: btn.bg,
+        iconBg: btn.dark ? '#5D4691' : '#FFFDF9',
+        textColor: btn.dark ? '#FFF9EE' : INK,
+        fontSize: 15.5,
       });
     });
   }
@@ -834,30 +876,20 @@ export class LogicBuilderScene implements Scene {
   }
 
   private renderPatternSortMode(ctx: CanvasRenderingContext2D, time: number): void {
-    drawRoundedCard(
-      ctx,
-      430,
-      118,
-      200,
-      44,
-      18,
-      this.subLogic === 'pattern' ? '#7BDFF2' : '#FFFDF7',
-      INK,
-      3
-    );
-    drawRoundedCard(
-      ctx,
-      650,
-      118,
-      200,
-      44,
-      18,
-      this.subLogic === 'sort' ? '#7BDFF2' : '#FFFDF7',
-      INK,
-      3
-    );
-    drawCrispText(ctx, 'Đoàn Tàu Quy Luật', 530, 141, { size: 16, font: FONT_DISPLAY });
-    drawCrispText(ctx, 'Giỏ Phân Loại', 750, 141, { size: 16, font: FONT_DISPLAY });
+    drawModeTab(ctx, 408, 108, 222, 50, {
+      icon: 'pattern_train',
+      label: 'Tàu Quy Luật',
+      active: this.subLogic === 'pattern',
+      activeBg: '#7BDFF2',
+      fontSize: 15,
+    });
+    drawModeTab(ctx, 650, 108, 222, 50, {
+      icon: 'sort_basket',
+      label: 'Giỏ Phân Loại',
+      active: this.subLogic === 'sort',
+      activeBg: '#7BDFF2',
+      fontSize: 15,
+    });
 
     if (this.subLogic === 'pattern') {
       drawRoundedCard(ctx, 110, 184, 1060, 240, 28, '#FFFDF9', INK, 6);
@@ -1010,11 +1042,11 @@ export class LogicBuilderScene implements Scene {
   }
 
   onPointerDown(ev: PointerEventData): void {
-    if (ev.y >= 20 && ev.y <= 70) {
+    if (ev.y >= 12 && ev.y <= 76) {
       const ids: LogicMode[] = ['puzzle', 'tower', 'pattern', 'memory'];
       for (let i = 0; i < 4; i++) {
-        const bx = 112 + i * 216;
-        if (ev.x >= bx && ev.x <= bx + 202) {
+        const bx = 104 + i * 218;
+        if (ev.x >= bx && ev.x <= bx + 206) {
           soundEngine.playPop();
           this.switchMode(ids[i]);
           return;
@@ -1087,29 +1119,30 @@ export class LogicBuilderScene implements Scene {
     }
 
     if (this.mode === 'tower') {
-      if (ev.y >= 640 && ev.y <= 692) {
-        if (ev.x >= 250 && ev.x <= 422) {
+      if (ev.y >= 636 && ev.y <= 696) {
+        if (ev.x >= 200 && ev.x <= 392) {
           this.spawnTowerBlock('box');
           soundEngine.playWoodClack(0.7, 1.1);
           return;
         }
-        if (ev.x >= 440 && ev.x <= 612) {
+        if (ev.x >= 404 && ev.x <= 596) {
           this.spawnTowerBlock('plank');
           soundEngine.playWoodClack(0.8, 0.9);
           return;
         }
-        if (ev.x >= 630 && ev.x <= 802) {
+        if (ev.x >= 608 && ev.x <= 800) {
           this.spawnTowerBlock('triangle');
           soundEngine.playWoodClack(0.7, 1.3);
           return;
         }
-        if (ev.x >= 820 && ev.x <= 992) {
+        if (ev.x >= 812 && ev.x <= 1004) {
           soundEngine.playTrainWhistle();
           this.shakeTimer = 1;
+          this.sandbox?.wakeAll();
           for (const b of this.towerBodies) {
             Matter.Body.applyForce(b, b.position, {
-              x: (Math.random() - 0.5) * 0.14,
-              y: -0.09,
+              x: (Math.random() - 0.5) * 0.08,
+              y: -0.025,
             });
           }
           return;
@@ -1119,13 +1152,13 @@ export class LogicBuilderScene implements Scene {
       return;
     }
 
-    if (ev.y >= 118 && ev.y <= 162) {
-      if (ev.x >= 430 && ev.x <= 630) {
+    if (ev.y >= 106 && ev.y <= 160) {
+      if (ev.x >= 408 && ev.x <= 630) {
         soundEngine.playPop();
         this.setupPatternOrSort('pattern');
         return;
       }
-      if (ev.x >= 650 && ev.x <= 850) {
+      if (ev.x >= 650 && ev.x <= 872) {
         soundEngine.playPop();
         this.setupPatternOrSort('sort');
         return;

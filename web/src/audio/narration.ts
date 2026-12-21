@@ -414,6 +414,7 @@ class NarrationController {
 
   triggerHaptic(ms = 12): void {
     if (!store.getState().hapticsEnabled) return;
+    if (typeof window === 'undefined') return;
     const bridge = (window as unknown as { AndroidBridge?: AndroidBridgeTts }).AndroidBridge;
     if (bridge?.vibrate) {
       bridge.vibrate(ms);

@@ -18,6 +18,7 @@ import {
   drawCrispText,
   drawFamilyMember,
   drawFoodVeggie,
+  drawModeTab,
   drawRoundedCard,
   drawSoupPot,
   drawTeddyBear,
@@ -171,11 +172,16 @@ export class FamilyHomeScene implements Scene {
       }
     } else if (sub === 'toys') {
       this.sandbox = new PhysicsSandbox({
-        gravityY: 0.9,
+        gravityY: 1.7,
         particles: this.app.particles,
-        bounds: { left: 220, top: 185, right: 1060, bottom: 585 },
+        bounds: { left: 220, top: 185, right: 1060, bottom: 584 },
       });
-      const floor = Matter.Bodies.rectangle(640, 600, 900, 32, { isStatic: true, friction: 0.7 });
+      const floor = Matter.Bodies.rectangle(640, 600, 900, 32, {
+        isStatic: true,
+        restitution: 0.02,
+        friction: 0.92,
+        frictionStatic: 1.0,
+      });
       this.sandbox.addBody(floor, { kind: 'floor', material: 'wood', draggable: false });
       const toyPool = [
         { art: 'car', label: 'Xe tải', color: '#FFE7BD' },
@@ -186,9 +192,11 @@ export class FamilyHomeScene implements Scene {
       ];
       const count = this.level === 1 ? 3 : this.level === 2 ? 4 : 5;
       for (let i = 0; i < count; i++) {
-        const b = Matter.Bodies.rectangle(295 + i * 95, 495, 62, 62, {
-          restitution: 0.32,
-          friction: 0.5,
+        const b = Matter.Bodies.rectangle(278 + i * 96, 548, 62, 62, {
+          restitution: 0.05,
+          friction: 0.85,
+          frictionStatic: 0.95,
+          frictionAir: 0.04,
         });
         this.sandbox.addBody(b, {
           kind: 'toy',
@@ -223,13 +231,15 @@ export class FamilyHomeScene implements Scene {
     this.stirAngle = 0;
     this.servedBowls.clear();
     this.sandbox = new PhysicsSandbox({
-      gravityY: 0.9,
+      gravityY: 1.7,
       particles: this.app.particles,
-      bounds: { left: 30, top: 85, right: LOGICAL_W - 30, bottom: 635 },
+      bounds: { left: 30, top: 90, right: LOGICAL_W - 30, bottom: 607 },
     });
     const table = Matter.Bodies.rectangle(LOGICAL_W / 2, 635, LOGICAL_W + 400, 56, {
       isStatic: true,
-      friction: 0.7,
+      restitution: 0.02,
+      friction: 0.92,
+      frictionStatic: 1.0,
     });
     this.sandbox.addBody(table, { kind: 'table', material: 'wood', draggable: false });
 
@@ -247,12 +257,14 @@ export class FamilyHomeScene implements Scene {
             .slice(0, 3)
             .map((f) => f.veggie)
         : [];
-    const xPositions = [220, 325, 430, 850, 955];
+    const xPositions = [205, 300, 395, 890, 990];
     this.ingredients = [];
     foods.forEach((f, i) => {
-      const b = Matter.Bodies.circle(xPositions[i], 535, 28, {
-        restitution: 0.35,
-        friction: 0.5,
+      const b = Matter.Bodies.circle(xPositions[i], 574, 28, {
+        restitution: 0.05,
+        friction: 0.85,
+        frictionStatic: 0.95,
+        frictionAir: 0.04,
       });
       this.sandbox!.addBody(b, {
         kind: 'food',
@@ -418,21 +430,18 @@ export class FamilyHomeScene implements Scene {
 
   private renderModeBar(ctx: CanvasRenderingContext2D): void {
     const st = store.getState();
-    const tabs: Array<{ id: FamilyMode; label: string }> = [
-      { id: 'cook', label: 'Nấu Bữa Cơm' },
-      { id: 'chores', label: `Giúp ${st.dadLabel} ${st.momLabel}` },
-      { id: 'emotions', label: 'Cảm Xúc' },
-      { id: 'bonding', label: 'Thẻ Gắn Kết' },
+    const tabs: Array<{ id: FamilyMode; label: string; icon: 'soup_pot' | 'watering_can' | 'teddy_heart' | 'family_card' }> = [
+      { id: 'cook', label: 'Nấu Bữa Cơm', icon: 'soup_pot' },
+      { id: 'chores', label: `Giúp ${st.dadLabel} ${st.momLabel}`, icon: 'watering_can' },
+      { id: 'emotions', label: 'Cảm Xúc', icon: 'teddy_heart' },
+      { id: 'bonding', label: 'Thẻ Gắn Kết', icon: 'family_card' },
     ];
     tabs.forEach((t, i) => {
-      const x = 112 + i * 216;
-      const active = this.mode === t.id;
-      drawRoundedCard(ctx, x, 20, 202, 50, 20, active ? '#FFD166' : '#FFFDF7', INK, active ? 5 : 3);
-      drawCrispText(ctx, t.label, x + 101, 46, {
-        size: 16.5,
-        weight: 800,
-        font: FONT_DISPLAY,
-        color: INK,
+      const x = 104 + i * 218;
+      drawModeTab(ctx, x, 14, 206, 60, {
+        icon: t.icon,
+        label: t.label,
+        active: this.mode === t.id,
       });
     });
   }
@@ -477,8 +486,34 @@ export class FamilyHomeScene implements Scene {
       }
     }
 
-    // Warm kitchen counter
+    // 3-step visual cooking progress strip (top-right inside kitchen)
+    const steps: Array<{ key: CookPhase; label: string }> = [
+      { key: 'add', label: '1. Rau' },
+      { key: 'stir', label: '2. Khuấy' },
+      { key: 'serve', label: '3. Mời' },
+    ];
+    drawRoundedCard(ctx, 910, 128, 275, 42, 16, 'rgba(255,253,247,0.92)', INK, 2);
+    steps.forEach((stItem, idx) => {
+      const curIdx = steps.findIndex((s) => s.key === this.cookPhase);
+      const active = idx === curIdx;
+      const done = idx < curIdx;
+      const sx = 918 + idx * 88;
+      if (active || done) {
+        ctx.fillStyle = done ? '#6BCB77' : '#FFD166';
+        roundRectPath(ctx, sx, 134, 82, 30, 11);
+        ctx.fill();
+      }
+      drawCrispText(ctx, stItem.label, sx + 41, 150, {
+        size: 13.5,
+        font: FONT_DISPLAY,
+        color: INK,
+      });
+    });
+
+    // Warm kitchen counter + twin wooden cutting boards flanking the pot!
     fillFullGround(ctx, 608, '#E8C594', INK);
+    drawRoundedCard(ctx, 148, 594, 304, 22, 9, '#C9935B', INK, 2);
+    drawRoundedCard(ctx, 830, 594, 220, 22, 9, '#C9935B', INK, 2);
     drawSoupPot(
       ctx,
       640,
@@ -539,16 +574,20 @@ export class FamilyHomeScene implements Scene {
   }
 
   private renderChoresMode(ctx: CanvasRenderingContext2D, time: number): void {
-    const subs: Array<{ id: 'flower' | 'toys' | 'water'; label: string }> = [
-      { id: 'flower', label: 'Tưới 3 chậu hoa' },
-      { id: 'toys', label: 'Dọn đồ chơi' },
-      { id: 'water', label: 'Mời nước' },
+    const subs: Array<{ id: 'flower' | 'toys' | 'water'; label: string; icon: 'flower_pot' | 'toy_box' | 'water_glass' }> = [
+      { id: 'flower', label: 'Tưới Hoa', icon: 'flower_pot' },
+      { id: 'toys', label: 'Dọn Đồ Chơi', icon: 'toy_box' },
+      { id: 'water', label: 'Mời Nước', icon: 'water_glass' },
     ];
     subs.forEach((s, i) => {
-      const sx = 350 + i * 200;
-      const active = this.choreSub === s.id;
-      drawRoundedCard(ctx, sx, 114, 180, 44, 16, active ? '#7BDFF2' : '#FFFDF7', INK, active ? 4 : 2);
-      drawCrispText(ctx, s.label, sx + 90, 137, { size: 16, font: FONT_DISPLAY, color: INK });
+      const sx = 304 + i * 228;
+      drawModeTab(ctx, sx, 106, 214, 50, {
+        icon: s.icon,
+        label: s.label,
+        active: this.choreSub === s.id,
+        activeBg: '#7BDFF2',
+        fontSize: 15,
+      });
     });
 
     drawRoundedCard(ctx, 210, 172, 860, 446, 30, '#FFFDF9', INK, 6);
@@ -727,6 +766,15 @@ export class FamilyHomeScene implements Scene {
       ctx.fill();
       ctx.stroke();
       drawRoundedCard(ctx, pot.x - 52, 504, 104, 19, 8, '#E6915E', INK, 0);
+      // Small water progress bar right above terracotta pot
+      ctx.fillStyle = 'rgba(59,49,43,0.16)';
+      roundRectPath(ctx, pot.x - 36, 486, 72, 9, 4.5);
+      ctx.fill();
+      if (pot.growth > 0.02) {
+        ctx.fillStyle = pot.growth >= 1 ? '#6BCB77' : '#5EC8F2';
+        roundRectPath(ctx, pot.x - 36, 486, Math.max(9, 72 * pot.growth), 9, 4.5);
+        ctx.fill();
+      }
       ctx.restore();
     }
 
@@ -793,15 +841,21 @@ export class FamilyHomeScene implements Scene {
       blanket: this.teddyBlanket,
       music: this.teddyMusic,
     });
-    const careBtns = [
-      { label: 'Ôm Gấu', bg: '#FFADAD', active: this.teddyMood === 'happy' },
-      { label: 'Đắp chăn', bg: '#7BDFF2', active: this.teddyBlanket },
-      { label: 'Nhạc ru', bg: '#FFD166', active: this.teddyMusic },
+    const careBtns: Array<{ icon: 'heart_icon' | 'blanket_icon' | 'music_note'; label: string; bg: string; active: boolean }> = [
+      { icon: 'heart_icon', label: 'Ôm Gấu', bg: '#FFADAD', active: this.teddyMood === 'happy' },
+      { icon: 'blanket_icon', label: 'Đắp chăn', bg: '#7BDFF2', active: this.teddyBlanket },
+      { icon: 'music_note', label: 'Nhạc ru', bg: '#FFD166', active: this.teddyMusic },
     ];
     careBtns.forEach((cb, i) => {
-      const bx = 206 + i * 126;
-      drawRoundedCard(ctx, bx, 536, 114, 48, 16, cb.active ? cb.bg : '#F3E9D8', INK, cb.active ? 4 : 2);
-      drawCrispText(ctx, cb.label, bx + 57, 561, { size: 15, font: FONT_DISPLAY, color: INK });
+      const bx = 198 + i * 130;
+      drawModeTab(ctx, bx, 532, 122, 54, {
+        icon: cb.icon,
+        label: cb.label,
+        active: cb.active,
+        activeBg: cb.bg,
+        iconBg: '#FFFDF9',
+        fontSize: 13.5,
+      });
     });
 
     // Blooming 8-Petal Lotus Breathing Panel!
@@ -954,11 +1008,11 @@ export class FamilyHomeScene implements Scene {
   }
 
   onPointerDown(ev: PointerEventData): void {
-    if (ev.y >= 20 && ev.y <= 70) {
+    if (ev.y >= 12 && ev.y <= 76) {
       const ids: FamilyMode[] = ['cook', 'chores', 'emotions', 'bonding'];
       for (let i = 0; i < 4; i++) {
-        const bx = 112 + i * 216;
-        if (ev.x >= bx && ev.x <= bx + 202) {
+        const bx = 104 + i * 218;
+        if (ev.x >= bx && ev.x <= bx + 206) {
           soundEngine.playPop();
           this.switchMode(ids[i]);
           return;
@@ -1005,18 +1059,18 @@ export class FamilyHomeScene implements Scene {
     }
 
     if (this.mode === 'chores') {
-      if (ev.y >= 114 && ev.y <= 158) {
-        if (ev.x >= 350 && ev.x <= 530) {
+      if (ev.y >= 106 && ev.y <= 156) {
+        if (ev.x >= 304 && ev.x <= 518) {
           soundEngine.playPop();
           this.setupChoresSub('flower', true);
           return;
         }
-        if (ev.x >= 550 && ev.x <= 730) {
+        if (ev.x >= 532 && ev.x <= 746) {
           soundEngine.playPop();
           this.setupChoresSub('toys', true);
           return;
         }
-        if (ev.x >= 750 && ev.x <= 930) {
+        if (ev.x >= 760 && ev.x <= 974) {
           soundEngine.playPop();
           this.setupChoresSub('water', true);
           return;
@@ -1077,8 +1131,8 @@ export class FamilyHomeScene implements Scene {
         }
       });
       // Teddy care action buttons
-      if (ev.y >= 536 && ev.y <= 584) {
-        if (ev.x >= 206 && ev.x <= 320) {
+      if (ev.y >= 530 && ev.y <= 588) {
+        if (ev.x >= 198 && ev.x <= 320) {
           this.teddyMood = 'happy';
           this.app.particles.burstHearts(390, 380, 12);
           soundEngine.playSuccessFanfare();
@@ -1086,14 +1140,14 @@ export class FamilyHomeScene implements Scene {
           void narration.celebrate('Ôm Gấu ấm quá, Gấu cười rồi!', 'praise', 'family_teddy_hug');
           return;
         }
-        if (ev.x >= 332 && ev.x <= 446) {
+        if (ev.x >= 328 && ev.x <= 450) {
           this.teddyBlanket = !this.teddyBlanket;
           this.teddyMood = 'happy';
           soundEngine.playPop(1.2);
           this.app.particles.burstStars(390, 420, 8);
           return;
         }
-        if (ev.x >= 458 && ev.x <= 572) {
+        if (ev.x >= 458 && ev.x <= 580) {
           this.teddyMusic = !this.teddyMusic;
           this.teddyMood = 'happy';
           soundEngine.playLullabyChime();

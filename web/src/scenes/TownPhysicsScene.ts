@@ -18,6 +18,7 @@ import {
   drawDumpTruck,
   drawFireTruck,
   drawHelicopter,
+  drawModeTab,
   drawRocket,
   drawRoundedCard,
   drawSmoothCloud,
@@ -44,29 +45,31 @@ export class TownPhysicsScene implements Scene {
   private crates: Matter.Body[] = [];
   private dumpTruck!: Matter.Body;
   private fireTruck!: Matter.Body;
-  private trainBody!: Matter.Body;
-  private rocketX = 1142;
-  private rocketY = 516;
+  private trainX = 360;
+  private trainVx = 0;
+  private trainAutoDir = 1;
+  private trainMidBonusArmed = false;
+  private rocketX = 1156;
+  private rocketY = 508;
   private rocketLaunching = false;
   private rocketVelY = 0;
   private shakeTimer = 0;
   private isNight = false;
   private fireSirenTimer = 0;
-  private craneHookX = 270;
-  private craneHookY = 235;
+  private craneHookX = 220;
+  private craneHookY = 395;
   private draggingCrane = false;
   private heldCrate: Matter.Body | null = null;
   private deliveredCrates = new Set<number>();
-  private trainAutoDir = 1;
   private dumpTilt = 0;
   private dumpTiltTimer = 0;
   private rainDrops: Array<{ x: number; y: number; vy: number }> = [];
-  private cloudX = 290;
-  private cloudY = 124;
+  private cloudX = 275;
+  private cloudY = 126;
   private draggingCloud = false;
 
   // Rescue Helicopter Air-Drop!
-  private chopperX = 360;
+  private chopperX = 340;
   private chopperDir = 1;
   private chopperCarrying = true;
   private drops: ParachuteDrop[] = [];
@@ -99,12 +102,18 @@ export class TownPhysicsScene implements Scene {
     this.level = level;
     this.isNight = level === 3;
     this.rocketLaunching = false;
-    this.rocketY = 516;
+    this.rocketY = 508;
     this.rocketVelY = 0;
     this.shakeTimer = 0;
     this.fireSirenTimer = 0;
     this.dumpTilt = 0;
     this.dumpTiltTimer = 0;
+    this.trainX = 360;
+    this.trainVx = 0;
+    this.trainAutoDir = 1;
+    this.trainMidBonusArmed = false;
+    this.craneHookX = 220;
+    this.craneHookY = 395;
     this.deliveredCrates.clear();
     this.rainDrops = [];
     this.drops = [];
@@ -123,61 +132,62 @@ export class TownPhysicsScene implements Scene {
     this.rainbowAlpha = 0;
 
     this.sandbox = new PhysicsSandbox({
-      gravityY: 1.0,
+      gravityY: 1.75,
       particles: this.app.particles,
-      bounds: { left: 20, top: 20, right: LOGICAL_W - 20, bottom: 635 },
+      bounds: { left: 20, top: 20, right: LOGICAL_W - 20, bottom: 620 },
     });
 
-    const ground = Matter.Bodies.rectangle(LOGICAL_W / 2, 665, LOGICAL_W + 400, 70, {
+    const ground = Matter.Bodies.rectangle(LOGICAL_W / 2, 655, LOGICAL_W + 400, 70, {
       isStatic: true,
-      friction: 0.75,
+      restitution: 0.02,
+      friction: 0.92,
+      frictionStatic: 1.0,
     });
-    const warehousePlatform = Matter.Bodies.rectangle(885, 560, 190, 22, {
+    const warehousePlatform = Matter.Bodies.rectangle(828, 524, 176, 22, {
       isStatic: true,
-      friction: 0.7,
+      restitution: 0.02,
+      friction: 0.92,
+      frictionStatic: 1.0,
     });
     this.sandbox.addBody(ground, { kind: 'ground', material: 'wood', draggable: false });
     this.sandbox.addBody(warehousePlatform, { kind: 'platform', material: 'wood', draggable: false });
 
-    this.dumpTruck = Matter.Bodies.rectangle(365, 584, 128, 60, {
-      density: 0.004,
-      friction: 0.2,
-      restitution: 0.25,
-      frictionAir: 0.02,
+    this.dumpTruck = Matter.Bodies.rectangle(415, 588, 128, 60, {
+      density: 0.006,
+      friction: 0.45,
+      frictionStatic: 0.85,
+      restitution: 0.04,
+      frictionAir: 0.04,
     });
     this.sandbox.addBody(this.dumpTruck, { kind: 'dumpTruck', material: 'wood', draggable: true });
 
-    this.fireTruck = Matter.Bodies.rectangle(530, 584, 124, 58, {
-      density: 0.004,
-      friction: 0.2,
-      restitution: 0.25,
-      frictionAir: 0.02,
+    this.fireTruck = Matter.Bodies.rectangle(615, 588, 124, 58, {
+      density: 0.006,
+      friction: 0.45,
+      frictionStatic: 0.85,
+      restitution: 0.04,
+      frictionAir: 0.04,
     });
     this.sandbox.addBody(this.fireTruck, { kind: 'fireTruck', material: 'wood', draggable: true });
-
-    this.trainBody = Matter.Bodies.rectangle(690, 584, 124, 62, {
-      density: 0.0045,
-      friction: 0.14,
-      restitution: 0.2,
-      frictionAir: 0.015,
-    });
-    this.sandbox.addBody(this.trainBody, { kind: 'train', material: 'wood', draggable: true });
 
     this.crates = [];
     const crateColors = ['#FFB703', '#4ECDC4', '#F26B5B', '#6BCB77', '#9B7EDE'];
     const crateCoords = [
-      [182, 598],
-      [234, 598],
-      [286, 598],
-      [208, 550],
-      [260, 550],
+      [170, 598],
+      [220, 598],
+      [270, 598],
+      [195, 553],
+      [245, 553],
     ];
-    for (let i = 0; i < 5; i++) {
+    const initialCrates = level === 1 ? 4 : 5;
+    for (let i = 0; i < initialCrates; i++) {
       const [cx, cy] = crateCoords[i];
       const box = Matter.Bodies.rectangle(cx, cy, 44, 44, {
-        restitution: 0.22,
-        friction: 0.72,
-        density: 0.0022,
+        restitution: 0.04,
+        friction: 0.9,
+        frictionStatic: 0.95,
+        frictionAir: 0.035,
+        density: 0.0035,
       });
       this.sandbox.addBody(box, {
         kind: 'crate',
@@ -207,9 +217,9 @@ export class TownPhysicsScene implements Scene {
     soundEngine.playChopper();
     narration.triggerHaptic(14);
     this.drops.push({
-      x: Math.max(180, Math.min(920, this.chopperX)),
-      y: 196,
-      vy: 66,
+      x: Math.max(170, Math.min(890, this.chopperX)),
+      y: 172,
+      vy: 68,
       phase: Math.random() * Math.PI * 2,
       color: colors[this.crates.length % colors.length],
     });
@@ -222,8 +232,11 @@ export class TownPhysicsScene implements Scene {
   private spawnCrateAt(x: number, y: number, color?: string): void {
     const colors = ['#FFB703', '#4ECDC4', '#F26B5B', '#6BCB77', '#9B7EDE'];
     const box = Matter.Bodies.rectangle(x, y, 44, 44, {
-      restitution: 0.25,
-      friction: 0.68,
+      restitution: 0.04,
+      friction: 0.9,
+      frictionStatic: 0.95,
+      frictionAir: 0.035,
+      density: 0.0035,
     });
     this.sandbox.addBody(box, {
       kind: 'crate',
@@ -240,23 +253,46 @@ export class TownPhysicsScene implements Scene {
 
     if (this.shakeTimer > 0) this.shakeTimer = Math.max(0, this.shakeTimer - dt * 2.5);
 
-    // Helicopter patrolling upper sky cleanly below tabs
+    // Helicopter patrolling upper sky cleanly below top bar
     this.chopperX += this.chopperDir * 72 * dt;
-    if (this.chopperX > 980) this.chopperDir = -1;
-    if (this.chopperX < 250) this.chopperDir = 1;
+    if (this.chopperX > 920) this.chopperDir = -1;
+    if (this.chopperX < 240) this.chopperDir = 1;
 
-    // Parachute supply crates gently swaying down
+    // Parachute supply crates gently swaying down onto road/warehouse
     for (let i = this.drops.length - 1; i >= 0; i--) {
       const d = this.drops[i];
       d.phase += dt * 3.2;
       d.y += d.vy * dt;
-      d.x += Math.sin(d.phase) * 28 * dt;
-      if (d.y >= 518) {
+      d.x += Math.sin(d.phase) * 26 * dt;
+      if (d.y >= 492) {
         this.spawnCrateAt(d.x, d.y, d.color);
         soundEngine.playSnap();
         this.app.particles.burstStars(d.x, d.y, 8);
         this.drops.splice(i, 1);
       }
+    }
+
+    // Elevated Viaduct Train movement (smooth, zero collision jam with trucks/crates!)
+    if (this.trafficLight === 'red') {
+      this.trainVx *= Math.pow(0.05, dt);
+    } else if (this.trafficLight === 'yellow' && Math.abs(this.trainVx) > 120) {
+      this.trainVx = Math.sign(this.trainVx) * Math.max(115, Math.abs(this.trainVx) * 0.92);
+    }
+    this.trainX += this.trainVx * dt;
+    this.trainVx *= Math.pow(0.68, dt);
+    if (this.trainX < 120) {
+      this.trainX = 120;
+      this.trainVx = Math.abs(this.trainVx) * 0.35;
+    } else if (this.trainX > 1140) {
+      this.trainX = 1140;
+      this.trainVx = -Math.abs(this.trainVx) * 0.35;
+    }
+    if (this.trainMidBonusArmed && Math.abs(this.trainX - 640) < 38) {
+      this.trainMidBonusArmed = false;
+      this.app.particles.burstStars(this.trainX, 198, 6);
+    }
+    if (Math.random() < (Math.abs(this.trainVx) > 40 ? 0.24 : 0.07)) {
+      this.app.particles.emitSmoke(this.trainX + 18, 174);
     }
 
     // Dump truck hydraulic bed animation
@@ -267,30 +303,27 @@ export class TownPhysicsScene implements Scene {
       this.dumpTilt = Math.max(0, this.dumpTilt - dt * 2.4);
     }
 
-    for (const v of [this.dumpTruck, this.fireTruck, this.trainBody]) {
-      if (Math.abs(v.angle) > 0.35) {
-        Matter.Body.setAngularVelocity(v, -v.angle * 0.12);
+    // Keep road vehicles solidly upright on their tires
+    for (const v of [this.dumpTruck, this.fireTruck]) {
+      if (Math.abs(v.angle) > 0.16) {
+        Matter.Body.setAngularVelocity(v, -v.angle * 0.28);
       }
     }
 
-    if (Math.random() < 0.08) {
-      this.app.particles.emitSmoke(this.trainBody.position.x + 22, this.trainBody.position.y - 44);
-    }
-
     // Fire truck pressurized spray & toy house rescue
-    const houseX = 1020;
+    const houseX = 992;
     if (this.fireSirenTimer > 0) {
       this.fireSirenTimer -= dt;
-      // Gently drive fire truck closer to burning house if far away
       const distX = houseX - this.fireTruck.position.x;
-      if (this.fireActive && Math.abs(distX) > 210) {
+      if (this.fireActive && Math.abs(distX) > 220) {
+        Matter.Sleeping.set(this.fireTruck, false);
         Matter.Body.setVelocity(this.fireTruck, {
-          x: Math.sign(distX) * 3.4,
+          x: Math.sign(distX) * 3.2,
           y: this.fireTruck.velocity.y,
         });
       }
       const dir = this.fireTruck.position.x < houseX ? 1 : -1;
-      if (Math.random() < 0.85) {
+      if (Math.random() < 0.72) {
         this.app.particles.emitWater(
           this.fireTruck.position.x + dir * 24,
           this.fireTruck.position.y - 30,
@@ -298,7 +331,7 @@ export class TownPhysicsScene implements Scene {
           -190
         );
       }
-      if (this.fireActive && Math.abs(this.fireTruck.position.x - houseX) < 320) {
+      if (this.fireActive && Math.abs(this.fireTruck.position.x - houseX) < 350) {
         this.fireHealth -= 48 * dt;
         if (this.fireHealth <= 0) {
           this.fireActive = false;
@@ -306,8 +339,8 @@ export class TownPhysicsScene implements Scene {
           this.fireRespawnTimer = this.level === 3 ? 6 : 9;
           this.rainbowAlpha = Math.max(this.rainbowAlpha, 0.85);
           store.addStars('town', 1);
-          this.app.particles.emitSmoke(houseX, 468);
-          this.app.particles.burstStars(houseX, 470, 18);
+          this.app.particles.emitSmoke(houseX, 462);
+          this.app.particles.burstStars(houseX, 464, 16);
           void narration.celebrate('Dập tắt rồi! Giỏi quá!', 'praise', 'town_fire_done');
         }
       }
@@ -322,6 +355,7 @@ export class TownPhysicsScene implements Scene {
     }
 
     if (this.heldCrate) {
+      Matter.Sleeping.set(this.heldCrate, false);
       Matter.Body.setPosition(this.heldCrate, {
         x: this.craneHookX,
         y: this.craneHookY + 34,
@@ -332,14 +366,14 @@ export class TownPhysicsScene implements Scene {
     for (const c of this.crates) {
       if (
         !this.deliveredCrates.has(c.id) &&
-        c.position.x > 790 &&
-        c.position.x < 980 &&
-        c.position.y > 455 &&
-        c.position.y < 555 &&
+        c.position.x > 740 &&
+        c.position.x < 916 &&
+        c.position.y > 425 &&
+        c.position.y < 520 &&
         c.speed < 1.2
       ) {
         this.deliveredCrates.add(c.id);
-        this.app.particles.burstStars(c.position.x, c.position.y, 12);
+        this.app.particles.burstStars(c.position.x, c.position.y, 10);
         store.addStars('town', 1);
         soundEngine.playSuccessFanfare();
         if (this.deliveredCrates.size >= this.targetCrates) {
@@ -358,17 +392,17 @@ export class TownPhysicsScene implements Scene {
       this.rainbowAlpha = Math.max(0, this.rainbowAlpha - dt * 0.04);
     }
 
-    // Traffic light affects both Train and Dump Truck!
-    for (const v of [this.trainBody, this.dumpTruck]) {
-      if (this.trafficLight === 'red' && Math.abs(v.velocity.x) > 0.2) {
-        Matter.Body.setVelocity(v, { x: v.velocity.x * 0.8, y: v.velocity.y });
-      } else if (this.trafficLight === 'yellow' && Math.abs(v.velocity.x) > 2.2) {
-        Matter.Body.setVelocity(v, { x: v.velocity.x * 0.93, y: v.velocity.y });
-      }
-    }
-
-    if (Math.abs(this.trainBody.velocity.x) > 0.6 && Math.random() < 0.22) {
-      this.app.particles.emitSmoke(this.trainBody.position.x + 26, this.trainBody.position.y - 44);
+    // Traffic light affects Dump Truck
+    if (this.trafficLight === 'red' && Math.abs(this.dumpTruck.velocity.x) > 0.2) {
+      Matter.Body.setVelocity(this.dumpTruck, {
+        x: this.dumpTruck.velocity.x * 0.8,
+        y: this.dumpTruck.velocity.y,
+      });
+    } else if (this.trafficLight === 'yellow' && Math.abs(this.dumpTruck.velocity.x) > 2.2) {
+      Matter.Body.setVelocity(this.dumpTruck, {
+        x: this.dumpTruck.velocity.x * 0.93,
+        y: this.dumpTruck.velocity.y,
+      });
     }
 
     if (this.rocketLaunching) {
@@ -381,16 +415,16 @@ export class TownPhysicsScene implements Scene {
       }
       if (this.rocketY < -95) {
         this.rocketLaunching = false;
-        this.rocketY = 516;
+        this.rocketY = 508;
         this.rocketVelY = 0;
         this.rocketsLaunched += 1;
         store.addStars('town', 1);
-        this.app.particles.burstStars(this.rocketX, 460, 16);
+        this.app.particles.burstStars(this.rocketX, 452, 16);
         void narration.celebrate('Tên lửa bay vút lên trời rồi!');
       }
     }
 
-    if (this.draggingCloud && this.rainDrops.length < 44) {
+    if (this.draggingCloud && this.rainDrops.length < 36) {
       this.rainDrops.push({
         x: this.cloudX + (Math.random() - 0.5) * 90,
         y: this.cloudY + 26,
@@ -401,8 +435,8 @@ export class TownPhysicsScene implements Scene {
       const r = this.rainDrops[i];
       r.vy += 420 * dt;
       r.y += r.vy * dt;
-      if (r.y > 625) {
-        this.app.particles.emitWater(r.x, 622, (Math.random() - 0.5) * 60, -60);
+      if (r.y > 618) {
+        this.app.particles.emitWater(r.x, 616, (Math.random() - 0.5) * 60, -60);
         soundEngine.playRainDrop();
         this.rainDrops.splice(i, 1);
       }
@@ -576,26 +610,26 @@ export class TownPhysicsScene implements Scene {
       ctx.restore();
     }
 
-    // Interactive Traffic Light
+    // Interactive Traffic Light on central sidewalk (cleanly clear of trucks!)
     ctx.save();
     ctx.fillStyle = '#524842';
-    ctx.fillRect(671, 520, 8, 108);
-    drawRoundedCard(ctx, 654, 458, 42, 84, 12, '#3B312B', INK, 3);
+    ctx.fillRect(511, 520, 8, 100);
+    drawRoundedCard(ctx, 494, 456, 42, 84, 12, '#3B312B', INK, 3);
     const tlColors: Array<{ key: 'red' | 'yellow' | 'green'; y: number; on: string; off: string }> = [
-      { key: 'red', y: 476, on: '#FF595E', off: '#5C3A3A' },
-      { key: 'yellow', y: 500, on: '#FFD166', off: '#5E5338' },
-      { key: 'green', y: 524, on: '#6BCB77', off: '#35523A' },
+      { key: 'red', y: 474, on: '#FF595E', off: '#5C3A3A' },
+      { key: 'yellow', y: 498, on: '#FFD166', off: '#5E5338' },
+      { key: 'green', y: 522, on: '#6BCB77', off: '#35523A' },
     ];
     for (const light of tlColors) {
       const lit = this.trafficLight === light.key;
       ctx.fillStyle = lit ? light.on : light.off;
       ctx.beginPath();
-      ctx.arc(675, light.y, 9, 0, Math.PI * 2);
+      ctx.arc(515, light.y, 9, 0, Math.PI * 2);
       ctx.fill();
       if (lit) {
         ctx.fillStyle = 'rgba(255,255,255,0.52)';
         ctx.beginPath();
-        ctx.arc(672, light.y - 3, 2.5, 0, Math.PI * 2);
+        ctx.arc(512, light.y - 3, 2.5, 0, Math.PI * 2);
         ctx.fill();
       }
     }
@@ -603,7 +637,7 @@ export class TownPhysicsScene implements Scene {
 
     // Sun / Moon interactive toggle
     ctx.save();
-    ctx.translate(152, 84);
+    ctx.translate(140, 84);
     ctx.fillStyle = radialShade(ctx, -6, -6, 30, this.isNight ? '#FFF1A8' : '#FFD166', 24, -20);
     ctx.strokeStyle = INK;
     ctx.lineWidth = 3;
@@ -619,6 +653,47 @@ export class TownPhysicsScene implements Scene {
     }
     ctx.restore();
 
+    // Elevated Stone Railway Viaduct Bridge (y = 246..288) — dedicated tier for Train!
+    ctx.save();
+    const viaductCol = this.isNight ? '#4A5568' : '#D6C7B2';
+    ctx.fillStyle = verticalGrad(ctx, 246, 288, viaductCol, 14, -22);
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.6;
+    ctx.fillRect(-10, 246, LOGICAL_W + 20, 42);
+    ctx.strokeRect(-10, 246, LOGICAL_W + 20, 42);
+    // Stone arches along viaduct
+    ctx.fillStyle = this.isNight ? '#24344D' : 'rgba(130, 110, 90, 0.25)';
+    for (let ax = 68; ax < LOGICAL_W; ax += 116) {
+      ctx.beginPath();
+      ctx.arc(ax, 288, 28, Math.PI, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    // Support pillars behind road skyline
+    ctx.fillStyle = this.isNight ? '#39465E' : 'rgba(196, 178, 152, 0.55)';
+    for (const px of [12, 236, 468, 700, 932, 1230]) {
+      ctx.fillRect(px, 288, 18, 332);
+    }
+    // Wooden railway sleepers & steel top rail
+    ctx.fillStyle = '#8D5B32';
+    for (let sx = 0; sx < LOGICAL_W; sx += 28) {
+      ctx.fillRect(sx, 240, 12, 6);
+    }
+    ctx.fillStyle = '#524842';
+    ctx.fillRect(-10, 238, LOGICAL_W + 20, 4);
+    // Small station signs on both ends
+    for (const [stX, label] of [
+      [56, 'GA A'],
+      [1224, 'GA B'],
+    ] as const) {
+      drawRoundedCard(ctx, stX - 30, 212, 60, 26, 8, '#FFE599', INK, 2);
+      drawCrispText(ctx, label, stX, 226, { size: 12, font: FONT_DISPLAY, color: INK });
+    }
+    // Dedicated Elevated Train smoothly gliding on the viaduct
+    drawTrain(ctx, this.trainX, 212, 0.86, time);
+    ctx.restore();
+
     // Rain Cloud
     drawSmoothCloud(ctx, this.cloudX, this.cloudY, 1.02, {
       outlined: true,
@@ -632,11 +707,11 @@ export class TownPhysicsScene implements Scene {
       ctx.fill();
     }
 
-    // Rescue Helicopter patrolling sky
+    // Rescue Helicopter patrolling upper sky
     ctx.save();
-    ctx.translate(this.chopperX, 162 + Math.sin(time * 2.4) * 7);
+    ctx.translate(this.chopperX, 136 + Math.sin(time * 2.4) * 6);
     if (this.chopperDir < 0) ctx.scale(-1, 1);
-    drawHelicopter(ctx, 0, 0, 0.92, time, this.chopperCarrying);
+    drawHelicopter(ctx, 0, 0, 0.9, time, this.chopperCarrying);
     ctx.restore();
 
     // Falling Parachute Supply Crates
@@ -671,37 +746,37 @@ export class TownPhysicsScene implements Scene {
       ctx.restore();
     }
 
-    // Full-bleed Asphalt Road + crosswalk curb
-    fillFullGround(ctx, 628, '#6F655E', INK);
+    // Full-bleed Asphalt Road + crosswalk curb (top y = 620)
+    fillFullGround(ctx, 620, '#6F655E', INK);
     ctx.fillStyle = '#E8DFD1';
-    for (let cx = 640; cx <= 720; cx += 22) {
-      ctx.fillRect(cx, 632, 12, 5);
+    for (let cx = 480; cx <= 550; cx += 22) {
+      ctx.fillRect(cx, 624, 12, 5);
     }
     ctx.fillStyle = '#FFD166';
-    for (let x = -450; x < LOGICAL_W + 450; x += 90) {
+    for (let x = 0; x < LOGICAL_W; x += 90) {
       ctx.fillRect(x, 668, 46, 8);
     }
 
     // Mission Chip in safe top area
-    drawRoundedCard(ctx, 290, 20, 488, 48, 20, 'rgba(255,253,247,0.95)', INK, 3);
+    drawRoundedCard(ctx, 220, 18, 540, 48, 20, 'rgba(255,253,247,0.95)', INK, 3);
     drawCrispText(
       ctx,
-      `Nhiệm vụ: Kho ${this.deliveredCrates.size}/${this.targetCrates}  •  Dập lửa ${this.firesExtinguished}  •  Tên lửa ${this.rocketsLaunched}`,
-      534,
-      45,
-      { size: 15, weight: 800, font: FONT_DISPLAY, color: INK }
+      `★ Kho ${this.deliveredCrates.size}/${this.targetCrates}  •  Dập lửa ${this.firesExtinguished}  •  Tên lửa ${this.rocketsLaunched}`,
+      490,
+      43,
+      { size: 15.5, weight: 800, font: FONT_DISPLAY, color: INK }
     );
 
-    // Warehouse drop zone
+    // Warehouse drop zone (elevated cleanly above road lane, zero blocking!)
     const highlightDrop = this.heldCrate !== null;
     drawRoundedCard(
       ctx,
-      790,
-      455,
-      190,
-      96,
+      740,
+      425,
+      176,
+      95,
       16,
-      highlightDrop ? 'rgba(107, 203, 119, 0.44)' : 'rgba(255, 224, 178, 0.84)',
+      highlightDrop ? 'rgba(107, 203, 119, 0.44)' : 'rgba(255, 224, 178, 0.86)',
       highlightDrop ? '#2A9D8F' : '#FB8500',
       0
     );
@@ -709,47 +784,62 @@ export class TownPhysicsScene implements Scene {
       ctx.fillStyle = i % 2 === 0 ? '#F26B5B' : '#FFFDF7';
       ctx.strokeStyle = INK;
       ctx.lineWidth = 1.8;
-      roundRectPath(ctx, 790 + i * 31.6, 444, 31.6, 16, 4);
+      roundRectPath(ctx, 740 + i * 29.3, 414, 29.3, 16, 4);
       ctx.fill();
       ctx.stroke();
     }
-    drawCrispText(ctx, `Kho hàng (${this.deliveredCrates.size}/${this.targetCrates})`, 885, 480, {
-      size: 16.5,
+    drawCrispText(ctx, `Kho hàng (${this.deliveredCrates.size}/${this.targetCrates})`, 828, 452, {
+      size: 16,
       weight: 800,
       font: FONT_DISPLAY,
       color: INK,
     });
     ctx.save();
-    ctx.translate(885, 560);
-    drawWoodBlock(ctx, 190, 22, '#D9A76A', undefined, 6);
+    ctx.translate(828, 524);
+    drawWoodBlock(ctx, 176, 22, '#D9A76A', undefined, 6);
     ctx.restore();
+    // Warehouse support legs
+    ctx.fillStyle = '#8D5B32';
+    ctx.fillRect(752, 535, 10, 85);
+    ctx.fillRect(894, 535, 10, 85);
 
-    // 2-Story Toy House Rescue Target (with roof flames & extinguish progress ring!)
+    // 2-Story Toy House Rescue Target (x = 992)
     ctx.save();
-    const hx = 1020;
-    ctx.fillStyle = verticalGrad(ctx, 512, 628, '#FFF3D6', 12, -20);
+    const hx = 992;
+    ctx.fillStyle = verticalGrad(ctx, 504, 620, '#FFF3D6', 12, -20);
     ctx.strokeStyle = INK;
     ctx.lineWidth = 2.8;
-    roundRectPath(ctx, hx - 40, 512, 80, 116, 8);
+    roundRectPath(ctx, hx - 40, 504, 80, 116, 8);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = verticalGrad(ctx, 476, 514, '#E07A5F', 20, -24);
+    ctx.fillStyle = verticalGrad(ctx, 468, 506, '#E07A5F', 20, -24);
     ctx.beginPath();
-    ctx.moveTo(hx - 48, 514);
-    ctx.lineTo(hx, 476);
-    ctx.lineTo(hx + 48, 514);
+    ctx.moveTo(hx - 48, 506);
+    ctx.lineTo(hx, 468);
+    ctx.lineTo(hx + 48, 506);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
     // Lit windows & door
     ctx.fillStyle = this.isNight ? '#FFE082' : '#B8E8FC';
     for (const wx of [hx - 24, hx + 8]) {
-      roundRectPath(ctx, wx, 532, 16, 18, 4);
+      roundRectPath(ctx, wx, 524, 16, 18, 4);
       ctx.fill();
       ctx.stroke();
     }
+    // Happy waving person silhouette inside window after rescue!
+    if (!this.fireActive) {
+      ctx.fillStyle = '#FFB703';
+      ctx.beginPath();
+      ctx.arc(hx - 16, 533, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#6BCB77';
+      ctx.beginPath();
+      ctx.arc(hx + 16, 533, 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.fillStyle = '#D9A76A';
-    roundRectPath(ctx, hx - 12, 580, 24, 48, 6);
+    roundRectPath(ctx, hx - 12, 572, 24, 48, 6);
     ctx.fill();
     ctx.stroke();
 
@@ -757,7 +847,7 @@ export class TownPhysicsScene implements Scene {
       const ratio = Math.max(0.25, this.fireHealth / this.fireMaxHealth);
       for (const ox of [-16, 0, 16]) {
         ctx.save();
-        ctx.translate(hx + ox, 486);
+        ctx.translate(hx + ox, 478);
         const fScale = ratio * (ox === 0 ? 1.15 : 0.78);
         ctx.scale(fScale, fScale);
         const fl = Math.sin(time * 16 + ox) * 5;
@@ -784,42 +874,42 @@ export class TownPhysicsScene implements Scene {
         ctx.strokeStyle = 'rgba(255,255,255,0.65)';
         ctx.lineWidth = 6;
         ctx.beginPath();
-        ctx.arc(hx, 434, 16, 0, Math.PI * 2);
+        ctx.arc(hx, 428, 16, 0, Math.PI * 2);
         ctx.stroke();
         ctx.strokeStyle = '#5AA9E6';
         ctx.beginPath();
-        ctx.arc(hx, 434, 16, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pctDone);
+        ctx.arc(hx, 428, 16, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pctDone);
         ctx.stroke();
       }
     }
     ctx.restore();
 
-    // Magnetic Crane tower with truss crossbars
+    // Magnetic Crane tower cleanly BELOW viaduct (y = 330..620!)
     ctx.save();
     ctx.strokeStyle = INK;
     ctx.lineWidth = 3;
-    ctx.fillStyle = verticalGrad(ctx, 170, 628, '#FFB703', 24, -20);
-    roundRectPath(ctx, 108, 170, 26, 460, 6);
+    ctx.fillStyle = verticalGrad(ctx, 330, 620, '#FFB703', 24, -20);
+    roundRectPath(ctx, 96, 330, 24, 290, 6);
     ctx.fill();
     ctx.stroke();
     ctx.strokeStyle = 'rgba(139, 90, 20, 0.55)';
-    ctx.lineWidth = 2.2;
-    for (let ty = 200; ty < 605; ty += 36) {
+    ctx.lineWidth = 2;
+    for (let ty = 354; ty < 600; ty += 36) {
       ctx.beginPath();
-      ctx.moveTo(111, ty);
-      ctx.lineTo(131, ty + 24);
-      ctx.moveTo(131, ty);
-      ctx.lineTo(111, ty + 24);
+      ctx.moveTo(99, ty);
+      ctx.lineTo(117, ty + 24);
+      ctx.moveTo(117, ty);
+      ctx.lineTo(99, ty + 24);
       ctx.stroke();
     }
     ctx.strokeStyle = INK;
     ctx.lineWidth = 3;
-    roundRectPath(ctx, 102, 165, 340, 22, 8);
+    roundRectPath(ctx, 90, 324, 800, 18, 8);
     ctx.fill();
     ctx.stroke();
     ctx.lineWidth = 4;
     ctx.beginPath();
-    ctx.moveTo(this.craneHookX, 187);
+    ctx.moveTo(this.craneHookX, 342);
     ctx.lineTo(this.craneHookX, this.craneHookY);
     ctx.stroke();
     if (this.heldCrate) {
@@ -836,21 +926,22 @@ export class TownPhysicsScene implements Scene {
 
     // Rocket Launchpad & Rocket
     ctx.save();
-    ctx.fillStyle = verticalGrad(ctx, 566, 628, '#524842', 12, -18);
+    ctx.fillStyle = verticalGrad(ctx, 558, 620, '#524842', 12, -18);
     ctx.strokeStyle = INK;
     ctx.lineWidth = 3;
-    roundRectPath(ctx, this.rocketX - 48, 566, 96, 62, 10);
+    roundRectPath(ctx, this.rocketX - 48, 558, 96, 62, 10);
     ctx.fill();
     ctx.stroke();
-    drawRocket(ctx, this.rocketX, this.rocketY, 1.15, this.rocketLaunching, time);
+    drawRocket(ctx, this.rocketX, this.rocketY, 1.12, this.rocketLaunching, time);
     ctx.restore();
 
-    drawRoundedCard(ctx, 1076, 142, 130, 54, 20, '#F26B5B', INK, 5);
-    drawCrispText(ctx, 'PHÓNG!', 1141, 170, {
-      size: 19,
-      weight: 800,
-      font: FONT_DISPLAY,
-      color: '#FFF9EE',
+    drawModeTab(ctx, 1084, 146, 146, 54, {
+      icon: 'rocket_icon',
+      label: 'PHÓNG!',
+      active: true,
+      activeBg: '#F26B5B',
+      textColor: '#FFF9EE',
+      fontSize: 16,
     });
 
     for (const c of this.crates) {
@@ -874,23 +965,23 @@ export class TownPhysicsScene implements Scene {
     drawFireTruck(ctx, 0, 0, 1.02, this.fireSirenTimer > 0, time);
     ctx.restore();
 
-    ctx.save();
-    ctx.translate(this.trainBody.position.x, this.trainBody.position.y);
-    ctx.rotate(this.trainBody.angle);
-    drawTrain(ctx, 0, 0, 1.05, time);
-    ctx.restore();
-
-    // 4-Button Bottom Quick Toolbar (cleanly clear of Bibo!)
+    // 4-Button Bottom Quick Toolbar with crisp vector illustrations!
     const btns = [
-      { label: '+ Thùng gỗ', bg: '#FFD166' },
-      { label: 'Trực thăng', bg: '#8ECAE6' },
-      { label: 'Chạy tàu', bg: '#7BDFF2' },
-      { label: 'Xịt cứu hỏa', bg: '#FFADAD' },
+      { icon: 'crate' as const, label: 'Thùng gỗ', bg: '#FFD166' },
+      { icon: 'chopper' as const, label: 'Trực thăng', bg: '#8ECAE6' },
+      { icon: 'train_icon' as const, label: 'Chạy tàu', bg: '#7BDFF2' },
+      { icon: 'fire_hose' as const, label: 'Cứu hỏa', bg: '#FFADAD' },
     ];
     btns.forEach((b, i) => {
-      const bx = 150 + i * 195;
-      drawRoundedCard(ctx, bx, 648, 180, 48, 18, b.bg, INK, 4);
-      drawCrispText(ctx, b.label, bx + 90, 673, { size: 17, font: FONT_DISPLAY });
+      const bx = 132 + i * 212;
+      drawModeTab(ctx, bx, 642, 198, 56, {
+        icon: b.icon,
+        label: b.label,
+        active: true,
+        activeBg: b.bg,
+        iconBg: '#FFFDF9',
+        fontSize: 16,
+      });
     });
 
     ctx.restore();
@@ -898,7 +989,7 @@ export class TownPhysicsScene implements Scene {
   }
 
   onPointerDown(ev: PointerEventData): void {
-    if (Math.hypot(ev.x - 152, ev.y - 84) <= 44) {
+    if (Math.hypot(ev.x - 140, ev.y - 84) <= 44) {
       this.isNight = !this.isNight;
       soundEngine.playMarimba(this.isNight ? 2 : 5, 0.22);
       narration.speak(
@@ -909,8 +1000,19 @@ export class TownPhysicsScene implements Scene {
     }
 
     // Tap helicopter -> drop supply crate!
-    if (Math.hypot(ev.x - this.chopperX, ev.y - 162) <= 60) {
+    if (Math.hypot(ev.x - this.chopperX, ev.y - 136) <= 62) {
       this.triggerChopperDrop();
+      return;
+    }
+
+    // Tap elevated train -> toot whistle and glide!
+    if (Math.hypot(ev.x - this.trainX, ev.y - 212) <= 68) {
+      soundEngine.playTrainWhistle();
+      if (this.trafficLight === 'red') this.trafficLight = 'green';
+      this.trainVx = 340 * this.trainAutoDir;
+      this.trainAutoDir *= -1;
+      this.trainMidBonusArmed = true;
+      narration.speak('Tu tu! Tàu chạy nha!', { clipId: 'town_train', priority: 'chatter' });
       return;
     }
 
@@ -926,8 +1028,8 @@ export class TownPhysicsScene implements Scene {
       }
     }
 
-    // Interactive Traffic Light tap
-    if (ev.x >= 646 && ev.x <= 704 && ev.y >= 450 && ev.y <= 550) {
+    // Interactive Traffic Light tap (x = 494..536, y = 456..540)
+    if (ev.x >= 486 && ev.x <= 544 && ev.y >= 448 && ev.y <= 548) {
       this.trafficLight =
         this.trafficLight === 'green'
           ? 'yellow'
@@ -939,7 +1041,7 @@ export class TownPhysicsScene implements Scene {
         0.24
       );
       narration.triggerHaptic(12);
-      this.app.particles.burstStars(675, 500, 6);
+      this.app.particles.burstStars(515, 498, 6);
       narration.speak(
         this.trafficLight === 'red'
           ? 'Đèn đỏ, xe dừng lại nha!'
@@ -959,7 +1061,7 @@ export class TownPhysicsScene implements Scene {
     }
 
     if (
-      (ev.x >= 1076 && ev.x <= 1206 && ev.y >= 142 && ev.y <= 196) ||
+      (ev.x >= 1084 && ev.x <= 1230 && ev.y >= 144 && ev.y <= 202) ||
       Math.hypot(ev.x - this.rocketX, ev.y - this.rocketY) <= 55
     ) {
       if (!this.rocketLaunching) {
@@ -973,28 +1075,29 @@ export class TownPhysicsScene implements Scene {
       return;
     }
 
-    // Bottom 4-button toolbar
-    if (ev.y >= 648 && ev.y <= 696) {
-      if (ev.x >= 150 && ev.x <= 330) {
-        this.spawnCrateAt(210 + Math.random() * 110, 140);
+    // Bottom 4-button icon toolbar
+    if (ev.y >= 640 && ev.y <= 700) {
+      if (ev.x >= 132 && ev.x <= 330) {
+        this.spawnCrateAt(185 + Math.random() * 70, 360);
         soundEngine.playPop(1.1);
         return;
       }
-      if (ev.x >= 345 && ev.x <= 525) {
+      if (ev.x >= 344 && ev.x <= 542) {
         this.triggerChopperDrop();
         return;
       }
-      if (ev.x >= 540 && ev.x <= 720) {
+      if (ev.x >= 556 && ev.x <= 754) {
         soundEngine.playTrainWhistle();
         if (this.trafficLight === 'red') {
           this.trafficLight = 'green';
         }
-        Matter.Body.setVelocity(this.trainBody, { x: 8.5 * this.trainAutoDir, y: -1 });
+        this.trainVx = 360 * this.trainAutoDir;
         this.trainAutoDir *= -1;
+        this.trainMidBonusArmed = true;
         narration.speak('Tu tu! Tàu chạy nha!', { clipId: 'town_train', priority: 'chatter' });
         return;
       }
-      if (ev.x >= 735 && ev.x <= 915) {
+      if (ev.x >= 768 && ev.x <= 966) {
         soundEngine.playFireSiren();
         this.fireSirenTimer = 4.2;
         narration.speak('Có lửa nè, xịt nước lẹ!', { clipId: 'town_fire', priority: 'chatter' });
@@ -1003,7 +1106,7 @@ export class TownPhysicsScene implements Scene {
     }
 
     // Magnetic crane hook grab
-    if (Math.hypot(ev.x - this.craneHookX, ev.y - this.craneHookY) <= 44) {
+    if (Math.hypot(ev.x - this.craneHookX, ev.y - this.craneHookY) <= 46) {
       this.draggingCrane = true;
       soundEngine.playSnap();
       return;
@@ -1014,25 +1117,23 @@ export class TownPhysicsScene implements Scene {
       soundEngine.playCarHorn();
       this.dumpTiltTimer = 1.6;
       if (this.trafficLight === 'green') {
-        Matter.Body.setVelocity(this.dumpTruck, { x: 5.5, y: 0 });
+        Matter.Body.setVelocity(this.dumpTruck, { x: 4.5, y: 0 });
       }
     } else if (hitBody === this.fireTruck) {
       soundEngine.playFireSiren();
       this.fireSirenTimer = 3.2;
-    } else if (hitBody === this.trainBody) {
-      soundEngine.playTrainWhistle();
     }
   }
 
   onPointerMove(ev: PointerEventData): void {
     if (this.draggingCloud) {
       this.cloudX = Math.max(120, Math.min(LOGICAL_W - 120, ev.x));
-      this.cloudY = Math.max(96, Math.min(260, ev.y));
+      this.cloudY = Math.max(96, Math.min(200, ev.y));
       return;
     }
     if (this.draggingCrane) {
-      this.craneHookX = Math.max(145, Math.min(960, ev.x));
-      this.craneHookY = Math.max(205, Math.min(540, ev.y));
+      this.craneHookX = Math.max(145, Math.min(885, ev.x));
+      this.craneHookY = Math.max(366, Math.min(570, ev.y));
       if (!this.heldCrate) {
         for (const c of this.crates) {
           if (Math.hypot(c.position.x - this.craneHookX, c.position.y - this.craneHookY) < 48) {

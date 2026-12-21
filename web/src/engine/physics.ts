@@ -54,12 +54,16 @@ interface DragEntry {
   pointerY: number;
 }
 
+const FIXED_STEP_MS = 1000 / 60;
+
 export class PhysicsSandbox {
   engine: Matter.Engine;
   world: Matter.World;
   drags = new Map<number, DragEntry>();
   private walls: Matter.Body[] = [];
   private particles?: ParticleSystem;
+  private accumulatorMs = 0;
+  private lastFoleyMs = 0;
 
   constructor(options?: {
     gravityY?: number;
@@ -68,8 +72,11 @@ export class PhysicsSandbox {
     enableFoley?: boolean;
   }) {
     this.engine = Matter.Engine.create({
-      enableSleeping: false,
-      gravity: { x: 0, y: options?.gravityY ?? 1.05, scale: 0.001 },
+      enableSleeping: true,
+      positionIterations: 10,
+      velocityIterations: 8,
+      constraintIterations: 4,
+      gravity: { x: 0, y: options?.gravityY ?? 1.75, scale: 0.001 },
     });
     this.world = this.engine.world;
     this.particles = options?.particles;
@@ -79,17 +86,19 @@ export class PhysicsSandbox {
 
     if (options?.enableFoley !== false) {
       Matter.Events.on(this.engine, 'collisionStart', (ev) => {
+        const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
         for (const pair of ev.pairs) {
           const mA = getBodyMeta(pair.bodyA)?.material ?? 'wood';
           const mB = getBodyMeta(pair.bodyB)?.material ?? 'wood';
           const dvx = pair.bodyA.velocity.x - pair.bodyB.velocity.x;
           const dvy = pair.bodyA.velocity.y - pair.bodyB.velocity.y;
           const speed = Math.hypot(dvx, dvy);
-          if (speed > 1.8) {
+          if (speed > 2.6 && now - this.lastFoleyMs >= 70) {
+            this.lastFoleyMs = now;
             soundEngine.playCollision(mA, mB, speed);
-            if (speed > 4.2 && this.particles && pair.collision.supports?.[0]) {
+            if (speed > 5.0 && this.particles && pair.collision.supports?.[0]) {
               const pt = pair.collision.supports[0];
-              this.particles.puffDust(pt.x, pt.y, 4);
+              this.particles.puffDust(pt.x, pt.y, 2);
             }
           }
         }
@@ -103,8 +112,9 @@ export class PhysicsSandbox {
     const h = b.bottom - b.top;
     const opts: Matter.IBodyDefinition = {
       isStatic: true,
-      restitution: 0.35,
-      friction: 0.65,
+      restitution: 0.03,
+      friction: 0.92,
+      frictionStatic: 1.0,
       label: 'wall',
     };
     this.walls = [
@@ -120,9 +130,18 @@ export class PhysicsSandbox {
   }
 
   addBody(body: Matter.Body, meta: ToyBodyMeta): Matter.Body {
+    Matter.Sleeping.set(body, false);
     setBodyMeta(body, meta);
     Matter.Composite.add(this.world, body);
     return body;
+  }
+
+  wakeAll(): void {
+    for (const b of Matter.Composite.allBodies(this.world)) {
+      if (!b.isStatic) {
+        Matter.Sleeping.set(b, false);
+      }
+    }
   }
 
   removeBody(body: Matter.Body): void {
@@ -171,17 +190,33 @@ export class PhysicsSandbox {
     // Release any existing drag on same pointer
     this.endDrag(pointerId);
 
+    // Wake target and nearby stacked bodies so nothing hangs suspended in mid-air
+    Matter.Sleeping.set(target, false);
+    const wakeRegion = Matter.Query.region(Matter.Composite.allBodies(this.world), {
+      min: { x: target.position.x - 140, y: target.position.y - 140 },
+      max: { x: target.position.x + 140, y: target.position.y + 140 },
+    });
+    for (const nb of wakeRegion) {
+      if (!nb.isStatic) Matter.Sleeping.set(nb, false);
+    }
+
+    // Damp existing momentum slightly on pickup
+    Matter.Body.setVelocity(target, {
+      x: target.velocity.x * 0.4,
+      y: target.velocity.y * 0.4,
+    });
+
     const localOffset = {
-      x: Math.max(-24, Math.min(24, x - target.position.x)),
-      y: Math.max(-24, Math.min(24, y - target.position.y)),
+      x: Math.max(-12, Math.min(12, x - target.position.x)),
+      y: Math.max(-12, Math.min(12, y - target.position.y)),
     };
 
     const constraint = Matter.Constraint.create({
       pointA: { x, y },
       bodyB: target,
       pointB: localOffset,
-      stiffness: 0.24,
-      damping: 0.22,
+      stiffness: 0.16,
+      damping: 0.44,
       length: 0,
     });
     Matter.Composite.add(this.world, constraint);
@@ -199,6 +234,7 @@ export class PhysicsSandbox {
     entry.pointerX = clampedX;
     entry.pointerY = clampedY;
     entry.constraint.pointA = { x: clampedX, y: clampedY };
+    Matter.Sleeping.set(entry.body, false);
   }
 
   endDrag(pointerId: number): Matter.Body | null {
@@ -207,21 +243,76 @@ export class PhysicsSandbox {
     Matter.Composite.remove(this.world, entry.constraint);
     this.drags.delete(pointerId);
 
-    // Clamp release velocity so small objects never tunnel through walls
-    const vx = entry.body.velocity.x;
-    const vy = entry.body.velocity.y;
+    const mat = getBodyMeta(entry.body)?.material ?? 'wood';
+    const isBouncy = mat === 'ball' || mat === 'metal';
+    const damp = isBouncy ? 0.62 : 0.38;
+    const maxSpeed = isBouncy ? 13 : 8.5;
+
+    let vx = entry.body.velocity.x * damp;
+    let vy = entry.body.velocity.y * damp;
     const spd = Math.hypot(vx, vy);
-    const maxSpeed = 24;
     if (spd > maxSpeed) {
       const k = maxSpeed / spd;
-      Matter.Body.setVelocity(entry.body, { x: vx * k, y: vy * k });
+      vx *= k;
+      vy *= k;
     }
+    Matter.Body.setVelocity(entry.body, { x: vx, y: vy });
+    Matter.Body.setAngularVelocity(entry.body, entry.body.angularVelocity * 0.35);
     return entry.body;
   }
 
   step(dt: number): void {
-    const clampedMs = Math.min(22, Math.max(4, dt * 1000));
-    Matter.Engine.update(this.engine, clampedMs);
+    const addMs = Math.min(dt * 1000, FIXED_STEP_MS * 2.5);
+    this.accumulatorMs += addMs;
+
+    let steps = 0;
+    while (this.accumulatorMs >= FIXED_STEP_MS && steps < 2) {
+      this.accumulatorMs -= FIXED_STEP_MS;
+      steps++;
+
+      // Stabilize dragged bodies before each physics step
+      for (const entry of this.drags.values()) {
+        const b = entry.body;
+        Matter.Sleeping.set(b, false);
+        Matter.Body.setAngularVelocity(b, b.angularVelocity * 0.72);
+        const spd = Math.hypot(b.velocity.x, b.velocity.y);
+        if (spd > 12) {
+          const k = 12 / spd;
+          Matter.Body.setVelocity(b, { x: b.velocity.x * k, y: b.velocity.y * k });
+        }
+      }
+
+      Matter.Engine.update(this.engine, FIXED_STEP_MS);
+
+      const draggedBodies = new Set<Matter.Body>();
+      for (const entry of this.drags.values()) draggedBodies.add(entry.body);
+
+      for (const b of Matter.Composite.allBodies(this.world)) {
+        if (b.isStatic) continue;
+        const mat = getBodyMeta(b)?.material ?? 'wood';
+        const maxLinear = mat === 'ball' || mat === 'metal' ? 14.5 : 10.5;
+        const vx = b.velocity.x;
+        const vy = b.velocity.y;
+        const spd = Math.hypot(vx, vy);
+        if (spd > maxLinear) {
+          const k = maxLinear / spd;
+          Matter.Body.setVelocity(b, { x: vx * k, y: vy * k });
+        }
+        const maxAngular = 0.22;
+        if (Math.abs(b.angularVelocity) > maxAngular) {
+          Matter.Body.setAngularVelocity(b, Math.sign(b.angularVelocity) * maxAngular);
+        }
+        // Micro-settle resting wooden blocks/toys cleanly without jitter
+        if (!draggedBodies.has(b) && !b.isSleeping && spd < 0.16 && Math.abs(b.angularVelocity) < 0.015) {
+          Matter.Body.setVelocity(b, { x: vx * 0.6, y: vy * 0.6 });
+          Matter.Body.setAngularVelocity(b, b.angularVelocity * 0.5);
+        }
+      }
+    }
+    // Prevent runaway backlog if tab was backgrounded
+    if (this.accumulatorMs > FIXED_STEP_MS * 2) {
+      this.accumulatorMs = FIXED_STEP_MS;
+    }
   }
 
   dispose(): void {

@@ -21,6 +21,7 @@ import {
   FONT_DISPLAY,
   INK,
   drawCrispText,
+  drawModeTab,
   drawRoundedCard,
   drawWoodBlock,
   radialShade,
@@ -171,11 +172,18 @@ export class VietnameseLettersScene implements Scene {
     }
     const speedBase = this.level === 1 ? 36 : this.level === 2 ? 54 : 74;
     const r = this.level === 1 ? 54 : this.level === 2 ? 48 : 44;
+    let bx = 140 + Math.random() * (LOGICAL_W - 280);
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const cand = 140 + Math.random() * (LOGICAL_W - 280);
+      const tooClose = this.bubbles.some((b) => b.y > 420 && Math.abs(b.x - cand) < r * 2.1);
+      bx = cand;
+      if (!tooClose) break;
+    }
     this.bubbles.push({
       id: this.nextBubbleId++,
       letterIdx: lIdx,
-      x: 150 + Math.random() * (LOGICAL_W - 300),
-      y: yOverride ?? 670 + Math.random() * 70,
+      x: bx,
+      y: yOverride ?? 670 + Math.random() * 60,
       r,
       vy: speedBase + Math.random() * 24,
       phase: Math.random() * Math.PI * 2,
@@ -197,13 +205,15 @@ export class VietnameseLettersScene implements Scene {
   private setupBlocksPage(): void {
     this.sandbox?.dispose();
     this.sandbox = new PhysicsSandbox({
-      gravityY: 1.0,
+      gravityY: 1.8,
       particles: this.app.particles,
-      bounds: { left: 40, top: 120, right: LOGICAL_W - 40, bottom: 622 },
+      bounds: { left: 132, top: 348, right: LOGICAL_W - 132, bottom: 614 },
     });
-    const table = Matter.Bodies.rectangle(LOGICAL_W / 2, 650, LOGICAL_W + 400, 56, {
+    const table = Matter.Bodies.rectangle(LOGICAL_W / 2, 642, LOGICAL_W + 400, 56, {
       isStatic: true,
-      friction: 0.7,
+      restitution: 0.02,
+      friction: 0.9,
+      frictionStatic: 1.0,
     });
     this.sandbox.addBody(table, { kind: 'table', material: 'wood', draggable: false });
 
@@ -212,13 +222,16 @@ export class VietnameseLettersScene implements Scene {
     this.selectedLetterIdx = start;
     this.blockBodies = [];
 
+    const startBX = LOGICAL_W / 2 - ((slice.length - 1) * 166) / 2;
     slice.forEach((entry, i) => {
       const globalIdx = start + i;
-      const bx = 250 + i * 155;
-      const by = 430 + (i % 2) * 35;
+      const bx = startBX + i * 166;
+      const by = 528;
       const body = Matter.Bodies.rectangle(bx, by, 98, 98, {
-        restitution: 0.35,
-        friction: 0.55,
+        restitution: 0.05,
+        friction: 0.88,
+        frictionStatic: 0.95,
+        frictionAir: 0.035,
       });
       this.sandbox!.addBody(body, {
         kind: 'letterBlock',
@@ -237,9 +250,9 @@ export class VietnameseLettersScene implements Scene {
   }
 
   private traceToScreen(pt: [number, number]): { x: number; y: number } {
-    const boardX = 360;
-    const boardY = 132;
-    const boardSize = 430;
+    const boardX = 302;
+    const boardY = 130;
+    const boardSize = 420;
     return {
       x: boardX + pt[0] * boardSize,
       y: boardY + pt[1] * boardSize,
@@ -286,13 +299,15 @@ export class VietnameseLettersScene implements Scene {
 
     this.sandbox?.dispose();
     this.sandbox = new PhysicsSandbox({
-      gravityY: 0.9,
+      gravityY: 1.8,
       particles: this.app.particles,
-      bounds: { left: 40, top: 120, right: LOGICAL_W - 40, bottom: 625 },
+      bounds: { left: 40, top: 120, right: LOGICAL_W - 40, bottom: 614 },
     });
-    const shelf = Matter.Bodies.rectangle(LOGICAL_W / 2, 650, LOGICAL_W + 400, 56, {
+    const shelf = Matter.Bodies.rectangle(LOGICAL_W / 2, 642, LOGICAL_W + 400, 56, {
       isStatic: true,
-      friction: 0.65,
+      restitution: 0.02,
+      friction: 0.9,
+      frictionStatic: 1.0,
     });
     this.sandbox.addBody(shelf, { kind: 'table', material: 'wood', draggable: false });
 
@@ -311,9 +326,11 @@ export class VietnameseLettersScene implements Scene {
     const startTileX = LOGICAL_W / 2 - ((letters.length - 1) * span) / 2;
     letters.forEach((ch, i) => {
       const tx = startTileX + i * span;
-      const body = Matter.Bodies.rectangle(tx, 500, 92, 92, {
-        restitution: 0.35,
-        friction: 0.5,
+      const body = Matter.Bodies.rectangle(tx, 532, 92, 92, {
+        restitution: 0.05,
+        friction: 0.88,
+        frictionStatic: 0.95,
+        frictionAir: 0.035,
       });
       this.sandbox!.addBody(body, {
         kind: 'wordTile',
@@ -341,7 +358,7 @@ export class VietnameseLettersScene implements Scene {
         b.phase += dt * 1.9;
         b.y -= b.vy * dt;
         b.x += Math.sin(b.phase) * 20 * dt;
-        if (b.y < 165) {
+        if (b.y < 218) {
           this.bubbles.splice(i, 1);
         }
       }
@@ -356,7 +373,7 @@ export class VietnameseLettersScene implements Scene {
       const puzzle = this.getCurrentPuzzle();
       const slotW = 104;
       const startX = LOGICAL_W / 2 - (puzzle.letters.length * (slotW + 18) - 18) / 2 + slotW / 2;
-      const slotY = 362;
+      const slotY = 340;
 
       for (let t = this.wordTiles.length - 1; t >= 0; t--) {
         const tile = this.wordTiles[t];
@@ -403,7 +420,7 @@ export class VietnameseLettersScene implements Scene {
   render(ctx: CanvasRenderingContext2D, time: number): void {
     fillFullBackdrop(ctx, '#FFF0E5', '#FAF3E3');
     if (this.mode !== 'bubbles') {
-      fillFullGround(ctx, 622, '#E6C28F', INK);
+      fillFullGround(ctx, 614, '#E6C28F', INK);
     }
 
     this.renderModeBar(ctx);
@@ -415,21 +432,18 @@ export class VietnameseLettersScene implements Scene {
   }
 
   private renderModeBar(ctx: CanvasRenderingContext2D): void {
-    const tabs: Array<{ id: LetterMode; label: string }> = [
-      { id: 'blocks', label: '29 Chữ Cái' },
-      { id: 'bubbles', label: 'Bong Bóng' },
-      { id: 'trace', label: 'Bé Tập Tô' },
-      { id: 'word', label: 'Ghép Từ' },
+    const tabs: Array<{ id: LetterMode; label: string; icon: 'abc_block' | 'bubble' | 'pencil' | 'word_puzzle' }> = [
+      { id: 'blocks', label: '29 Chữ Cái', icon: 'abc_block' },
+      { id: 'bubbles', label: 'Bong Bóng', icon: 'bubble' },
+      { id: 'trace', label: 'Bé Tập Tô', icon: 'pencil' },
+      { id: 'word', label: 'Ghép Từ', icon: 'word_puzzle' },
     ];
     tabs.forEach((t, i) => {
-      const x = 112 + i * 216;
-      const active = this.mode === t.id;
-      drawRoundedCard(ctx, x, 20, 202, 50, 20, active ? '#FFD166' : '#FFFDF7', INK, active ? 5 : 3);
-      drawCrispText(ctx, t.label, x + 101, 46, {
-        size: 17,
-        weight: 800,
-        font: FONT_DISPLAY,
-        color: INK,
+      const x = 104 + i * 218;
+      drawModeTab(ctx, x, 14, 206, 60, {
+        icon: t.icon,
+        label: t.label,
+        active: this.mode === t.id,
       });
     });
   }
@@ -486,13 +500,13 @@ export class VietnameseLettersScene implements Scene {
 
     // Top compact Target Banner (safely below subtitle pill!)
     const target = VIETNAMESE_LETTERS[this.bubbleTargetIdx];
-    drawRoundedCard(ctx, 290, 128, 700, 74, 24, 'rgba(255,253,247,0.95)', INK, 4);
-    drawLetterArt(ctx, target.artKey, 344, 165, 58, time);
+    drawRoundedCard(ctx, 290, 118, 700, 72, 24, 'rgba(255,253,247,0.95)', INK, 4);
+    drawLetterArt(ctx, target.artKey, 344, 154, 56, time);
     drawCrispText(
       ctx,
       this.level === 3 ? '?' : target.letter,
       416,
-      166,
+      155,
       {
         size: 46,
         weight: 800,
@@ -502,14 +516,14 @@ export class VietnameseLettersScene implements Scene {
         outlineWidth: 5,
       }
     );
-    drawCrispText(ctx, `Bắt bóng: ${target.word}`, 464, 152, {
+    drawCrispText(ctx, `Bắt bóng: ${target.word}`, 464, 141, {
       size: 20,
       weight: 800,
       font: FONT_DISPLAY,
       color: INK,
       align: 'left',
     });
-    drawCrispText(ctx, 'Chạm vào khung để nghe lại', 464, 179, {
+    drawCrispText(ctx, 'Chạm vào khung để nghe lại', 464, 168, {
       size: 13,
       weight: 700,
       font: FONT_BODY,
@@ -522,7 +536,7 @@ export class VietnameseLettersScene implements Scene {
       ctx.strokeStyle = INK;
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(822 + i * 32, 165, 11, 0, Math.PI * 2);
+      ctx.arc(822 + i * 32, 154, 11, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     }
@@ -535,32 +549,32 @@ export class VietnameseLettersScene implements Scene {
   private renderBlocksMode(ctx: CanvasRenderingContext2D, time: number): void {
     const entry = VIETNAMESE_LETTERS[this.selectedLetterIdx] ?? VIETNAMESE_LETTERS[0];
     const hideQuizAnswer = this.level === 3 && this.quizTargetIdx !== null;
-    drawRoundedCard(ctx, 270, 118, 740, 196, 28, '#FFFDF9', INK, 6);
+    drawRoundedCard(ctx, 260, 116, 760, 184, 28, '#FFFDF9', INK, 6);
 
     if (hideQuizAnswer) {
-      drawCrispText(ctx, '?', 392, 222, {
-        size: 112,
+      drawCrispText(ctx, '?', 382, 212, {
+        size: 108,
         weight: 800,
         font: FONT_DISPLAY,
         color: '#F26B5B',
         outlineColor: INK,
         outlineWidth: 8,
       });
-      drawCrispText(ctx, 'Nghe & Tìm Chữ!', 680, 188, {
+      drawCrispText(ctx, 'Nghe & Tìm Chữ!', 680, 182, {
         size: 32,
         weight: 800,
         font: FONT_DISPLAY,
         color: '#E63946',
       });
-      drawCrispText(ctx, 'Chạm khung này để nghe lại câu hỏi nha!', 680, 232, {
+      drawCrispText(ctx, 'Chạm khung này để nghe lại câu hỏi nha!', 680, 224, {
         size: 18,
         weight: 700,
         font: FONT_BODY,
         color: '#5E4F45',
       });
     } else {
-      drawCrispText(ctx, entry.letter, 392, 222, {
-        size: 112,
+      drawCrispText(ctx, entry.letter, 382, 212, {
+        size: 108,
         weight: 800,
         font: FONT_DISPLAY,
         color: entry.color,
@@ -568,10 +582,10 @@ export class VietnameseLettersScene implements Scene {
         outlineWidth: 8,
       });
 
-      drawLetterArt(ctx, entry.artKey, 548, 214, 116, time);
+      drawLetterArt(ctx, entry.artKey, 540, 206, 110, time);
 
-      drawCrispText(ctx, entry.word, 642, 184, {
-        size: 32,
+      drawCrispText(ctx, entry.word, 636, 178, {
+        size: 31,
         weight: 800,
         font: FONT_DISPLAY,
         color: INK,
@@ -583,35 +597,38 @@ export class VietnameseLettersScene implements Scene {
       ctx.font = `700 18px ${FONT_BODY}`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      this.drawWrapped(ctx, entry.sentence, 642, 228, 336, 25);
+      this.drawWrapped(ctx, entry.sentence, 636, 220, 344, 24);
       ctx.restore();
     }
 
-    drawCrispText(ctx, 'Chạm để nghe lại', 918, 294, {
-      size: 13,
+    drawCrispText(ctx, 'Chạm để nghe lại', 926, 282, {
+      size: 12.5,
       weight: 700,
       font: FONT_BODY,
       color: '#8A7B6D',
     });
 
     const totalPages = Math.ceil(VIETNAMESE_LETTERS.length / this.pageSize);
-    drawRoundedCard(ctx, 56, 368, 74, 74, 22, '#FFE599', INK, 4);
-    drawRoundedCard(ctx, LOGICAL_W - 130, 368, 74, 74, 22, '#FFE599', INK, 4);
-    drawCrispText(ctx, '<', 93, 405, { size: 32, font: FONT_DISPLAY });
-    drawCrispText(ctx, '>', LOGICAL_W - 93, 405, { size: 32, font: FONT_DISPLAY });
+    // Page indicator pill neatly BELOW sample card & ABOVE wooden blocks — never occluded!
+    drawRoundedCard(ctx, LOGICAL_W / 2 - 140, 310, 280, 34, 15, 'rgba(255,253,247,0.95)', INK, 2);
     drawCrispText(
       ctx,
       this.level === 3 && this.quizTargetIdx !== null
         ? `Cấp 3: Tìm "${VIETNAMESE_LETTERS[this.quizTargetIdx].spokenName}"!`
         : `Trang ${this.page + 1}/${totalPages}`,
       LOGICAL_W / 2,
-      598,
+      328,
       {
         size: 16,
         font: FONT_DISPLAY,
         color: this.level === 3 ? '#E63946' : INK,
       }
     );
+
+    drawRoundedCard(ctx, 46, 435, 72, 74, 22, '#FFE599', INK, 4);
+    drawRoundedCard(ctx, LOGICAL_W - 118, 435, 72, 74, 22, '#FFE599', INK, 4);
+    drawCrispText(ctx, '<', 82, 472, { size: 32, font: FONT_DISPLAY });
+    drawCrispText(ctx, '>', LOGICAL_W - 82, 472, { size: 32, font: FONT_DISPLAY });
 
     this.renderQuickLetterBar(ctx);
 
@@ -659,26 +676,26 @@ export class VietnameseLettersScene implements Scene {
     const entry = this.getCurrentTraceLetter();
     const traced = store.getState().tracedLetters.includes(entry.letter);
 
-    // Montessori wooden easel frame
-    drawRoundedCard(ctx, 348, 120, 454, 454, 34, '#D9A76A', INK, 7);
-    drawRoundedCard(ctx, 360, 132, 430, 430, 26, '#FFFDF9', INK, 0);
+    // Montessori wooden easel frame (x = 290, y = 118, w = 444, h = 444)
+    drawRoundedCard(ctx, 290, 118, 444, 444, 34, '#D9A76A', INK, 7);
+    drawRoundedCard(ctx, 302, 130, 420, 420, 26, '#FFFDF9', INK, 0);
 
     // Subtle handwriting grid lines
     ctx.save();
     ctx.strokeStyle = 'rgba(90,169,230,0.18)';
     ctx.lineWidth = 2;
-    for (const ly of [240, 347, 454]) {
+    for (const ly of [235, 340, 445]) {
       ctx.beginPath();
-      ctx.moveTo(380, ly);
-      ctx.lineTo(770, ly);
+      ctx.moveTo(322, ly);
+      ctx.lineTo(702, ly);
       ctx.stroke();
     }
     ctx.restore();
 
-    drawRoundedCard(ctx, 840, 160, 320, 365, 28, '#FFF5E1', INK, 5);
-    drawLetterArt(ctx, entry.artKey, 1000, 274, 128, time);
+    drawRoundedCard(ctx, 766, 118, 368, 364, 28, '#FFF5E1', INK, 5);
+    drawLetterArt(ctx, entry.artKey, 950, 250, 132, time);
 
-    drawCrispText(ctx, entry.word, 1000, 386, {
+    drawCrispText(ctx, entry.word, 950, 364, {
       size: 28,
       weight: 800,
       font: FONT_DISPLAY,
@@ -687,8 +704,8 @@ export class VietnameseLettersScene implements Scene {
     drawCrispText(
       ctx,
       traced ? 'Đã tập tô xong!' : `Nét ${this.strokeIdx + 1}/${entry.strokes.length}`,
-      1000,
-      428,
+      950,
+      408,
       {
         size: 18,
         weight: 800,
@@ -795,19 +812,20 @@ export class VietnameseLettersScene implements Scene {
     ctx.stroke();
     ctx.restore();
 
-    drawRoundedCard(ctx, 215, 315, 100, 68, 22, '#FFE599', INK, 4);
-    drawRoundedCard(ctx, 840, 545, 150, 52, 18, '#7BDFF2', INK, 4);
-    drawRoundedCard(ctx, 1010, 545, 150, 52, 18, '#FFD166', INK, 4);
-    drawCrispText(ctx, '< Trước', 265, 350, { size: 20, font: FONT_DISPLAY });
-    drawCrispText(ctx, 'Tô lại', 915, 572, { size: 20, font: FONT_DISPLAY });
-    drawCrispText(ctx, 'Chữ sau >', 1085, 572, { size: 20, font: FONT_DISPLAY });
+    // All 3 navigation buttons neatly aligned beneath the illustration card!
+    drawRoundedCard(ctx, 766, 500, 112, 54, 18, '#FFE599', INK, 4);
+    drawRoundedCard(ctx, 894, 500, 112, 54, 18, '#7BDFF2', INK, 4);
+    drawRoundedCard(ctx, 1022, 500, 112, 54, 18, '#FFD166', INK, 4);
+    drawCrispText(ctx, '< Trước', 822, 528, { size: 17, font: FONT_DISPLAY });
+    drawCrispText(ctx, 'Tô lại', 950, 528, { size: 17, font: FONT_DISPLAY });
+    drawCrispText(ctx, 'Sau >', 1078, 528, { size: 17, font: FONT_DISPLAY });
     this.renderQuickLetterBar(ctx);
   }
 
   private renderWordMode(ctx: CanvasRenderingContext2D, time: number): void {
     const puzzle = this.getCurrentPuzzle();
-    drawRoundedCard(ctx, 180, 146, 128, 36, 14, '#FFFDF7', INK, 2.5);
-    drawCrispText(ctx, `Từ ${this.puzzleIdx + 1}/${this.activePuzzlePool.length}`, 244, 165, {
+    drawRoundedCard(ctx, 180, 130, 128, 36, 14, '#FFFDF7', INK, 2.5);
+    drawCrispText(ctx, `Từ ${this.puzzleIdx + 1}/${this.activePuzzlePool.length}`, 244, 149, {
       size: 15,
       weight: 800,
       font: FONT_DISPLAY,
@@ -815,10 +833,10 @@ export class VietnameseLettersScene implements Scene {
     });
 
     const celebrateHop = this.wordSlots.every((v) => v !== null) ? -Math.abs(Math.sin(time * 9)) * 12 : 0;
-    drawRoundedCard(ctx, LOGICAL_W / 2 - 140, 142 + celebrateHop, 280, 150, 26, '#FFFDF9', INK, 5);
-    drawLetterArt(ctx, puzzle.artKey, LOGICAL_W / 2, 204 + celebrateHop, 90, time);
-    drawCrispText(ctx, puzzle.spokenWord.toUpperCase(), LOGICAL_W / 2, 268 + celebrateHop, {
-      size: 22,
+    drawRoundedCard(ctx, LOGICAL_W / 2 - 140, 118 + celebrateHop, 280, 146, 26, '#FFFDF9', INK, 5);
+    drawLetterArt(ctx, puzzle.artKey, LOGICAL_W / 2, 178 + celebrateHop, 86, time);
+    drawCrispText(ctx, puzzle.spokenWord.toUpperCase(), LOGICAL_W / 2, 240 + celebrateHop, {
+      size: 21,
       weight: 800,
       font: FONT_DISPLAY,
       color: INK,
@@ -826,7 +844,7 @@ export class VietnameseLettersScene implements Scene {
 
     const slotW = 104;
     const startX = LOGICAL_W / 2 - (puzzle.letters.length * (slotW + 18) - 18) / 2;
-    const slotY = 310;
+    const slotY = 288;
     puzzle.letters.forEach((ch, idx) => {
       const sx = startX + idx * (slotW + 18);
       const filled = this.wordSlots[idx];
@@ -918,11 +936,11 @@ export class VietnameseLettersScene implements Scene {
   }
 
   onPointerDown(ev: PointerEventData): void {
-    if (ev.y >= 20 && ev.y <= 70) {
+    if (ev.y >= 12 && ev.y <= 76) {
       const ids: LetterMode[] = ['blocks', 'bubbles', 'trace', 'word'];
       for (let i = 0; i < 4; i++) {
-        const bx = 112 + i * 216;
-        if (ev.x >= bx && ev.x <= bx + 202) {
+        const bx = 104 + i * 218;
+        if (ev.x >= bx && ev.x <= bx + 206) {
           soundEngine.playPop();
           this.switchMode(ids[i]);
           return;
@@ -936,7 +954,7 @@ export class VietnameseLettersScene implements Scene {
         soundEngine.playPop();
         return;
       }
-      if (ev.x >= 290 && ev.x <= 990 && ev.y >= 128 && ev.y <= 202) {
+      if (ev.x >= 290 && ev.x <= 990 && ev.y >= 118 && ev.y <= 190) {
         const target = VIETNAMESE_LETTERS[this.bubbleTargetIdx];
         narration.speak(`${target.spokenName}. ${target.word}.`, {
           clipId: `letter_${this.bubbleTargetIdx}`,
@@ -999,14 +1017,14 @@ export class VietnameseLettersScene implements Scene {
 
     if (this.mode === 'blocks') {
       const totalPages = Math.ceil(VIETNAMESE_LETTERS.length / this.pageSize);
-      if (ev.x >= 56 && ev.x <= 130 && ev.y >= 368 && ev.y <= 442) {
+      if (ev.x >= 46 && ev.x <= 118 && ev.y >= 435 && ev.y <= 509) {
         this.page = (this.page - 1 + totalPages) % totalPages;
         soundEngine.playWoodClack(0.7, 1.1);
         this.setupBlocksPage();
         if (this.level === 3) this.pickBlocksQuizTarget();
         return;
       }
-      if (ev.x >= LOGICAL_W - 130 && ev.x <= LOGICAL_W - 56 && ev.y >= 368 && ev.y <= 442) {
+      if (ev.x >= LOGICAL_W - 118 && ev.x <= LOGICAL_W - 46 && ev.y >= 435 && ev.y <= 509) {
         this.page = (this.page + 1) % totalPages;
         soundEngine.playWoodClack(0.7, 1.2);
         this.setupBlocksPage();
@@ -1014,7 +1032,7 @@ export class VietnameseLettersScene implements Scene {
         return;
       }
 
-      if (ev.x >= 270 && ev.x <= 1010 && ev.y >= 118 && ev.y <= 314) {
+      if (ev.x >= 260 && ev.x <= 1020 && ev.y >= 116 && ev.y <= 300) {
         const readIdx = this.level === 3 && this.quizTargetIdx !== null ? this.quizTargetIdx : this.selectedLetterIdx;
         const entry = VIETNAMESE_LETTERS[readIdx];
         soundEngine.playMarimba(3);
@@ -1055,17 +1073,19 @@ export class VietnameseLettersScene implements Scene {
     }
 
     if (this.mode === 'trace') {
-      if (ev.x >= 215 && ev.x <= 315 && ev.y >= 315 && ev.y <= 383) {
-        this.setupTraceLetter(this.traceIdx - 1);
-        return;
-      }
-      if (ev.x >= 840 && ev.x <= 990 && ev.y >= 545 && ev.y <= 597) {
-        this.setupTraceLetter(this.traceIdx);
-        return;
-      }
-      if (ev.x >= 1010 && ev.x <= 1160 && ev.y >= 545 && ev.y <= 597) {
-        this.setupTraceLetter(this.traceIdx + 1);
-        return;
+      if (ev.y >= 500 && ev.y <= 554) {
+        if (ev.x >= 766 && ev.x <= 878) {
+          this.setupTraceLetter(this.traceIdx - 1);
+          return;
+        }
+        if (ev.x >= 894 && ev.x <= 1006) {
+          this.setupTraceLetter(this.traceIdx);
+          return;
+        }
+        if (ev.x >= 1022 && ev.x <= 1134) {
+          this.setupTraceLetter(this.traceIdx + 1);
+          return;
+        }
       }
       if (Math.hypot(ev.x - this.carPos.x, ev.y - this.carPos.y) <= 56) {
         this.draggingCar = true;

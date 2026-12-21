@@ -1,16 +1,16 @@
 {
-    "appVersionCode":  4,
-    "appVersionName":  "2.0.0",
-    "minAppVersionCode":  4,
-    "webPatchVersion":  4,
+    "appVersionCode":  5,
+    "appVersionName":  "2.1.0",
+    "minAppVersionCode":  5,
+    "webPatchVersion":  5,
     "webPatchUrl":  "https://raw.githubusercontent.com/thanhsusan/BeKhamPha/main/remote/BeKhamPha-Web.html",
-    "webPatchSha256":  "0ba6a8e301cbd94d49d4826dc2de88ebe645a9eb0bb3af0a50b663ce341eaeb7",
-    "webPatchNotes":  "Phiên bản lớn v2.0.0 — Đại tu toàn diện đồ họa vẽ tay có chiều sâu, nâng cấp lối chơi mới cho cả 6 trò chơi (Trực thăng thả hàng, Đào hóa thạch khủng long, Bắt bong bóng chữ, Cá sấu há miệng, Lật thẻ trí nhớ, Khuấy canh \u0026 mời cơm cả nhà) và thêm thanh chỉnh âm lượng giọng Bot.",
-    "apkUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/download/v2.0.0/BeKhamPha-v2.0.0.apk",
-    "apkSha256":  "acc0d472e234bbb00bfa63ad336dc165e58d90ccb6ecac1adb9555af7f02dfc3",
-    "apkNotes":  "Phiên bản lớn v2.0.0 — Đại tu toàn diện đồ họa vẽ tay có chiều sâu, nâng cấp lối chơi mới cho cả 6 trò chơi (Trực thăng thả hàng, Đào hóa thạch khủng long, Bắt bong bóng chữ, Cá sấu há miệng, Lật thẻ trí nhớ, Khuấy canh \u0026 mời cơm cả nhà) và thêm thanh chỉnh âm lượng giọng Bot.",
-    "latestTag":  "v2.0.0",
-    "releasePageUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/tag/v2.0.0",
+    "webPatchSha256":  "fab33840f32a56cbde5f0970a057760243f18c205129543924c56381c9165bc8",
+    "webPatchNotes":  "v2.1.0: Vật lý chắc chắn thực tế không bay bổng, tối ưu mượt 60 FPS, bổ sung hình minh họa cho mọi mục mini-game cho bé chưa biết đọc, sắp xếp lại bố cục thoáng gọn và nâng cấp cả 6 trò chơi.",
+    "apkUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/download/v2.1.0/BeKhamPha-v2.1.0.apk",
+    "apkSha256":  "caf618562e10e91b55d9c7d9919a01d28914716fc073159e0aee36b19598f73e",
+    "apkNotes":  "v2.1.0: Vật lý chắc chắn thực tế không bay bổng, tối ưu mượt 60 FPS, bổ sung hình minh họa cho mọi mục mini-game cho bé chưa biết đọc, sắp xếp lại bố cục thoáng gọn và nâng cấp cả 6 trò chơi.",
+    "latestTag":  "v2.1.0",
+    "releasePageUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/tag/v2.1.0",
     "forceMajorUpdate":  false,
-    "updatedAt":  "2026-12-20T12:18:44Z"
+    "updatedAt":  "2026-12-21T03:12:14Z"
 }

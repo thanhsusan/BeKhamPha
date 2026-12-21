@@ -11,7 +11,6 @@ import {
   computeViewport,
   screenToWorld,
 } from './physics';
-import { getPaperPattern } from '../graphics/textures';
 import {
   FONT_BODY,
   FONT_DISPLAY,
@@ -44,20 +43,61 @@ export interface Scene {
   getRepeatInstruction(): string;
 }
 
+export interface VisibleWorldBounds {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+  width: number;
+  height: number;
+}
+
+let visibleBounds: VisibleWorldBounds = {
+  left: -120,
+  top: -80,
+  right: LOGICAL_W + 120,
+  bottom: LOGICAL_H + 80,
+  width: LOGICAL_W + 240,
+  height: LOGICAL_H + 160,
+};
+
+export function getVisibleWorldBounds(): VisibleWorldBounds {
+  return visibleBounds;
+}
+
+export function computeRenderDpr(cssWidth: number, cssHeight: number, rawDpr = 1): number {
+  const safeW = Math.max(1, cssWidth);
+  const safeH = Math.max(1, cssHeight);
+  let dpr = Math.min(1.65, Math.max(1, rawDpr || 1));
+  const pixelBudget = 1_900_000;
+  const maxByBudget = Math.sqrt(pixelBudget / (safeW * safeH));
+  if (maxByBudget < dpr) {
+    dpr = Math.max(1.0, maxByBudget);
+  }
+  return dpr;
+}
+
+const backdropGradCache = new Map<string, CanvasGradient>();
+
 export function fillFullBackdrop(
   ctx: CanvasRenderingContext2D,
   topColor: string,
   bottomColor: string,
   midColor?: string
 ): void {
-  const padX = 900;
-  const padY = 450;
-  const g = ctx.createLinearGradient(0, -padY * 0.4, 0, LOGICAL_H + padY * 0.4);
-  g.addColorStop(0, topColor);
-  if (midColor) g.addColorStop(0.55, midColor);
-  g.addColorStop(1, bottomColor);
+  const b = visibleBounds;
+  const key = `${topColor}|${midColor ?? ''}|${bottomColor}|${Math.round(b.top)}|${Math.round(b.height)}`;
+  let g = backdropGradCache.get(key);
+  if (!g) {
+    if (backdropGradCache.size > 24) backdropGradCache.clear();
+    g = ctx.createLinearGradient(0, b.top, 0, b.bottom);
+    g.addColorStop(0, topColor);
+    if (midColor) g.addColorStop(0.55, midColor);
+    g.addColorStop(1, bottomColor);
+    backdropGradCache.set(key, g);
+  }
   ctx.fillStyle = g;
-  ctx.fillRect(-padX, -padY, LOGICAL_W + padX * 2, LOGICAL_H + padY * 2);
+  ctx.fillRect(b.left, b.top, b.width, b.height);
 }
 
 export function fillFullGround(
@@ -66,16 +106,15 @@ export function fillFullGround(
   color: string,
   borderColor?: string
 ): void {
-  const padX = 900;
-  const padBottom = 450;
+  const b = visibleBounds;
   ctx.fillStyle = color;
-  ctx.fillRect(-padX, topY, LOGICAL_W + padX * 2, LOGICAL_H - topY + padBottom);
+  ctx.fillRect(b.left, topY, b.width, Math.max(0, b.bottom - topY));
   if (borderColor) {
     ctx.strokeStyle = borderColor;
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.moveTo(-padX, topY);
-    ctx.lineTo(LOGICAL_W + padX, topY);
+    ctx.moveTo(b.left, topY);
+    ctx.lineTo(b.right, topY);
     ctx.stroke();
   }
 }
@@ -106,6 +145,8 @@ export class GameApp {
   private lastKnownStars = store.getTotalStars();
   private sceneFade = 0;
   private levelUpBanner: { level: DifficultyLevel; timer: number } | null = null;
+  private dpr = 1;
+  private vignetteCanvas: HTMLCanvasElement | null = null;
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -116,7 +157,7 @@ export class GameApp {
     }
   ) {
     this.canvas = canvas;
-    const context = canvas.getContext('2d');
+    const context = canvas.getContext('2d', { alpha: false });
     if (!context) {
       throw new Error('Không thể khởi tạo Canvas 2D');
     }
@@ -212,12 +253,42 @@ export class GameApp {
   }
 
   private resize(): void {
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
     const w = window.innerWidth || 1280;
     const h = window.innerHeight || 720;
-    this.canvas.width = Math.round(w * dpr);
-    this.canvas.height = Math.round(h * dpr);
+    this.dpr = computeRenderDpr(w, h, window.devicePixelRatio || 1);
+    this.canvas.width = Math.round(w * this.dpr);
+    this.canvas.height = Math.round(h * this.dpr);
     this.viewport = computeViewport(w, h);
+    const pad = 24;
+    const left = -this.viewport.offsetX / this.viewport.scale - pad;
+    const top = -this.viewport.offsetY / this.viewport.scale - pad;
+    const right = (w - this.viewport.offsetX) / this.viewport.scale + pad;
+    const bottom = (h - this.viewport.offsetY) / this.viewport.scale + pad;
+    visibleBounds = {
+      left,
+      top,
+      right,
+      bottom,
+      width: right - left,
+      height: bottom - top,
+    };
+  }
+
+  private getVignetteCanvas(): HTMLCanvasElement | null {
+    if (this.vignetteCanvas) return this.vignetteCanvas;
+    if (typeof document === 'undefined') return null;
+    const off = document.createElement('canvas');
+    off.width = 160;
+    off.height = 90;
+    const octx = off.getContext('2d');
+    if (!octx) return null;
+    const g = octx.createRadialGradient(80, 42, 42, 80, 45, 96);
+    g.addColorStop(0, 'rgba(59, 49, 43, 0)');
+    g.addColorStop(1, 'rgba(59, 49, 43, 0.09)');
+    octx.fillStyle = g;
+    octx.fillRect(0, 0, 160, 90);
+    this.vignetteCanvas = off;
+    return off;
   }
 
   private bindPointers(): void {
@@ -306,7 +377,6 @@ export class GameApp {
       const ev = toWorld(e);
       this.pointerX = ev.x;
       this.pointerY = ev.y;
-      this.particles.emitRipple(ev.x, ev.y);
       if (this.gearHoldPointerId === ev.id) {
         if (Math.hypot(ev.x - (LOGICAL_W - 46), ev.y - 45) > 46) {
           this.gearHoldStart = null;
@@ -367,11 +437,7 @@ export class GameApp {
 
   private render(): void {
     const ctx = this.ctx;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-    ctx.fillStyle = '#FAF3E3';
-    ctx.fillRect(0, 0, this.viewport.width, this.viewport.height);
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
 
     // Transform into logical 1280x720 coordinate system WITHOUT hard clipping,
     // allowing scenes to paint full-bleed sky & ground edge-to-edge on any screen ratio.
@@ -379,26 +445,15 @@ export class GameApp {
     ctx.translate(this.viewport.offsetX, this.viewport.offsetY);
     ctx.scale(this.viewport.scale, this.viewport.scale);
 
-    const pat = getPaperPattern(ctx);
-    ctx.fillStyle = pat ?? '#FAF3E3';
-    ctx.fillRect(-900, -450, LOGICAL_W + 1800, LOGICAL_H + 900);
-
+    const b = visibleBounds;
     this.currentScene?.render(ctx, this.time);
     this.particles.draw(ctx);
 
-    // Warm storybook edge vignette (very gentle depth without darkening center)
-    const vig = ctx.createRadialGradient(
-      LOGICAL_W * 0.5,
-      LOGICAL_H * 0.45,
-      LOGICAL_W * 0.34,
-      LOGICAL_W * 0.5,
-      LOGICAL_H * 0.5,
-      LOGICAL_W * 0.68
-    );
-    vig.addColorStop(0, 'rgba(59, 49, 43, 0)');
-    vig.addColorStop(1, 'rgba(59, 49, 43, 0.09)');
-    ctx.fillStyle = vig;
-    ctx.fillRect(-900, -450, LOGICAL_W + 1800, LOGICAL_H + 900);
+    // Cached warm storybook edge vignette (zero per-frame gradient allocation!)
+    const vig = this.getVignetteCanvas();
+    if (vig) {
+      ctx.drawImage(vig, b.left, b.top, b.width, b.height);
+    }
 
     this.renderChrome(ctx);
 
@@ -406,7 +461,7 @@ export class GameApp {
       ctx.save();
       ctx.globalAlpha = this.sceneFade * 0.55;
       ctx.fillStyle = '#FFF9EE';
-      ctx.fillRect(-900, -450, LOGICAL_W + 1800, LOGICAL_H + 900);
+      ctx.fillRect(b.left, b.top, b.width, b.height);
       ctx.restore();
     }
 
@@ -614,9 +669,9 @@ export class GameApp {
       ctx.restore();
     }
 
-    // 7. Top-Center Floating Subtitle Pill (zero overlap with bottom toys/buttons or level pill!)
+    // 7. Top-Center Floating Subtitle Pill (zero overlap with tabs, bottom toys/buttons, or level pill!)
     if (this.speakState.text) {
-      const subY = this.currentScene?.id === 'home' ? 116 : 82;
+      const subY = this.currentScene?.id === 'home' ? 120 : 84;
       this.drawTopSubtitlePill(ctx, LOGICAL_W / 2, subY, this.speakState.text);
     }
 

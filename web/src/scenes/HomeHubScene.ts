@@ -1,10 +1,11 @@
-import { GameApp, PointerEventData, Scene, fillFullBackdrop } from '../engine/appShell';
+import { GameApp, PointerEventData, Scene, fillFullBackdrop, getVisibleWorldBounds } from '../engine/appShell';
 import { LOGICAL_H, LOGICAL_W } from '../engine/physics';
 import { drawStarPath } from '../engine/particles';
 import { LEVEL_META, store, WorldId } from '../state/store';
 import { parentRecorder } from '../audio/parentRecorder';
 import { soundEngine } from '../audio/soundEngine';
 import { narration } from '../audio/narration';
+import { updateManager } from '../update/updateManager';
 import {
   FONT_BODY,
   FONT_DISPLAY,
@@ -112,6 +113,7 @@ export class HomeHubScene implements Scene {
   private boatHop = 0;
   private cardPulse = new Map<WorldId, number>();
   private hasGreeted = false;
+  private dioramaCache = new Map<WorldId, HTMLCanvasElement>();
 
   enter(app: GameApp): void {
     this.app = app;
@@ -187,16 +189,17 @@ export class HomeHubScene implements Scene {
     // Smiling Interactive Sun
     this.drawSun(ctx, 106, 78, time);
 
-    // Distant lavender-mint mountains
+    // Distant lavender-mint mountains (scoped to visible bounds)
+    const vb = getVisibleWorldBounds();
     ctx.save();
     ctx.fillStyle = 'rgba(148, 206, 198, 0.45)';
     ctx.beginPath();
-    ctx.moveTo(-900, LOGICAL_H - 64);
+    ctx.moveTo(vb.left, LOGICAL_H - 64);
     ctx.quadraticCurveTo(140, LOGICAL_H - 185, 420, LOGICAL_H - 70);
     ctx.quadraticCurveTo(700, LOGICAL_H - 210, 1020, LOGICAL_H - 72);
-    ctx.quadraticCurveTo(1240, LOGICAL_H - 170, 1520, LOGICAL_H - 64);
-    ctx.lineTo(LOGICAL_W + 900, LOGICAL_H);
-    ctx.lineTo(-900, LOGICAL_H);
+    ctx.quadraticCurveTo(1240, LOGICAL_H - 170, vb.right, LOGICAL_H - 64);
+    ctx.lineTo(vb.right, vb.bottom);
+    ctx.lineTo(vb.left, vb.bottom);
     ctx.closePath();
     ctx.fill();
     ctx.restore();
@@ -205,11 +208,11 @@ export class HomeHubScene implements Scene {
     ctx.save();
     ctx.fillStyle = verticalGrad(ctx, LOGICAL_H - 150, LOGICAL_H - 40, '#95D5B2', 18, -22);
     ctx.beginPath();
-    ctx.moveTo(-900, LOGICAL_H - 54);
+    ctx.moveTo(vb.left, LOGICAL_H - 54);
     ctx.quadraticCurveTo(180, LOGICAL_H - 148, 490, LOGICAL_H - 60);
-    ctx.quadraticCurveTo(860, LOGICAL_H - 146, 1280, LOGICAL_H - 58);
-    ctx.lineTo(LOGICAL_W + 900, LOGICAL_H);
-    ctx.lineTo(-900, LOGICAL_H);
+    ctx.quadraticCurveTo(860, LOGICAL_H - 146, vb.right, LOGICAL_H - 58);
+    ctx.lineTo(vb.right, vb.bottom);
+    ctx.lineTo(vb.left, vb.bottom);
     ctx.closePath();
     ctx.fill();
     ctx.restore();
@@ -278,30 +281,31 @@ export class HomeHubScene implements Scene {
     ctx.stroke();
     ctx.restore();
 
-    // Shimmering layered Ocean waves
+    // Shimmering layered Ocean waves (visible bounds, 56px wave step)
     ctx.save();
-    const seaGrad = ctx.createLinearGradient(0, LOGICAL_H - 68, 0, LOGICAL_H + 120);
+    const seaGrad = ctx.createLinearGradient(0, LOGICAL_H - 68, 0, vb.bottom);
     seaGrad.addColorStop(0, '#7BDFF2');
     seaGrad.addColorStop(0.45, '#4ECDC4');
     seaGrad.addColorStop(1, '#2A9D8F');
     ctx.fillStyle = seaGrad;
     ctx.beginPath();
-    ctx.moveTo(-900, LOGICAL_H - 60);
-    for (let x = -900; x <= LOGICAL_W + 900; x += 44) {
+    const startWx = Math.floor(vb.left / 56) * 56;
+    ctx.moveTo(startWx, LOGICAL_H - 54 + Math.sin(startWx * 0.018 + time * 2.1) * 7);
+    for (let x = startWx + 56; x <= vb.right + 56; x += 56) {
       const wy = LOGICAL_H - 54 + Math.sin(x * 0.018 + time * 2.1) * 7;
       ctx.lineTo(x, wy);
     }
-    ctx.lineTo(LOGICAL_W + 900, LOGICAL_H + 450);
-    ctx.lineTo(-900, LOGICAL_H + 450);
+    ctx.lineTo(vb.right + 56, vb.bottom);
+    ctx.lineTo(startWx, vb.bottom);
     ctx.closePath();
     ctx.fill();
 
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
     ctx.lineWidth = 4;
     ctx.beginPath();
-    for (let x = -900; x <= LOGICAL_W + 900; x += 44) {
+    for (let x = startWx; x <= vb.right + 56; x += 56) {
       const wy = LOGICAL_H - 54 + Math.sin(x * 0.018 + time * 2.1) * 7;
-      if (x === -900) ctx.moveTo(x, wy);
+      if (x === startWx) ctx.moveTo(x, wy);
       else ctx.lineTo(x, wy);
     }
     ctx.stroke();
@@ -336,6 +340,7 @@ export class HomeHubScene implements Scene {
     const st = store.getState();
     const name = st.childName || 'Bé yêu';
     const recCount = parentRecorder.getRecordedCount();
+    const appVer = updateManager.getSnapshot().local.appVersionName;
     const voiceBadge =
       st.voiceMode === 'recorded_only'
         ? `Chỉ giọng ghi âm (${recCount}/8)`
@@ -343,7 +348,7 @@ export class HomeHubScene implements Scene {
           ? 'Chỉ âm thanh vui'
           : st.voiceMode === 'bot_light'
             ? 'Bot miền Nam (ít nói)'
-            : `Ưu tiên ghi âm (${recCount}/8) • v2.0`;
+            : `Ưu tiên ghi âm (${recCount}/8) • v${appVer}`;
     drawRoundedCard(ctx, LOGICAL_W / 2 - 246, 86, 492, 32, 16, 'rgba(255,253,247,0.9)', INK, 2);
     drawCrispText(ctx, `Đảo tuổi thơ của ${name} • ${voiceBadge}`, LOGICAL_W / 2, 103, {
       size: 15,
@@ -370,13 +375,18 @@ export class HomeHubScene implements Scene {
       // Card base drop shadow & frame
       drawRoundedCard(ctx, -card.w / 2, -card.h / 2, card.w, card.h, 28, card.bg, INK, 7);
 
-      // Clipped miniature live diorama scene inside upper card area
-      ctx.save();
-      roundRectPath(ctx, -card.w / 2 + 6, -card.h / 2 + 6, card.w - 12, 134, 22);
-      ctx.clip();
-      this.drawMiniDioramaBackdrop(ctx, card.id, -card.w / 2 + 6, -card.h / 2 + 6, card.w - 12, 134, time);
+      // Cached static mini-diorama window (ZERO per-frame ctx.clip!)
+      const winW = card.w - 12;
+      const winH = 134;
+      const winX = -card.w / 2 + 6;
+      const winY = -card.h / 2 + 6;
+      const cached = this.getCachedDiorama(card.id, winW, winH);
+      if (cached) {
+        ctx.drawImage(cached, winX, winY, winW, winH);
+      } else {
+        this.drawMiniDioramaBackdrop(ctx, card.id, winX, winY, winW, winH);
+      }
       this.drawCardIcon(ctx, card.id, 0, -34, time);
-      ctx.restore();
 
       // Subtle frame around diorama window
       ctx.strokeStyle = 'rgba(59,49,43,0.18)';
@@ -443,19 +453,39 @@ export class HomeHubScene implements Scene {
     });
   }
 
+  private getCachedDiorama(id: WorldId, w: number, h: number): HTMLCanvasElement | null {
+    const existing = this.dioramaCache.get(id);
+    if (existing) return existing;
+    if (typeof document === 'undefined') return null;
+    const off = document.createElement('canvas');
+    off.width = Math.round(w);
+    off.height = Math.round(h);
+    const octx = off.getContext('2d');
+    if (!octx) return null;
+    octx.save();
+    roundRectPath(octx, 0, 0, w, h, 22);
+    octx.clip();
+    this.drawMiniDioramaBackdrop(octx, id, 0, 0, w, h);
+    octx.restore();
+    this.dioramaCache.set(id, off);
+    return off;
+  }
+
   private drawMiniDioramaBackdrop(
     ctx: CanvasRenderingContext2D,
     id: WorldId,
     x: number,
     y: number,
     w: number,
-    h: number,
-    time: number
+    h: number
   ): void {
     const cx = x + w / 2;
     if (id === 'town') {
       ctx.fillStyle = verticalGrad(ctx, y, y + h, '#BDE8FF', 10, -8);
       ctx.fillRect(x, y, w, h);
+      // Elevated rail viaduct line in backdrop
+      ctx.fillStyle = '#D6C7B2';
+      ctx.fillRect(x, y + 66, w, 8);
       // Mini skyline silhouettes
       ctx.fillStyle = '#E8D6CB';
       ctx.fillRect(x + 28, y + 36, 46, 72);
@@ -467,8 +497,8 @@ export class HomeHubScene implements Scene {
       ctx.fillStyle = '#7A6F67';
       ctx.fillRect(x, y + 96, w, 40);
       ctx.fillStyle = '#FFD166';
-      for (let rx = x + 12; rx < x + w; rx += 46) {
-        ctx.fillRect(rx - ((time * 28) % 46), y + 112, 24, 5);
+      for (let rx = x + 14; rx < x + w; rx += 46) {
+        ctx.fillRect(rx, y + 112, 24, 5);
       }
     } else if (id === 'dino') {
       ctx.fillStyle = verticalGrad(ctx, y, y + h, '#CCF2DF', 10, -10);
@@ -484,7 +514,7 @@ export class HomeHubScene implements Scene {
       ctx.fill();
       ctx.fillStyle = '#FFD166';
       ctx.beginPath();
-      ctx.arc(cx + 89, y + 18 - ((time * 18) % 16), 5, 0, Math.PI * 2);
+      ctx.arc(cx + 89, y + 14, 6, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#7BD88F';
       ctx.fillRect(x, y + 94, w, 42);
@@ -520,14 +550,13 @@ export class HomeHubScene implements Scene {
     } else if (id === 'logic') {
       ctx.fillStyle = verticalGrad(ctx, y, y + h, '#DFF0FF', 6, -10);
       ctx.fillRect(x, y, w, h);
-      // Rotating subtle workshop gears
-      for (const [gx, gy, dir] of [
-        [x + 62, y + 48, 1],
-        [x + w - 58, y + 48, -1],
+      // Decorative static workshop gears
+      for (const [gx, gy] of [
+        [x + 62, y + 48],
+        [x + w - 58, y + 48],
       ]) {
         ctx.save();
         ctx.translate(gx, gy);
-        ctx.rotate(time * 0.7 * dir);
         ctx.fillStyle = 'rgba(90,169,230,0.22)';
         for (let i = 0; i < 6; i++) {
           ctx.rotate(Math.PI / 3);

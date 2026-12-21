@@ -39,7 +39,7 @@ export class ParticleSystem {
   }
 
   spawn(p: Partial<Particle> & { x: number; y: number; kind: ParticleKind }): void {
-    if (this.items.length > 260) {
+    if (this.items.length >= 140) {
       this.items.shift();
     }
     this.items.push({
@@ -221,7 +221,7 @@ export class ParticleSystem {
       ctx.save();
       ctx.globalAlpha = p.alpha;
       ctx.translate(p.x, p.y);
-      ctx.rotate(p.rotation);
+      if (p.rotation !== 0) ctx.rotate(p.rotation);
 
       if (p.kind === 'star') {
         drawStarPath(ctx, p.size);
