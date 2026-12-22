@@ -250,5 +250,18 @@ describe('Physics Realism & Render Performance', () => {
     expect(() => soundEngine.playGiggle()).not.toThrow();
     expect(() => soundEngine.playPartyHorn()).not.toThrow();
     expect(() => soundEngine.playWashFoam()).not.toThrow();
+    expect(() => soundEngine.playIceCreamJingle()).not.toThrow();
+    expect(() => soundEngine.playBurp()).not.toThrow();
+    expect(() => soundEngine.playPterodactylCry()).not.toThrow();
+  });
+
+  it('enforces per-SFX cooldown gating to prevent rapid audio looping', () => {
+    soundEngine.resetCooldowns();
+    expect(soundEngine.allowSfx('test_beep', 200, 1000)).toBe(true);
+    expect(soundEngine.allowSfx('test_beep', 200, 1050)).toBe(false);
+    expect(soundEngine.allowSfx('test_beep', 200, 1199)).toBe(false);
+    expect(soundEngine.allowSfx('test_other', 200, 1050)).toBe(true);
+    expect(soundEngine.allowSfx('test_beep', 200, 1200)).toBe(true);
+    soundEngine.resetCooldowns();
   });
 });

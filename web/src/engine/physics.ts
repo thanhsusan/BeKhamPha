@@ -64,6 +64,7 @@ export class PhysicsSandbox {
   private particles?: ParticleSystem;
   private accumulatorMs = 0;
   private lastFoleyMs = 0;
+  private bodyFoleyMs = new WeakMap<Matter.Body, number>();
 
   constructor(options?: {
     gravityY?: number;
@@ -93,13 +94,21 @@ export class PhysicsSandbox {
           const dvx = pair.bodyA.velocity.x - pair.bodyB.velocity.x;
           const dvy = pair.bodyA.velocity.y - pair.bodyB.velocity.y;
           const speed = Math.hypot(dvx, dvy);
-          if (speed > 2.6 && now - this.lastFoleyMs >= 70) {
-            this.lastFoleyMs = now;
-            soundEngine.playCollision(mA, mB, speed);
-            if (speed > 5.0 && this.particles && pair.collision.supports?.[0]) {
-              const pt = pair.collision.supports[0];
-              this.particles.puffDust(pt.x, pt.y, 2);
-            }
+          if (speed <= 3.2 || now - this.lastFoleyMs < 120) continue;
+          const dynA = !pair.bodyA.isStatic;
+          const dynB = !pair.bodyB.isStatic;
+          const lastA = dynA ? (this.bodyFoleyMs.get(pair.bodyA) ?? 0) : 0;
+          const lastB = dynB ? (this.bodyFoleyMs.get(pair.bodyB) ?? 0) : 0;
+          if ((dynA && now - lastA < 180) || (dynB && now - lastB < 180)) continue;
+          if (dynA && pair.bodyA.speed < 0.8 && dynB && pair.bodyB.speed < 0.8) continue;
+
+          this.lastFoleyMs = now;
+          if (dynA) this.bodyFoleyMs.set(pair.bodyA, now);
+          if (dynB) this.bodyFoleyMs.set(pair.bodyB, now);
+          soundEngine.playCollision(mA, mB, speed);
+          if (speed > 5.0 && this.particles && pair.collision.supports?.[0]) {
+            const pt = pair.collision.supports[0];
+            this.particles.puffDust(pt.x, pt.y, 2);
           }
         }
       });

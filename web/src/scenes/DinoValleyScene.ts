@@ -22,6 +22,7 @@ import {
   drawFunnyHat,
   drawLongNeckDino,
   drawModeTab,
+  drawPterodactyl,
   drawPuppy,
   drawRoundedCard,
   drawRubberDuck,
@@ -60,6 +61,7 @@ interface CreatureSlot {
   tickleCount: number;
   sneezeTimer: number;
   jumboTimer: number;
+  spicyTimer: number;
 }
 
 const STONE_COLORS = ['#F26B5B', '#FFB703', '#6BCB77', '#5AA9E6', '#9B7EDE'];
@@ -104,6 +106,30 @@ export class DinoValleyScene implements Scene {
   private selectedHat: FunnyHatId = 'crown';
   private allHatsPartyDone = false;
 
+  // Pterodactyl flyover & anti-repeat timers
+  private pteroX = 1120;
+  private pteroDir = -1;
+  private pteroCarry: 'chili' | 'berry' | null = 'chili';
+  private pteroFlipTimer = 0;
+  private pteroRespawnTimer = 0;
+  private trampolineCooldown = new WeakMap<Matter.Body, number>();
+  private timers: number[] = [];
+
+  private clearTimers(): void {
+    for (const id of this.timers) window.clearTimeout(id);
+    this.timers = [];
+    this.melodyPlaying = false;
+    this.melodyFlashIdx = -1;
+  }
+
+  private schedule(fn: () => void, ms: number): void {
+    const id = window.setTimeout(() => {
+      this.timers = this.timers.filter((t) => t !== id);
+      fn();
+    }, ms);
+    this.timers.push(id);
+  }
+
   enter(app: GameApp): void {
     this.app = app;
     this.level = store.getWorldLevel('dino');
@@ -139,11 +165,18 @@ export class DinoValleyScene implements Scene {
   }
 
   private setupWorld(speakIntro: boolean): void {
+    this.clearTimers();
     this.sandbox?.dispose();
     this.treeShake = 0;
     this.volcanoBounce = 0;
     this.trampolineBounce = 0;
     this.allHatsPartyDone = false;
+    this.pteroX = 1120;
+    this.pteroDir = -1;
+    this.pteroCarry = 'chili';
+    this.pteroFlipTimer = 0;
+    this.pteroRespawnTimer = 0;
+    this.trampolineCooldown = new WeakMap<Matter.Body, number>();
     const allEggs = this.level === 3;
 
     this.creatures = [
@@ -163,6 +196,7 @@ export class DinoValleyScene implements Scene {
         tickleCount: 0,
         sneezeTimer: 0,
         jumboTimer: 0,
+        spicyTimer: 0,
       },
       {
         id: 'longneck',
@@ -180,6 +214,7 @@ export class DinoValleyScene implements Scene {
         tickleCount: 0,
         sneezeTimer: 0,
         jumboTimer: 0,
+        spicyTimer: 0,
       },
       {
         id: 'triceratops',
@@ -197,6 +232,7 @@ export class DinoValleyScene implements Scene {
         tickleCount: 0,
         sneezeTimer: 0,
         jumboTimer: 0,
+        spicyTimer: 0,
       },
       {
         id: 'puppy',
@@ -214,6 +250,7 @@ export class DinoValleyScene implements Scene {
         tickleCount: 0,
         sneezeTimer: 0,
         jumboTimer: 0,
+        spicyTimer: 0,
       },
       {
         id: 'elephant',
@@ -231,6 +268,7 @@ export class DinoValleyScene implements Scene {
         tickleCount: 0,
         sneezeTimer: 0,
         jumboTimer: 0,
+        spicyTimer: 0,
       },
     ];
 
@@ -247,11 +285,12 @@ export class DinoValleyScene implements Scene {
     });
     this.sandbox.addBody(ground, { kind: 'ground', material: 'stone', draggable: false });
 
-    this.bouncyBall = Matter.Bodies.circle(252, 410, 28, {
-      restitution: 0.72,
-      friction: 0.2,
-      frictionAir: 0.015,
-      density: 0.002,
+    // Spawn ball safely to the left of the mushroom trampoline so it rests peacefully!
+    this.bouncyBall = Matter.Bodies.circle(186, 550, 28, {
+      restitution: 0.56,
+      friction: 0.4,
+      frictionAir: 0.022,
+      density: 0.0022,
     });
     this.sandbox.addBody(this.bouncyBall, {
       kind: 'ball',
@@ -276,10 +315,11 @@ export class DinoValleyScene implements Scene {
   }
 
   private playMelodyDemo(): void {
-    if (this.melodyPlaying || this.melodyTarget.length === 0) return;
+    if (this.melodyTarget.length === 0) return;
+    this.clearTimers();
     this.melodyPlaying = true;
     this.melodyTarget.forEach((noteIdx, step) => {
-      window.setTimeout(() => {
+      this.schedule(() => {
         if (this.mode !== 'music' || this.app.getCurrentSceneId() !== 'dino') {
           this.melodyPlaying = false;
           this.melodyFlashIdx = -1;
@@ -288,16 +328,36 @@ export class DinoValleyScene implements Scene {
         this.melodyFlashIdx = noteIdx;
         soundEngine.playMarimba(noteIdx, 0.34);
         this.creatures[noteIdx].bounce = 0.85;
-        window.setTimeout(() => {
+        this.schedule(() => {
           if (this.melodyFlashIdx === noteIdx) this.melodyFlashIdx = -1;
         }, 380);
         if (step === this.melodyTarget.length - 1) {
-          window.setTimeout(() => {
+          this.schedule(() => {
             this.melodyPlaying = false;
           }, 420);
         }
       }, step * 620 + 250);
     });
+  }
+
+  private spawnSpecialDrop(kind: 'chili' | 'berry', x: number, y: number, vx = 0, vy = -2): void {
+    if (this.fruits.length > 12) {
+      const oldest = this.fruits.shift();
+      if (oldest) this.sandbox.removeBody(oldest);
+    }
+    const body = Matter.Bodies.circle(x, y, 20, {
+      restitution: 0.22,
+      friction: 0.7,
+      frictionAir: 0.03,
+    });
+    Matter.Body.setVelocity(body, { x: vx, y: vy });
+    this.sandbox.addBody(body, {
+      kind,
+      material: 'soft',
+      draggable: true,
+      color: kind === 'chili' ? '#E63946' : '#9B7EDE',
+    });
+    this.fruits.push(body);
   }
 
   private spawnFruits(count: number, allowBerry = false): void {
@@ -321,6 +381,7 @@ export class DinoValleyScene implements Scene {
   }
 
   exit(): void {
+    this.clearTimers();
     this.sandbox.dispose();
   }
 
@@ -357,24 +418,41 @@ export class DinoValleyScene implements Scene {
       if (c.bounce > 0) c.bounce = Math.max(0, c.bounce - dt * 3);
       if (c.sneezeTimer > 0) c.sneezeTimer = Math.max(0, c.sneezeTimer - dt * 2.4);
       if (c.jumboTimer > 0) c.jumboTimer = Math.max(0, c.jumboTimer - dt);
+      if (c.spicyTimer > 0) c.spicyTimer = Math.max(0, c.spicyTimer - dt);
     }
 
     if (this.mode !== 'hatch') return;
 
+    // Pterodactyl gliding across sky carrying spicy chili or rainbow berry
+    this.pteroX += this.pteroDir * 78 * dt;
+    if (this.pteroX < 140) this.pteroDir = 1;
+    if (this.pteroX > 1140) this.pteroDir = -1;
+    if (this.pteroFlipTimer > 0) this.pteroFlipTimer = Math.max(0, this.pteroFlipTimer - dt);
+    if (!this.pteroCarry && this.pteroRespawnTimer > 0) {
+      this.pteroRespawnTimer -= dt;
+      if (this.pteroRespawnTimer <= 0) {
+        this.pteroCarry = Math.random() < 0.6 ? 'chili' : 'berry';
+      }
+    }
+
     this.sandbox.step(dt);
 
-    // Interactive Mushroom Trampoline at (252, 582) launches ball & fruits gently!
+    // Interactive Mushroom Trampoline at (252, 582) with 520ms cooldown & rightward arc!
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
     for (const body of [this.bouncyBall, ...this.fruits]) {
+      const lastBounce = this.trampolineCooldown.get(body) ?? 0;
+      if (nowMs - lastBounce < 520) continue;
       if (
-        Math.abs(body.position.x - 252) < 42 &&
+        Math.abs(body.position.x - 252) < 40 &&
         body.position.y > 534 &&
         body.position.y < 590 &&
-        body.velocity.y > 0.2
+        body.velocity.y > 0.6
       ) {
+        this.trampolineCooldown.set(body, nowMs);
         Matter.Sleeping.set(body, false);
         Matter.Body.setVelocity(body, {
-          x: (Math.random() - 0.5) * 3.5,
-          y: -12.5,
+          x: 2.8 + Math.random() * 1.8,
+          y: -10.5,
         });
         this.trampolineBounce = 1;
         soundEngine.playPop(1.4);
@@ -388,6 +466,17 @@ export class DinoValleyScene implements Scene {
       for (const c of this.creatures) {
         if (!c.hatched) continue;
         if (Math.hypot(f.position.x - c.x, f.position.y - c.y) < 58) {
+          if (fKind === 'chili') {
+            this.sandbox.removeBody(f);
+            this.fruits.splice(i, 1);
+            c.spicyTimer = 3.2;
+            c.bounce = 1;
+            soundEngine.playSneeze();
+            this.app.particles.burstConfetti(c.x, c.y - 40, 18);
+            this.app.particles.emitFloatingText(c.x, c.y - 95, 'CAY QUÁ HỘ HỘ!', '#FF595E');
+            store.addStars('dino', 1);
+            break;
+          }
           if (fKind === 'berry') {
             this.sandbox.removeBody(f);
             this.fruits.splice(i, 1);
@@ -409,10 +498,26 @@ export class DinoValleyScene implements Scene {
           this.fruits.splice(i, 1);
           c.bounce = 1;
           c.fedCount += 1;
-          soundEngine.playCrunch();
+          if (c.fedCount % 3 === 0) {
+            soundEngine.playBurp();
+            this.app.particles.emitFloatingText(c.x, c.y - 86, 'Ợ! NO QUÁ!', '#6BCB77');
+            this.app.particles.spawn({
+              x: c.x + 22,
+              y: c.y - 36,
+              vx: 16,
+              vy: -55,
+              size: 10,
+              color: '#FFFFFF',
+              maxLife: 0.85,
+              gravity: -25,
+              kind: 'bubble',
+            });
+          } else {
+            soundEngine.playCrunch();
+            narration.speak('Ngon quá! Cảm ơn con nha!', { clipId: 'dino_yummy', priority: 'chatter' });
+          }
           this.app.particles.burstHearts(c.x, c.y - 36, 6);
           store.addStars('dino', 1);
-          narration.speak('Ngon quá! Cảm ơn con nha!', { clipId: 'dino_yummy', priority: 'chatter' });
           break;
         }
       }
@@ -432,19 +537,27 @@ export class DinoValleyScene implements Scene {
       return;
     }
 
-    // Distant misty prehistoric mountain ridge
+    // 2-layer misty prehistoric mountain ridge for realistic depth
     ctx.save();
-    ctx.fillStyle = 'rgba(116, 188, 146, 0.5)';
+    ctx.fillStyle = 'rgba(130, 198, 170, 0.42)';
     ctx.beginPath();
     ctx.moveTo(-900, 560);
+    ctx.quadraticCurveTo(260, 340, 680, 480);
+    ctx.quadraticCurveTo(980, 355, 1380, 495);
+    ctx.lineTo(LOGICAL_W + 900, 560);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = 'rgba(92, 168, 126, 0.56)';
+    ctx.beginPath();
+    ctx.moveTo(-900, 565);
     ctx.quadraticCurveTo(180, 412, 540, 505);
     ctx.quadraticCurveTo(860, 385, 1380, 520);
-    ctx.lineTo(LOGICAL_W + 900, 560);
+    ctx.lineTo(LOGICAL_W + 900, 565);
     ctx.closePath();
     ctx.fill();
     ctx.restore();
 
-    // Animated Shimmering Waterfall feeding a tiny pond on right
+    // Animated Shimmering Waterfall with white foam splash & concentric pond ripples
     ctx.save();
     ctx.fillStyle = verticalGrad(ctx, 380, 565, '#7BDFF2', 20, -18);
     ctx.fillRect(1148, 392, 34, 175);
@@ -461,9 +574,20 @@ export class DinoValleyScene implements Scene {
     ctx.ellipse(1165, 568, 56, 14, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.72)';
+    ctx.lineWidth = 2;
+    const ripple = (time * 24) % 26;
+    ctx.beginPath();
+    ctx.ellipse(1165, 568, 14 + ripple, 3.5 + ripple * 0.22, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.beginPath();
+    ctx.arc(1156, 561, 6 + Math.sin(time * 9) * 1.5, 0, Math.PI * 2);
+    ctx.arc(1172, 560, 5 + Math.cos(time * 8) * 1.5, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
 
-    // Friendly Volcano behind Puppy/Elephant
+    // Friendly Volcano with layered basalt & glowing magma streaks behind Puppy/Elephant
     ctx.save();
     const vScale = (1 + Math.sin(this.volcanoBounce * Math.PI) * 0.08) * 0.78;
     ctx.translate(1060, 495);
@@ -479,7 +603,7 @@ export class DinoValleyScene implements Scene {
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = '#B89674';
+    ctx.fillStyle = '#7D6045';
     ctx.beginPath();
     ctx.moveTo(-125, 0);
     ctx.quadraticCurveTo(-68, -120, -34, -238);
@@ -487,6 +611,16 @@ export class DinoValleyScene implements Scene {
     ctx.quadraticCurveTo(-10, -110, -20, 0);
     ctx.closePath();
     ctx.fill();
+    // Glowing lava drips down crater rim
+    ctx.strokeStyle = '#FF7B00';
+    ctx.lineWidth = 6;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-16, -240);
+    ctx.quadraticCurveTo(-22, -205, -14, -180 + Math.sin(time * 3) * 6);
+    ctx.moveTo(18, -240);
+    ctx.quadraticCurveTo(26, -210, 20, -190 + Math.cos(time * 3) * 5);
+    ctx.stroke();
     ctx.fillStyle = radialShade(ctx, 0, -246, 46, '#FF9F1C', 28, -22);
     ctx.strokeStyle = INK;
     ctx.lineWidth = 2.6;
@@ -543,9 +677,21 @@ export class DinoValleyScene implements Scene {
     ctx.stroke();
     ctx.restore();
 
-    // Lush shaded meadow
+    // Lush shaded meadow + swaying grass tufts
     fillFullGround(ctx, 584, '#85D48A', INK);
     ctx.save();
+    ctx.strokeStyle = '#388E3C';
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = 'round';
+    for (const gx of [120, 310, 445, 620, 790, 955, 1110]) {
+      const sway = Math.sin(time * 2.5 + gx * 0.02) * 3;
+      ctx.beginPath();
+      ctx.moveTo(gx, 588);
+      ctx.quadraticCurveTo(gx - 4 + sway, 574, gx - 8 + sway, 568);
+      ctx.moveTo(gx, 588);
+      ctx.quadraticCurveTo(gx + 3 + sway, 572, gx + 7 + sway, 569);
+      ctx.stroke();
+    }
     for (const [fx, fy, petal] of [
       [335, 610, '#FFFFFF'],
       [485, 614, '#FFD166'],
@@ -641,6 +787,15 @@ export class DinoValleyScene implements Scene {
         drawRoundedCard(ctx, hx, 114, 106, 50, 16, selected ? '#FFD166' : 'rgba(255,253,247,0.92)', INK, selected ? 5 : 2.5);
         drawFunnyHat(ctx, ht.id, hx + 53, 144, 0.72, time);
       });
+
+      // Interactive Flying Pterodactyl carrying Spicy Chili or Rainbow Berry!
+      const pteroY = 195 + Math.sin(time * 2.2) * 10;
+      ctx.save();
+      ctx.translate(this.pteroX, pteroY);
+      if (this.pteroDir < 0) ctx.scale(-1, 1);
+      if (this.pteroFlipTimer > 0) ctx.rotate((1 - this.pteroFlipTimer / 0.7) * Math.PI * 2);
+      drawPterodactyl(ctx, 0, 0, 0.92, time, this.pteroCarry);
+      ctx.restore();
     }
 
     // Quiz Mode Header Card (tappable to replay creature name!)
@@ -731,10 +886,10 @@ export class DinoValleyScene implements Scene {
           ctx.stroke();
         }
       } else {
-        const happy = c.bounce > 0 || c.sneezeTimer > 0;
+        const happy = c.bounce > 0 || c.sneezeTimer > 0 || c.spicyTimer > 0;
         const y = pos.y + hop;
         const jumboBoost = c.jumboTimer > 0 ? 1.32 : 1;
-        const wiggle = c.sneezeTimer > 0 ? Math.sin(time * 36) * 0.14 : 0;
+        const wiggle = c.sneezeTimer > 0 || c.spicyTimer > 0 ? Math.sin(time * 36) * 0.14 : 0;
         ctx.save();
         ctx.translate(pos.x, y);
         if (wiggle !== 0) ctx.rotate(wiggle);
@@ -744,6 +899,20 @@ export class DinoValleyScene implements Scene {
         else if (c.id === 'triceratops') drawTriceratops(ctx, 0, 0, 1.08, '#FFB703', happy, time);
         else if (c.id === 'puppy') drawPuppy(ctx, 0, 6, 1.08, happy, time);
         else drawElephant(ctx, 0, 0, 1.08, happy, time);
+
+        // Spicy Rainbow Fire Breath & Hot Rosy Cheeks!
+        if (c.spicyTimer > 0) {
+          const my = c.id === 'longneck' ? -36 : c.id === 'trex' ? -14 : -4;
+          const mx = c.id === 'longneck' ? 38 : c.id === 'trex' ? 34 : 30;
+          const rCols = ['#FF595E', '#FF9F1C', '#FFD166', '#6BCB77', '#7BDFF2'];
+          rCols.forEach((col, ri) => {
+            const dist = ((time * 120 + ri * 16) % 62);
+            ctx.fillStyle = col;
+            ctx.beginPath();
+            ctx.arc(mx + dist, my + Math.sin(time * 22 + ri) * 6, 8 + ri * 1.4, 0, Math.PI * 2);
+            ctx.fill();
+          });
+        }
 
         // Cool sunglasses in Music Band mode!
         if (this.mode === 'music') {
@@ -786,7 +955,24 @@ export class DinoValleyScene implements Scene {
         ctx.save();
         ctx.translate(f.position.x, f.position.y);
         ctx.rotate(f.angle);
-        if (meta?.kind === 'berry') {
+        if (meta?.kind === 'chili') {
+          ctx.fillStyle = '#E63946';
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.moveTo(-10, -8);
+          ctx.quadraticCurveTo(4, -14, 14, -2);
+          ctx.quadraticCurveTo(6, 14, -14, 10);
+          ctx.quadraticCurveTo(-2, 2, -10, -8);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#6BCB77';
+          ctx.beginPath();
+          ctx.ellipse(9, -8, 6, 4, -0.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        } else if (meta?.kind === 'berry') {
           const rCols = ['#FF6B6B', '#FFD166', '#6BCB77', '#5AA9E6', '#9B7EDE'];
           for (let ri = 0; ri < rCols.length; ri++) {
             const ang = time * 4 + (ri * Math.PI * 2) / rCols.length;
@@ -1066,6 +1252,7 @@ export class DinoValleyScene implements Scene {
         const bx = 104 + i * 218;
         if (ev.x >= bx && ev.x <= bx + 206) {
           this.mode = ids[i];
+          this.clearTimers();
           if (this.mode === 'dig') {
             this.setupDigPit();
             soundEngine.playBrushSand();
@@ -1140,6 +1327,25 @@ export class DinoValleyScene implements Scene {
       }
     }
 
+    if (this.mode === 'hatch' && Math.hypot(ev.x - this.pteroX, ev.y - 195) <= 58) {
+      soundEngine.playPterodactylCry();
+      this.pteroFlipTimer = 0.7;
+      if (this.pteroCarry) {
+        const dropKind = this.pteroCarry;
+        this.pteroCarry = null;
+        this.pteroRespawnTimer = 2.4;
+        this.spawnSpecialDrop(dropKind, this.pteroX, 224, this.pteroDir * 1.4, -1.5);
+        this.app.particles.burstStars(this.pteroX, 212, 8);
+        this.app.particles.emitFloatingText(
+          this.pteroX,
+          164,
+          dropKind === 'chili' ? 'ỚT CAY NÈ!' : 'QUẢ CẦU VỒNG!',
+          dropKind === 'chili' ? '#FF595E' : '#9B7EDE'
+        );
+      }
+      return;
+    }
+
     if (this.mode === 'hatch' && Math.hypot(ev.x - 138, ev.y - 266) <= 95) {
       this.treeShake = 1;
       soundEngine.playWoodClack(0.7, 0.9);
@@ -1150,9 +1356,14 @@ export class DinoValleyScene implements Scene {
 
     if (Math.hypot(ev.x - 1060, ev.y - 385) <= 85) {
       this.volcanoBounce = 1;
-      soundEngine.playSuccessFanfare();
+      soundEngine.playBoing();
+      soundEngine.playPartyHorn();
       this.app.particles.burstStars(1060, 300, 14);
       this.app.particles.burstConfetti(1060, 300, 14);
+      if (this.mode === 'hatch') {
+        const gift: 'chili' | 'berry' = Math.random() < 0.55 ? 'chili' : 'berry';
+        this.spawnSpecialDrop(gift, 1020, 290, -5.2 - Math.random() * 2.2, -7.8);
+      }
       narration.speak('Bùm! Phun sao lấp lánh!', { clipId: 'dino_volcano', priority: 'chatter' });
       return;
     }
@@ -1165,7 +1376,7 @@ export class DinoValleyScene implements Scene {
           this.app.particles.burstStars(sx, 578, 6);
           this.creatures[i].bounce = 1;
           this.melodyFlashIdx = i;
-          window.setTimeout(() => {
+          this.schedule(() => {
             if (this.melodyFlashIdx === i) this.melodyFlashIdx = -1;
           }, 200);
 
@@ -1177,7 +1388,7 @@ export class DinoValleyScene implements Scene {
                 store.addStars('dino', 1);
                 this.app.particles.burstConfetti(640, 260, 24);
                 void narration.celebrate('Hay quá! Con gõ đúng giai điệu rồi!');
-                window.setTimeout(() => {
+                this.schedule(() => {
                   if (this.mode === 'music' && this.app.getCurrentSceneId() === 'dino') {
                     this.startMelodyRound();
                   }
@@ -1186,7 +1397,7 @@ export class DinoValleyScene implements Scene {
             } else {
               this.melodyInput = [];
               void narration.encourage('Thử lại nha con!');
-              window.setTimeout(() => {
+              this.schedule(() => {
                 if (this.mode === 'music' && this.app.getCurrentSceneId() === 'dino') {
                   this.playMelodyDemo();
                 }
@@ -1234,7 +1445,7 @@ export class DinoValleyScene implements Scene {
             store.addStars('dino', 1);
             this.app.particles.burstStars(pos.x, pos.y - 20, 14);
             void narration.celebrate(`Đúng rồi! Đây là ${c.name}!`);
-            window.setTimeout(() => {
+            this.schedule(() => {
               if (this.mode === 'quiz' && this.app.getCurrentSceneId() === 'dino') {
                 this.pickNewQuiz();
               }

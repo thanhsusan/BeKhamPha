@@ -1,5 +1,5 @@
 import { DifficultyLevel, LEVEL_META, store, WorldId } from '../state/store';
-import { soundEngine } from '../audio/soundEngine';
+import { resumeSharedAudio, soundEngine, suspendSharedAudio } from '../audio/soundEngine';
 import { musicEngine } from '../audio/musicEngine';
 import { narration, SpeakState } from '../audio/narration';
 import { updateManager } from '../update/updateManager';
@@ -205,6 +205,17 @@ export class GameApp {
         return 'handled';
       }
       return 'home';
+    };
+
+    (window as unknown as { __onAppPause?: () => void }).__onAppPause = () => {
+      narration.stopSpeak();
+      suspendSharedAudio();
+    };
+    (window as unknown as { __onAppResume?: () => void }).__onAppResume = () => {
+      const st = store.getState();
+      if (st.musicEnabled || st.soundEnabled) {
+        resumeSharedAudio();
+      }
     };
   }
 

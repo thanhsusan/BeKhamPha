@@ -1,16 +1,16 @@
 {
-    "appVersionCode":  6,
-    "appVersionName":  "2.2.0",
-    "minAppVersionCode":  6,
-    "webPatchVersion":  6,
+    "appVersionCode":  7,
+    "appVersionName":  "2.3.0",
+    "minAppVersionCode":  7,
+    "webPatchVersion":  7,
     "webPatchUrl":  "https://raw.githubusercontent.com/thanhsusan/BeKhamPha/main/remote/BeKhamPha-Web.html",
-    "webPatchSha256":  "8187240733801bb6694536cb7f0c2c18386142198cf6b5ecab279849d9e6e2ee",
-    "webPatchNotes":  "v2.2.0: Nâng cấp sáng tạo \u0026 hài hước toàn diện cả 6 trò chơi (Trạm rửa xe bong bóng \u0026 vịt cao su, Tủ mũ hóa trang \u0026 cù lét khủng long hắt xì, 4 cọ vẽ phép thuật \u0026 bong bóng vịt, Cá sấu ham ăn \u0026 vịt giữ cân, 8 mẫu ghép hình sống dậy diễn xiếc, Lọ gia vị cầu vồng \u0026 ốc sên vườn hoa), đồ họa đẹp hơn và bố trí gọn thoáng.",
-    "apkUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/download/v2.2.0/BeKhamPha-v2.2.0.apk",
-    "apkSha256":  "646ae9f47810af139296565750a8391e3b29f5dd64d54b3df69bd867087fbb2d",
-    "apkNotes":  "v2.2.0: Nâng cấp sáng tạo \u0026 hài hước toàn diện cả 6 trò chơi (Trạm rửa xe bong bóng \u0026 vịt cao su, Tủ mũ hóa trang \u0026 cù lét khủng long hắt xì, 4 cọ vẽ phép thuật \u0026 bong bóng vịt, Cá sấu ham ăn \u0026 vịt giữ cân, 8 mẫu ghép hình sống dậy diễn xiếc, Lọ gia vị cầu vồng \u0026 ốc sên vườn hoa), đồ họa đẹp hơn và bố trí gọn thoáng.",
-    "latestTag":  "v2.2.0",
-    "releasePageUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/tag/v2.2.0",
+    "webPatchSha256":  "5ec39eb304c020f3cf376f016e2f06b963d19e638e81b8c5376a5adc10c3c8db",
+    "webPatchNotes":  "v2.3.0: Fix triệt để lỗi âm thanh nhảy lặp (1 AudioContext chung, chống lặp WebAudio \u0026 nấm nhún), nâng cấp mạnh Thành Phố Xe Cộ (Xe Kem vui nhộn, vũng bùn -\u003e rửa xe, đồ họa xe chân thật) và Thung Lũng Khủng Long (Thằn Lằn Bay, ớt cay phun lửa cầu vồng, khủng long ợ no, đồ họa tiền sử thật hơn).",
+    "apkUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/download/v2.3.0/BeKhamPha-v2.3.0.apk",
+    "apkSha256":  "6fb5f1f1d0056519551af0f132bb83c06ce99bf948c5cf46b29e9fbef7f649a0",
+    "apkNotes":  "v2.3.0: Fix triệt để lỗi âm thanh nhảy lặp (1 AudioContext chung, chống lặp WebAudio \u0026 nấm nhún), nâng cấp mạnh Thành Phố Xe Cộ (Xe Kem vui nhộn, vũng bùn -\u003e rửa xe, đồ họa xe chân thật) và Thung Lũng Khủng Long (Thằn Lằn Bay, ớt cay phun lửa cầu vồng, khủng long ợ no, đồ họa tiền sử thật hơn).",
+    "latestTag":  "v2.3.0",
+    "releasePageUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/tag/v2.3.0",
     "forceMajorUpdate":  false,
-    "updatedAt":  "2026-12-22T11:57:06Z"
+    "updatedAt":  "2026-12-22T12:32:32Z"
 }

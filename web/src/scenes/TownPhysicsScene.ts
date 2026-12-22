@@ -20,6 +20,7 @@ import {
   drawFireTruck,
   drawFunnyHat,
   drawHelicopter,
+  drawIceCreamTruck,
   drawModeTab,
   drawRocket,
   drawRoundedCard,
@@ -51,14 +52,28 @@ export class TownPhysicsScene implements Scene {
   private sandbox!: PhysicsSandbox;
   private crates: Matter.Body[] = [];
   private ducks: Array<{ body: Matter.Body; squash: number }> = [];
+  private iceCones: Array<{ body: Matter.Body; color: string }> = [];
   private dumpTruck!: Matter.Body;
   private fireTruck!: Matter.Body;
+  private iceCreamTruck!: Matter.Body;
   private dumpHat: FunnyHatId = 'none';
   private fireHat: FunnyHatId = 'none';
+  private iceHat: FunnyHatId = 'none';
   private trainHat: FunnyHatId = 'none';
   private washSpinTimer = 0;
+  private iceServeTimer = 0;
   private lastWashDump = 0;
   private lastWashFire = 0;
+  private lastWashIce = 0;
+  private dumpMuddy = false;
+  private fireMuddy = false;
+  private iceMuddy = false;
+  private mudPuddleAlpha = 0;
+  private lastMudDump = 0;
+  private lastMudFire = 0;
+  private lastMudIce = 0;
+  private dumpTossed = false;
+  private timers: number[] = [];
   private dropCounter = 0;
   private trainX = 360;
   private trainVx = 0;
@@ -112,7 +127,21 @@ export class TownPhysicsScene implements Scene {
     this.setupLevel(level, false);
   }
 
+  private clearTimers(): void {
+    for (const id of this.timers) window.clearTimeout(id);
+    this.timers = [];
+  }
+
+  private schedule(fn: () => void, ms: number): void {
+    const id = window.setTimeout(() => {
+      this.timers = this.timers.filter((t) => t !== id);
+      fn();
+    }, ms);
+    this.timers.push(id);
+  }
+
   private setupLevel(level: DifficultyLevel, speakIntro: boolean): void {
+    this.clearTimers();
     this.sandbox?.dispose();
     this.level = level;
     this.isNight = level === 3;
@@ -133,12 +162,24 @@ export class TownPhysicsScene implements Scene {
     this.rainDrops = [];
     this.drops = [];
     this.ducks = [];
+    this.iceCones = [];
     this.dumpHat = 'none';
     this.fireHat = 'none';
+    this.iceHat = 'none';
     this.trainHat = 'none';
     this.washSpinTimer = 0;
+    this.iceServeTimer = 0;
     this.lastWashDump = 0;
     this.lastWashFire = 0;
+    this.lastWashIce = 0;
+    this.dumpMuddy = false;
+    this.fireMuddy = false;
+    this.iceMuddy = false;
+    this.mudPuddleAlpha = 0;
+    this.lastMudDump = 0;
+    this.lastMudFire = 0;
+    this.lastMudIce = 0;
+    this.dumpTossed = false;
     this.dropCounter = 0;
     this.chopperX = 340;
     this.chopperDir = 1;
@@ -193,6 +234,15 @@ export class TownPhysicsScene implements Scene {
     });
     this.sandbox.addBody(this.fireTruck, { kind: 'fireTruck', material: 'wood', draggable: true });
 
+    this.iceCreamTruck = Matter.Bodies.rectangle(828, 588, 118, 56, {
+      density: 0.006,
+      friction: 0.45,
+      frictionStatic: 0.85,
+      restitution: 0.04,
+      frictionAir: 0.04,
+    });
+    this.sandbox.addBody(this.iceCreamTruck, { kind: 'iceCreamTruck', material: 'wood', draggable: true });
+
     this.crates = [];
     const crateColors = ['#FFB703', '#4ECDC4', '#F26B5B', '#6BCB77', '#9B7EDE'];
     const crateCoords = [
@@ -228,6 +278,7 @@ export class TownPhysicsScene implements Scene {
   }
 
   exit(): void {
+    this.clearTimers();
     this.sandbox.dispose();
   }
 
@@ -250,9 +301,35 @@ export class TownPhysicsScene implements Scene {
       isMystery,
     });
     this.chopperCarrying = false;
-    window.setTimeout(() => {
+    this.schedule(() => {
       this.chopperCarrying = true;
     }, 1800);
+  }
+
+  private triggerIceCream(): void {
+    this.iceServeTimer = 2.0;
+    soundEngine.playIceCreamJingle();
+    const tx = this.iceCreamTruck.position.x;
+    const ty = this.iceCreamTruck.position.y;
+    Matter.Sleeping.set(this.iceCreamTruck, false);
+    Matter.Body.setVelocity(this.iceCreamTruck, { x: this.iceCreamTruck.velocity.x, y: -3.2 });
+    this.app.particles.emitFloatingText(tx, ty - 62, 'KEM NGON ĐÂY!', '#FF758F');
+    this.app.particles.burstStars(tx, ty - 42, 8);
+
+    if (this.iceCones.length >= 4) {
+      const oldest = this.iceCones.shift();
+      if (oldest) this.sandbox.removeBody(oldest.body);
+    }
+    const colors = ['#FF9EBB', '#7BDFF2', '#FFF3B0', '#A0E7E5'];
+    const cone = Matter.Bodies.circle(tx - 16, ty - 48, 16, {
+      restitution: 0.42,
+      friction: 0.5,
+      frictionAir: 0.025,
+      density: 0.002,
+    });
+    Matter.Body.setVelocity(cone, { x: -2.6 + (Math.random() - 0.5) * 2.2, y: -7.2 });
+    this.sandbox.addBody(cone, { kind: 'iceCone', material: 'ball', draggable: true });
+    this.iceCones.push({ body: cone, color: colors[this.iceCones.length % colors.length] });
   }
 
   private spawnDuckAt(x: number, y: number): void {
@@ -278,7 +355,7 @@ export class TownPhysicsScene implements Scene {
     return HAT_CYCLE[(idx + 1) % HAT_CYCLE.length];
   }
 
-  private triggerCarWash(target: 'dump' | 'fire' | 'both'): void {
+  private triggerCarWash(target: 'dump' | 'fire' | 'ice' | 'all'): void {
     this.washSpinTimer = 2.4;
     soundEngine.playWashFoam();
     soundEngine.playGiggle();
@@ -295,9 +372,35 @@ export class TownPhysicsScene implements Scene {
         kind: 'bubble',
       });
     }
-    if (target === 'dump' || target === 'both') this.dumpHat = this.nextHat(this.dumpHat);
-    if (target === 'fire' || target === 'both') this.fireHat = this.nextHat(this.fireHat);
-    this.app.particles.emitFloatingText(536, 466, 'SẠCH BÓNG!', '#4ECDC4');
+    let cleanedMud = false;
+    if (target === 'dump' || target === 'all') {
+      this.dumpHat = this.nextHat(this.dumpHat);
+      if (this.dumpMuddy) {
+        this.dumpMuddy = false;
+        cleanedMud = true;
+      }
+    }
+    if (target === 'fire' || target === 'all') {
+      this.fireHat = this.nextHat(this.fireHat);
+      if (this.fireMuddy) {
+        this.fireMuddy = false;
+        cleanedMud = true;
+      }
+    }
+    if (target === 'ice' || target === 'all') {
+      this.iceHat = this.nextHat(this.iceHat);
+      if (this.iceMuddy) {
+        this.iceMuddy = false;
+        cleanedMud = true;
+      }
+    }
+    if (cleanedMud) {
+      store.addStars('town', 1);
+      this.app.particles.burstStars(536, 492, 12);
+      this.app.particles.emitFloatingText(536, 462, 'SẠCH BÓNG! ★', '#2A9D8F');
+    } else {
+      this.app.particles.emitFloatingText(536, 466, 'SẠCH BÓNG!', '#4ECDC4');
+    }
   }
 
   private spawnCrateAt(x: number, y: number, color?: string): void {
@@ -324,12 +427,40 @@ export class TownPhysicsScene implements Scene {
 
     if (this.shakeTimer > 0) this.shakeTimer = Math.max(0, this.shakeTimer - dt * 2.5);
     if (this.washSpinTimer > 0) this.washSpinTimer = Math.max(0, this.washSpinTimer - dt);
+    if (this.iceServeTimer > 0) this.iceServeTimer = Math.max(0, this.iceServeTimer - dt);
     for (const dk of this.ducks) {
       if (dk.squash > 0) dk.squash = Math.max(0, dk.squash - dt * 2.6);
     }
 
-    // Trigger Bubble Car Wash automatically when trucks pass through the arch!
+    // Mud puddle grows when raining and fades slowly over ~12s
+    if (this.draggingCloud) {
+      this.mudPuddleAlpha = Math.min(1, this.mudPuddleAlpha + dt * 0.55);
+    } else if (this.mudPuddleAlpha > 0) {
+      this.mudPuddleAlpha = Math.max(0, this.mudPuddleAlpha - dt / 12);
+    }
+
+    // Trigger Bubble Car Wash or Mud Splash when trucks roll across!
     const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (this.mudPuddleAlpha > 0.25) {
+      if (this.dumpTruck.position.x > 370 && this.dumpTruck.position.x < 470 && this.dumpTruck.position.y > 530 && !this.dumpMuddy && nowMs - this.lastMudDump > 3000) {
+        this.dumpMuddy = true;
+        this.lastMudDump = nowMs;
+        soundEngine.playSplash();
+        this.app.particles.emitFloatingText(this.dumpTruck.position.x, this.dumpTruck.position.y - 46, 'BẨN QUÁ!', '#8D5B32');
+      }
+      if (this.fireTruck.position.x > 370 && this.fireTruck.position.x < 470 && this.fireTruck.position.y > 530 && !this.fireMuddy && nowMs - this.lastMudFire > 3000) {
+        this.fireMuddy = true;
+        this.lastMudFire = nowMs;
+        soundEngine.playSplash();
+        this.app.particles.emitFloatingText(this.fireTruck.position.x, this.fireTruck.position.y - 46, 'BẨN QUÁ!', '#8D5B32');
+      }
+      if (this.iceCreamTruck.position.x > 370 && this.iceCreamTruck.position.x < 470 && this.iceCreamTruck.position.y > 530 && !this.iceMuddy && nowMs - this.lastMudIce > 3000) {
+        this.iceMuddy = true;
+        this.lastMudIce = nowMs;
+        soundEngine.playSplash();
+        this.app.particles.emitFloatingText(this.iceCreamTruck.position.x, this.iceCreamTruck.position.y - 46, 'BẨN QUÁ!', '#8D5B32');
+      }
+    }
     if (this.dumpTruck.position.x > 488 && this.dumpTruck.position.x < 584 && this.dumpTruck.position.y > 530 && nowMs - this.lastWashDump > 2600) {
       this.lastWashDump = nowMs;
       this.triggerCarWash('dump');
@@ -337,6 +468,29 @@ export class TownPhysicsScene implements Scene {
     if (this.fireTruck.position.x > 488 && this.fireTruck.position.x < 584 && this.fireTruck.position.y > 530 && nowMs - this.lastWashFire > 2600) {
       this.lastWashFire = nowMs;
       this.triggerCarWash('fire');
+    }
+    if (this.iceCreamTruck.position.x > 488 && this.iceCreamTruck.position.x < 584 && this.iceCreamTruck.position.y > 530 && nowMs - this.lastWashIce > 2600) {
+      this.lastWashIce = nowMs;
+      this.triggerCarWash('ice');
+    }
+
+    // Feed ice cream cones to Cool Cat on roof (after fire out) OR Dump/Fire trucks!
+    for (let i = this.iceCones.length - 1; i >= 0; i--) {
+      const cone = this.iceCones[i];
+      const cx = cone.body.position.x;
+      const cy = cone.body.position.y;
+      const hitCat = !this.fireActive && Math.hypot(cx - 992, cy - 468) < 78;
+      const hitDump = Math.hypot(cx - this.dumpTruck.position.x, cy - this.dumpTruck.position.y) < 52 && cone.body.speed > 0.6;
+      const hitFire = Math.hypot(cx - this.fireTruck.position.x, cy - this.fireTruck.position.y) < 52 && cone.body.speed > 0.6;
+      if (hitCat || hitDump || hitFire) {
+        this.sandbox.removeBody(cone.body);
+        this.iceCones.splice(i, 1);
+        soundEngine.playCrunch();
+        soundEngine.playGiggle();
+        this.app.particles.burstHearts(cx, cy - 20, 8);
+        this.app.particles.emitFloatingText(cx, cy - 42, 'MÁT LẠNH!', '#7BDFF2');
+        store.addStars('town', 1);
+      }
     }
 
     // Helicopter patrolling upper sky cleanly below top bar
@@ -389,16 +543,27 @@ export class TownPhysicsScene implements Scene {
       }
     }
 
-    // Dump truck hydraulic bed animation
+    // Dump truck hydraulic bed animation + playful crate toss
     if (this.dumpTiltTimer > 0) {
       this.dumpTiltTimer -= dt;
       this.dumpTilt = Math.min(1, this.dumpTilt + dt * 3.2);
+      if (this.dumpTilt > 0.5 && !this.dumpTossed) {
+        this.dumpTossed = true;
+        for (const c of this.crates) {
+          if (Math.hypot(c.position.x - this.dumpTruck.position.x, c.position.y - this.dumpTruck.position.y) < 110) {
+            Matter.Sleeping.set(c, false);
+            Matter.Body.setVelocity(c, { x: -2.4, y: -7.5 });
+            soundEngine.playBoing();
+          }
+        }
+      }
     } else {
       this.dumpTilt = Math.max(0, this.dumpTilt - dt * 2.4);
+      if (this.dumpTilt < 0.08) this.dumpTossed = false;
     }
 
     // Keep road vehicles solidly upright on their tires
-    for (const v of [this.dumpTruck, this.fireTruck]) {
+    for (const v of [this.dumpTruck, this.fireTruck, this.iceCreamTruck]) {
       if (Math.abs(v.angle) > 0.16) {
         Matter.Body.setAngularVelocity(v, -v.angle * 0.28);
       }
@@ -469,10 +634,10 @@ export class TownPhysicsScene implements Scene {
         this.deliveredCrates.add(c.id);
         this.app.particles.burstStars(c.position.x, c.position.y, 10);
         store.addStars('town', 1);
-        soundEngine.playSuccessFanfare();
         if (this.deliveredCrates.size >= this.targetCrates) {
           void narration.celebrate('Xếp xong rồi, giỏi quá trời!', 'praise', 'town_mission_done');
         } else {
+          soundEngine.playSuccessFanfare();
           narration.speak('Thêm một thùng rồi nè!', { clipId: 'town_crate_ok', priority: 'chatter' });
         }
       }
@@ -486,17 +651,19 @@ export class TownPhysicsScene implements Scene {
       this.rainbowAlpha = Math.max(0, this.rainbowAlpha - dt * 0.04);
     }
 
-    // Traffic light affects Dump Truck
-    if (this.trafficLight === 'red' && Math.abs(this.dumpTruck.velocity.x) > 0.2) {
-      Matter.Body.setVelocity(this.dumpTruck, {
-        x: this.dumpTruck.velocity.x * 0.8,
-        y: this.dumpTruck.velocity.y,
-      });
-    } else if (this.trafficLight === 'yellow' && Math.abs(this.dumpTruck.velocity.x) > 2.2) {
-      Matter.Body.setVelocity(this.dumpTruck, {
-        x: this.dumpTruck.velocity.x * 0.93,
-        y: this.dumpTruck.velocity.y,
-      });
+    // Traffic light affects Dump Truck & Ice Cream Truck
+    if (this.trafficLight === 'red') {
+      for (const v of [this.dumpTruck, this.iceCreamTruck]) {
+        if (Math.abs(v.velocity.x) > 0.2) {
+          Matter.Body.setVelocity(v, { x: v.velocity.x * 0.8, y: v.velocity.y });
+        }
+      }
+    } else if (this.trafficLight === 'yellow') {
+      for (const v of [this.dumpTruck, this.iceCreamTruck]) {
+        if (Math.abs(v.velocity.x) > 2.2) {
+          Matter.Body.setVelocity(v, { x: v.velocity.x * 0.93, y: v.velocity.y });
+        }
+      }
     }
 
     if (this.rocketLaunching) {
@@ -531,7 +698,9 @@ export class TownPhysicsScene implements Scene {
       r.y += r.vy * dt;
       if (r.y > 618) {
         this.app.particles.emitWater(r.x, 616, (Math.random() - 0.5) * 60, -60);
-        soundEngine.playRainDrop();
+        if (Math.random() < 0.35) {
+          soundEngine.playRainDrop();
+        }
         this.rainDrops.splice(i, 1);
       }
     }
@@ -874,15 +1043,34 @@ export class TownPhysicsScene implements Scene {
       ctx.restore();
     }
 
-    // Full-bleed Asphalt Road + crosswalk curb (top y = 620)
+    // Full-bleed Asphalt Road + raised sidewalk curb stones (top y = 620)
     fillFullGround(ctx, 620, '#6F655E', INK);
     ctx.fillStyle = '#E8DFD1';
-    for (let cx = 480; cx <= 550; cx += 22) {
-      ctx.fillRect(cx, 624, 12, 5);
+    for (let cx = 0; cx < LOGICAL_W; cx += 62) {
+      ctx.fillStyle = (cx / 62) % 2 === 0 ? '#E8DFD1' : '#CFC3B4';
+      ctx.fillRect(cx, 620, 62, 10);
     }
     ctx.fillStyle = '#FFD166';
     for (let x = 0; x < LOGICAL_W; x += 90) {
       ctx.fillRect(x, 668, 46, 8);
+    }
+
+    // Mud Puddle around x = 420 formed by rain cloud!
+    if (this.mudPuddleAlpha > 0.02) {
+      ctx.save();
+      ctx.globalAlpha = this.mudPuddleAlpha * 0.85;
+      ctx.fillStyle = '#7F5539';
+      ctx.strokeStyle = '#4A2C1B';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.ellipse(420, 626, 52, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255,248,220,0.32)';
+      ctx.beginPath();
+      ctx.ellipse(408, 623, 18, 3, -0.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     }
 
     // Mission Chip in safe top area
@@ -926,10 +1114,10 @@ export class TownPhysicsScene implements Scene {
     ctx.translate(828, 524);
     drawWoodBlock(ctx, 176, 22, '#D9A76A', undefined, 6);
     ctx.restore();
-    // Warehouse support legs
-    ctx.fillStyle = '#8D5B32';
-    ctx.fillRect(752, 535, 10, 85);
-    ctx.fillRect(894, 535, 10, 85);
+    // Recessed steel warehouse support columns behind driving lane
+    ctx.fillStyle = '#64748B';
+    ctx.fillRect(752, 535, 8, 85);
+    ctx.fillRect(896, 535, 8, 85);
 
     // 2-Story Toy House Rescue Target (x = 992)
     ctx.save();
@@ -1069,6 +1257,15 @@ export class TownPhysicsScene implements Scene {
     roundRectPath(ctx, 90, 324, 800, 18, 8);
     ctx.fill();
     ctx.stroke();
+    // Crane operator cabin & counterweight block
+    ctx.fillStyle = '#F26B5B';
+    roundRectPath(ctx, 46, 318, 44, 28, 6);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#B8E8FC';
+    roundRectPath(ctx, 120, 342, 26, 24, 5);
+    ctx.fill();
+    ctx.stroke();
     ctx.lineWidth = 4;
     ctx.beginPath();
     ctx.moveTo(this.craneHookX, 342);
@@ -1086,8 +1283,21 @@ export class TownPhysicsScene implements Scene {
     ctx.stroke();
     ctx.restore();
 
-    // Rocket Launchpad & Rocket
+    // Rocket Launchpad with steel gantry lattice & blinking countdown beacon
     ctx.save();
+    ctx.strokeStyle = '#94A3B8';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(this.rocketX - 62, 462, 16, 98);
+    ctx.beginPath();
+    ctx.moveTo(this.rocketX - 62, 478);
+    ctx.lineTo(this.rocketX - 46, 496);
+    ctx.moveTo(this.rocketX - 62, 512);
+    ctx.lineTo(this.rocketX - 46, 530);
+    ctx.stroke();
+    ctx.fillStyle = this.rocketLaunching ? '#FF595E' : Math.sin(time * 4) > 0 ? '#6BCB77' : '#35523A';
+    ctx.beginPath();
+    ctx.arc(this.rocketX - 54, 456, 5.5, 0, Math.PI * 2);
+    ctx.fill();
     ctx.fillStyle = verticalGrad(ctx, 558, 620, '#524842', 12, -18);
     ctx.strokeStyle = INK;
     ctx.lineWidth = 3;
@@ -1119,6 +1329,14 @@ export class TownPhysicsScene implements Scene {
     ctx.translate(this.dumpTruck.position.x, this.dumpTruck.position.y);
     ctx.rotate(this.dumpTruck.angle);
     drawDumpTruck(ctx, 0, 0, 1.05, this.isNight, time, this.dumpTilt);
+    if (this.dumpMuddy) {
+      ctx.fillStyle = 'rgba(115, 72, 42, 0.82)';
+      ctx.beginPath();
+      ctx.arc(-18, 6, 6.5, 0, Math.PI * 2);
+      ctx.arc(20, 4, 5.2, 0, Math.PI * 2);
+      ctx.arc(0, -6, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
     if (this.dumpHat !== 'none') drawFunnyHat(ctx, this.dumpHat, 20, -34, 0.72, time);
     ctx.restore();
 
@@ -1126,8 +1344,58 @@ export class TownPhysicsScene implements Scene {
     ctx.translate(this.fireTruck.position.x, this.fireTruck.position.y);
     ctx.rotate(this.fireTruck.angle);
     drawFireTruck(ctx, 0, 0, 1.02, this.fireSirenTimer > 0, time);
+    if (this.fireMuddy) {
+      ctx.fillStyle = 'rgba(115, 72, 42, 0.82)';
+      ctx.beginPath();
+      ctx.arc(-20, 4, 6, 0, Math.PI * 2);
+      ctx.arc(16, 6, 5.2, 0, Math.PI * 2);
+      ctx.arc(-2, -4, 4.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
     if (this.fireHat !== 'none') drawFunnyHat(ctx, this.fireHat, 16, -34, 0.72, time);
     ctx.restore();
+
+    ctx.save();
+    ctx.translate(this.iceCreamTruck.position.x, this.iceCreamTruck.position.y);
+    ctx.rotate(this.iceCreamTruck.angle);
+    drawIceCreamTruck(ctx, 0, 0, 1.0, time, this.iceServeTimer > 0);
+    if (this.iceMuddy) {
+      ctx.fillStyle = 'rgba(115, 72, 42, 0.82)';
+      ctx.beginPath();
+      ctx.arc(-18, 5, 5.8, 0, Math.PI * 2);
+      ctx.arc(18, 6, 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (this.iceHat !== 'none') drawFunnyHat(ctx, this.iceHat, 22, -32, 0.7, time);
+    ctx.restore();
+
+    // Physics Ice Cream Cones!
+    for (const ic of this.iceCones) {
+      ctx.save();
+      ctx.translate(ic.body.position.x, ic.body.position.y);
+      ctx.rotate(ic.body.angle);
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.2;
+      ctx.fillStyle = '#E0A458';
+      ctx.beginPath();
+      ctx.moveTo(-9, -2);
+      ctx.lineTo(9, -2);
+      ctx.lineTo(0, 16);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = ic.color;
+      ctx.beginPath();
+      ctx.arc(0, -6, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#F25444';
+      ctx.beginPath();
+      ctx.arc(0, -17, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // Bouncy Rubber Ducks spawned from Mystery Gifts!
     for (const dk of this.ducks) {
@@ -1138,22 +1406,23 @@ export class TownPhysicsScene implements Scene {
       ctx.restore();
     }
 
-    // 4-Button Bottom Quick Toolbar with crisp vector illustrations!
+    // 5-Button Bottom Quick Toolbar with crisp vector illustrations (x = 118..1164, clear of Bibo!)
     const btns = [
       { icon: 'crate' as const, label: 'Thùng gỗ', bg: '#FFD166' },
       { icon: 'chopper' as const, label: 'Trực thăng', bg: '#8ECAE6' },
       { icon: 'train_icon' as const, label: 'Chạy tàu', bg: '#7BDFF2' },
+      { icon: 'ice_cream' as const, label: 'Xe kem!', bg: '#FFCCE1' },
       { icon: 'fire_hose' as const, label: 'Cứu hỏa', bg: '#FFADAD' },
     ];
     btns.forEach((b, i) => {
-      const bx = 132 + i * 212;
+      const bx = 118 + i * 212;
       drawModeTab(ctx, bx, 642, 198, 56, {
         icon: b.icon,
         label: b.label,
         active: true,
         activeBg: b.bg,
         iconBg: '#FFFDF9',
-        fontSize: 16,
+        fontSize: 15.5,
       });
     });
 
@@ -1208,7 +1477,7 @@ export class TownPhysicsScene implements Scene {
 
     // Tap Bubble Car Wash arch -> spin brushes & give trucks silly hats!
     if (ev.x >= 476 && ev.x <= 596 && ev.y >= 490 && ev.y <= 620) {
-      this.triggerCarWash('both');
+      this.triggerCarWash('all');
       return;
     }
 
@@ -1259,18 +1528,18 @@ export class TownPhysicsScene implements Scene {
       return;
     }
 
-    // Bottom 4-button icon toolbar
+    // Bottom 5-button icon toolbar (x = 118..1164)
     if (ev.y >= 640 && ev.y <= 700) {
-      if (ev.x >= 132 && ev.x <= 330) {
+      if (ev.x >= 118 && ev.x <= 316) {
         this.spawnCrateAt(185 + Math.random() * 70, 360);
         soundEngine.playPop(1.1);
         return;
       }
-      if (ev.x >= 344 && ev.x <= 542) {
+      if (ev.x >= 330 && ev.x <= 528) {
         this.triggerChopperDrop();
         return;
       }
-      if (ev.x >= 556 && ev.x <= 754) {
+      if (ev.x >= 542 && ev.x <= 740) {
         soundEngine.playTrainWhistle();
         if (this.trafficLight === 'red') {
           this.trafficLight = 'green';
@@ -1281,7 +1550,11 @@ export class TownPhysicsScene implements Scene {
         narration.speak('Tu tu! Tàu chạy nha!', { clipId: 'town_train', priority: 'chatter' });
         return;
       }
-      if (ev.x >= 768 && ev.x <= 966) {
+      if (ev.x >= 754 && ev.x <= 952) {
+        this.triggerIceCream();
+        return;
+      }
+      if (ev.x >= 966 && ev.x <= 1164) {
         soundEngine.playFireSiren();
         this.fireSirenTimer = 4.2;
         narration.speak('Có lửa nè, xịt nước lẹ!', { clipId: 'town_fire', priority: 'chatter' });
@@ -1314,6 +1587,8 @@ export class TownPhysicsScene implements Scene {
     } else if (hitBody === this.fireTruck) {
       soundEngine.playFireSiren();
       this.fireSirenTimer = 3.2;
+    } else if (hitBody === this.iceCreamTruck) {
+      this.triggerIceCream();
     }
   }
 

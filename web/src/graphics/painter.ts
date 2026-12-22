@@ -588,7 +588,21 @@ function drawTreadWheel(
 ): void {
   ctx.save();
   ctx.translate(wx, wy);
-  ctx.fillStyle = radialShade(ctx, -2, -2, r, '#4A3F38', 14, -22);
+
+  // Outer rubber tire with subtle 8 tread notches rotating with spinAngle
+  ctx.save();
+  ctx.rotate(spinAngle);
+  ctx.fillStyle = '#332B26';
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4;
+    ctx.save();
+    ctx.rotate(a);
+    ctx.fillRect(-r * 0.16, -r - 1.4, r * 0.32, 3.2);
+    ctx.restore();
+  }
+  ctx.restore();
+
+  ctx.fillStyle = radialShade(ctx, -2, -2, r, '#4A3F38', 12, -24);
   ctx.strokeStyle = INK;
   ctx.lineWidth = 2.4;
   ctx.beginPath();
@@ -596,31 +610,47 @@ function drawTreadWheel(
   ctx.fill();
   ctx.stroke();
 
-  // Spinning spoke marks
+  // Inner tire sidewall ring & curved rubber gloss highlight
+  ctx.strokeStyle = 'rgba(20, 16, 13, 0.38)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.72, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.82, Math.PI * 1.15, Math.PI * 1.68);
+  ctx.stroke();
+
+  // Spinning alloy spoke marks + 5 lug bolts
   ctx.save();
   ctx.rotate(spinAngle);
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
-  ctx.lineWidth = 2;
-  for (let i = 0; i < 4; i++) {
-    const a = (i * Math.PI) / 2;
+  ctx.fillStyle = radialShade(ctx, -1, -1, r * 0.52, hubColor, 24, -18);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(59, 49, 43, 0.28)';
+  ctx.lineWidth = 1.4;
+  for (let i = 0; i < 5; i++) {
+    const a = (i * Math.PI * 2) / 5;
     ctx.beginPath();
-    ctx.moveTo(Math.cos(a) * r * 0.45, Math.sin(a) * r * 0.45);
-    ctx.lineTo(Math.cos(a) * r * 0.78, Math.sin(a) * r * 0.78);
+    ctx.moveTo(Math.cos(a) * r * 0.18, Math.sin(a) * r * 0.18);
+    ctx.lineTo(Math.cos(a) * r * 0.44, Math.sin(a) * r * 0.44);
     ctx.stroke();
+    ctx.fillStyle = '#524842';
+    ctx.beginPath();
+    ctx.arc(Math.cos(a) * r * 0.31, Math.sin(a) * r * 0.31, Math.max(1.1, r * 0.08), 0, Math.PI * 2);
+    ctx.fill();
   }
   ctx.restore();
 
-  ctx.fillStyle = radialShade(ctx, -1, -1, r * 0.5, hubColor, 20, -18);
+  ctx.fillStyle = '#3B312B';
   ctx.beginPath();
-  ctx.arc(0, 0, r * 0.48, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 1.6;
-  ctx.stroke();
-
-  ctx.fillStyle = '#524842';
-  ctx.beginPath();
-  ctx.arc(0, 0, Math.max(1.8, r * 0.16), 0, Math.PI * 2);
+  ctx.arc(0, 0, Math.max(1.9, r * 0.15), 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 }
@@ -639,39 +669,49 @@ export function drawDumpTruck(
   ctx.scale(scale, scale);
 
   if (headlightsOn) {
-    const grad = ctx.createLinearGradient(54, 4, 175, 20);
+    const grad = ctx.createLinearGradient(58, 4, 185, 20);
     grad.addColorStop(0, 'rgba(255, 240, 145, 0.72)');
     grad.addColorStop(1, 'rgba(255, 240, 145, 0)');
     ctx.fillStyle = grad;
     ctx.beginPath();
-    ctx.moveTo(52, -2);
-    ctx.lineTo(182, -28);
-    ctx.lineTo(182, 36);
-    ctx.lineTo(52, 12);
+    ctx.moveTo(54, -2);
+    ctx.lineTo(188, -30);
+    ctx.lineTo(188, 36);
+    ctx.lineTo(54, 12);
     ctx.closePath();
     ctx.fill();
   }
 
-  drawContactShadow(ctx, 2, 34, 54, 9, 0.24);
+  drawContactShadow(ctx, 2, 34, 56, 9, 0.26);
 
-  // Exhaust pipe behind cab
+  // Exhaust pipe behind cab with perforated heat shield
   ctx.fillStyle = '#8D99AE';
   ctx.strokeStyle = INK;
-  ctx.lineWidth = 2.4;
-  roundRectPath(ctx, 7, -34, 6, 30, 3);
+  ctx.lineWidth = 2.2;
+  roundRectPath(ctx, 6, -37, 6.5, 33, 3);
   ctx.fill();
   ctx.stroke();
+  ctx.fillStyle = '#64748B';
+  for (const hy of [-31, -25, -19]) {
+    ctx.fillRect(7.5, hy, 3.5, 2.2);
+  }
 
-  // Hydraulic piston arm when bed tilts
+  // 2-stage metallic hydraulic cylinder when bed tilts
   if (bedTilt > 0.02) {
-    ctx.strokeStyle = '#D9DEE3';
-    ctx.lineWidth = 6;
+    ctx.strokeStyle = '#94A3B8';
+    ctx.lineWidth = 8.5;
     ctx.beginPath();
-    ctx.moveTo(-8, 10);
-    ctx.lineTo(-10, -14 - bedTilt * 32);
+    ctx.moveTo(-6, 11);
+    ctx.lineTo(-8, -4 - bedTilt * 16);
+    ctx.stroke();
+    ctx.strokeStyle = '#E2E8F0';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(-8, -4 - bedTilt * 16);
+    ctx.lineTo(-10, -16 - bedTilt * 32);
     ctx.stroke();
     ctx.strokeStyle = INK;
-    ctx.lineWidth = 1.6;
+    ctx.lineWidth = 1.4;
     ctx.stroke();
   }
 
@@ -679,89 +719,154 @@ export function drawDumpTruck(
   ctx.save();
   ctx.translate(-44, 10);
   ctx.rotate(-bedTilt * 0.45);
-  ctx.fillStyle = verticalGrad(ctx, -38, 2, '#FFB703', 28, -24);
+  ctx.fillStyle = verticalGrad(ctx, -38, 2, '#FFB703', 28, -26);
   ctx.strokeStyle = INK;
   ctx.lineWidth = 3.1;
   ctx.beginPath();
-  ctx.moveTo(-12, -38);
+  ctx.moveTo(-14, -38);
   ctx.lineTo(54, -38);
   ctx.lineTo(54, 2);
-  ctx.lineTo(-4, 2);
+  ctx.lineTo(-6, 2);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
 
-  // Top gloss rail & ribbed steel panels
+  // Top gloss rail, canopy lip & cross-ribbed steel panels
+  ctx.fillStyle = '#FFE082';
+  ctx.fillRect(42, -43, 14, 6);
+  ctx.strokeRect(42, -43, 14, 6);
   ctx.fillStyle = 'rgba(255,255,255,0.42)';
-  ctx.fillRect(-6, -34, 54, 6);
-  ctx.strokeStyle = 'rgba(139, 90, 20, 0.42)';
-  ctx.lineWidth = 2.8;
-  for (const rx of [8, 24, 40]) {
+  ctx.fillRect(-8, -34, 56, 6);
+  ctx.strokeStyle = 'rgba(139, 90, 20, 0.46)';
+  ctx.lineWidth = 2.6;
+  for (const rx of [6, 22, 38]) {
     ctx.beginPath();
     ctx.moveTo(rx, -29);
     ctx.lineTo(rx, -3);
     ctx.stroke();
   }
+  ctx.beginPath();
+  ctx.moveTo(-4, -15);
+  ctx.lineTo(50, -15);
+  ctx.stroke();
+  // Diagonal hazard stripe near tailgate
+  ctx.fillStyle = '#3B312B';
+  ctx.fillRect(-5, -24, 5, 16);
   ctx.restore();
 
-  // Metallic shaded cab
+  // Metallic shaded cab with sloped hood nose
   ctx.fillStyle = verticalGrad(ctx, -26, 12, '#FB8500', 26, -24);
   ctx.strokeStyle = INK;
   ctx.lineWidth = 3.1;
-  roundRectPath(ctx, 10, -24, 44, 36, 10);
+  ctx.beginPath();
+  ctx.moveTo(10, -18);
+  ctx.quadraticCurveTo(10, -25, 18, -25);
+  ctx.lineTo(39, -25);
+  ctx.quadraticCurveTo(47, -25, 49, -15);
+  ctx.lineTo(51, -6);
+  ctx.lineTo(58, -4);
+  ctx.quadraticCurveTo(60, -2, 60, 10);
+  ctx.lineTo(10, 12);
+  ctx.closePath();
   ctx.fill();
   ctx.stroke();
+
+  // Chrome front grille slats
+  ctx.fillStyle = '#DCE3EA';
+  roundRectPath(ctx, 51, -2, 7.5, 11, 2);
+  ctx.fill();
+  ctx.strokeStyle = '#64748B';
+  ctx.lineWidth = 1.2;
+  for (const gy of [1, 4, 7]) {
+    ctx.beginPath();
+    ctx.moveTo(52, gy);
+    ctx.lineTo(57.5, gy);
+    ctx.stroke();
+  }
 
   // Gloss top stripe & tiny roof warning beacon
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.2;
   ctx.fillStyle = 'rgba(255,255,255,0.34)';
-  roundRectPath(ctx, 14, -21, 35, 6, 3);
+  roundRectPath(ctx, 14, -22, 30, 5.5, 3);
   ctx.fill();
-  ctx.fillStyle = '#FFE066';
-  roundRectPath(ctx, 22, -30, 10, 7, 3);
+  ctx.fillStyle = Math.sin(time * 9) > 0 ? '#FFF3B0' : '#FFE066';
+  roundRectPath(ctx, 22, -31, 11, 7, 3);
   ctx.fill();
   ctx.stroke();
 
-  // Curved sky-reflected windshield + smiling driver silhouette
-  ctx.fillStyle = verticalGrad(ctx, -18, -2, '#B8E8FC', 22, -18);
-  roundRectPath(ctx, 18, -18, 26, 16, 4);
+  // Curved sky-reflected windshield + smiling driver in hard hat holding wheel
+  ctx.fillStyle = verticalGrad(ctx, -19, -2, '#B8E8FC', 22, -18);
+  roundRectPath(ctx, 17, -19, 26, 16, 4);
   ctx.fill();
   ctx.stroke();
-  // Driver cap silhouette inside cab
+  // Steering wheel
+  ctx.strokeStyle = '#3B312B';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(35, -4);
+  ctx.lineTo(39, -9);
+  ctx.stroke();
+  // Driver face + safety hard hat
   ctx.fillStyle = '#FAD3B2';
   ctx.beginPath();
-  ctx.arc(27, -8, 4.5, 0, Math.PI * 2);
+  ctx.arc(27, -8.5, 4.5, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = '#2A9D8F';
+  ctx.fillStyle = '#FFD166';
   ctx.beginPath();
-  ctx.arc(27, -10.5, 4.5, Math.PI, 0);
+  ctx.arc(27, -11, 5.2, Math.PI, 0);
   ctx.fill();
   ctx.strokeStyle = 'rgba(255,255,255,0.78)';
-  ctx.lineWidth = 2.4;
+  ctx.lineWidth = 2.2;
   ctx.beginPath();
-  ctx.moveTo(35, -5);
+  ctx.moveTo(36, -5);
   ctx.lineTo(41, -15);
   ctx.stroke();
 
-  // Heavy chassis & front chrome grille
-  ctx.fillStyle = verticalGrad(ctx, 10, 22, '#524842', 12, -18);
+  // Side door seam, silver handle & rearview mirror
+  ctx.strokeStyle = 'rgba(59,49,43,0.42)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(18, -2);
+  ctx.lineTo(18, 10);
+  ctx.stroke();
+  ctx.fillStyle = '#E2E8F0';
+  ctx.fillRect(20, 2, 7, 2.6);
+  ctx.fillStyle = '#475569';
   ctx.strokeStyle = INK;
-  ctx.lineWidth = 3;
-  roundRectPath(ctx, -50, 10, 106, 12, 5);
+  ctx.lineWidth = 1.8;
+  roundRectPath(ctx, 41, -15, 5, 9, 2);
   ctx.fill();
   ctx.stroke();
 
+  // Heavy chassis & front steel bumper + orange turn blinker
+  ctx.fillStyle = verticalGrad(ctx, 10, 22, '#524842', 12, -18);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.8;
+  roundRectPath(ctx, -50, 10, 110, 12, 5);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#94A3B8';
+  roundRectPath(ctx, 51, 10, 11, 10, 3);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#FF9F1C';
+  ctx.beginPath();
+  ctx.arc(52, 8, 2.8, 0, Math.PI * 2);
+  ctx.fill();
+
   // Mudguard fender arches
-  ctx.fillStyle = '#3B312B';
+  ctx.fillStyle = '#2B2420';
   for (const wx of [-30, 32]) {
     ctx.beginPath();
-    ctx.arc(wx, 22, 17, Math.PI * 1.05, Math.PI * 1.95);
+    ctx.arc(wx, 22, 17.5, Math.PI * 1.04, Math.PI * 1.96);
     ctx.fill();
   }
 
-  // Headlight lens
+  // Headlight housing + glowing bulb
   ctx.fillStyle = headlightsOn ? '#FFF8B8' : '#FFE082';
   ctx.beginPath();
-  ctx.arc(53, 2, 5.2, 0, Math.PI * 2);
+  ctx.arc(58.5, 3, 4.6, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
@@ -785,47 +890,95 @@ export function drawFireTruck(
   ctx.translate(x, y);
   ctx.scale(scale, scale);
 
-  drawContactShadow(ctx, -2, 31, 56, 8, 0.24);
+  drawContactShadow(ctx, -2, 31, 58, 8.5, 0.26);
 
-  // Glossy cherry-red body
+  // Glossy cherry-red body with realistic front nose
   ctx.fillStyle = verticalGrad(ctx, -24, 14, '#F25444', 28, -28);
   ctx.strokeStyle = INK;
   ctx.lineWidth = 3.1;
-  roundRectPath(ctx, -58, -24, 112, 38, 10);
+  roundRectPath(ctx, -58, -24, 114, 38, 10);
   ctx.fill();
   ctx.stroke();
 
-  // White safety stripe
+  // Reflective white safety stripe
   ctx.fillStyle = '#FFF9EE';
-  ctx.fillRect(-56, -2, 108, 7);
+  ctx.fillRect(-56, -2, 110, 7);
 
-  // Chrome roll-up side locker panels with handles
+  // Front chrome grille & bumper
+  ctx.fillStyle = '#DCE3EA';
+  roundRectPath(ctx, 50, -4, 7, 13, 2);
+  ctx.fill();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.fillStyle = '#94A3B8';
+  roundRectPath(ctx, 49, 9, 10, 8, 3);
+  ctx.fill();
+  ctx.stroke();
+
+  // Chrome roll-up side locker panels + yellow hose coil peeking out
   ctx.fillStyle = verticalGrad(ctx, -18, -4, '#E2E8F0', 12, -16);
   ctx.strokeStyle = INK;
   ctx.lineWidth = 2;
-  for (const lx of [-48, -20]) {
-    roundRectPath(ctx, lx, -17, 22, 26, 3);
+  for (const [idx, lx] of [
+    [0, -49],
+    [1, -21],
+  ] as const) {
+    roundRectPath(ctx, lx, -17, 23, 26, 3);
     ctx.fill();
     ctx.stroke();
+    if (idx === 1) {
+      ctx.strokeStyle = '#FFB703';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(lx + 11.5, -4, 5.5, 0, Math.PI * 1.7);
+      ctx.stroke();
+    }
     ctx.strokeStyle = 'rgba(59,49,43,0.28)';
     ctx.lineWidth = 1.4;
     for (let sy = -12; sy <= 4; sy += 5) {
       ctx.beginPath();
       ctx.moveTo(lx + 2, sy);
-      ctx.lineTo(lx + 20, sy);
+      ctx.lineTo(lx + 21, sy);
       ctx.stroke();
     }
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(lx + 7, 5, 9, 2.5);
+    ctx.fillStyle = verticalGrad(ctx, -18, -4, '#E2E8F0', 12, -16);
     ctx.strokeStyle = INK;
     ctx.lineWidth = 2;
   }
 
-  // Roof water nozzle turret
-  ctx.fillStyle = '#94A3B8';
-  roundRectPath(ctx, -2, -33, 12, 9, 3);
+  // Gold rescue shield emblem on cab door
+  ctx.fillStyle = '#FFD166';
+  ctx.strokeStyle = '#8D5B32';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(31, 0);
+  ctx.lineTo(36, 2);
+  ctx.lineTo(34.5, 9);
+  ctx.lineTo(31, 11.5);
+  ctx.lineTo(27.5, 9);
+  ctx.lineTo(26, 2);
+  ctx.closePath();
   ctx.fill();
   ctx.stroke();
 
-  // Silver extendable ladder with brass rungs
+  // Rotating roof water nozzle turret
+  ctx.save();
+  ctx.translate(4, -27);
+  ctx.rotate(sirenOn ? -0.35 + Math.sin(time * 8) * 0.14 : 0);
+  ctx.fillStyle = '#94A3B8';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2;
+  roundRectPath(ctx, -6, -6, 13, 8, 3);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#475569';
+  ctx.fillRect(6, -5, 9, 4.5);
+  ctx.restore();
+
+  // Silver extendable ladder with rail & brass rungs
   ctx.fillStyle = verticalGrad(ctx, -35, -24, '#D9DEE3', 18, -20);
   ctx.strokeStyle = INK;
   ctx.lineWidth = 2.6;
@@ -841,11 +994,11 @@ export function drawFireTruck(
     ctx.stroke();
   }
 
-  // Cab window with glossy streak & firefighter hat
+  // Cab window with glossy streak, wiper & firefighter helmet
   ctx.strokeStyle = INK;
-  ctx.lineWidth = 2.8;
+  ctx.lineWidth = 2.6;
   ctx.fillStyle = verticalGrad(ctx, -18, -2, '#B8E8FC', 22, -16);
-  roundRectPath(ctx, 20, -18, 27, 16, 4);
+  roundRectPath(ctx, 20, -18, 28, 16, 4);
   ctx.fill();
   ctx.stroke();
   ctx.fillStyle = '#FAD3B2';
@@ -857,27 +1010,49 @@ export function drawFireTruck(
   ctx.arc(30, -11, 5.2, Math.PI, 0);
   ctx.fill();
   ctx.strokeStyle = 'rgba(255,255,255,0.78)';
-  ctx.lineWidth = 2.4;
+  ctx.lineWidth = 2.2;
   ctx.beginPath();
   ctx.moveTo(39, -5);
   ctx.lineTo(44, -15);
   ctx.stroke();
+  // Windshield wiper & side mirror
+  ctx.strokeStyle = '#3B312B';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.moveTo(45, -3);
+  ctx.lineTo(41, -12);
+  ctx.stroke();
+  ctx.fillStyle = '#475569';
+  roundRectPath(ctx, 48, -14, 4, 8, 2);
+  ctx.fill();
+
+  // Rear bumper & wheel well arches
+  ctx.fillStyle = '#2B2420';
+  for (const wx of [-32, 30]) {
+    ctx.beginPath();
+    ctx.arc(wx, 18, 16.5, Math.PI * 1.04, Math.PI * 1.96);
+    ctx.fill();
+  }
 
   // Dual flashing strobe siren
   ctx.strokeStyle = INK;
   ctx.lineWidth = 2.6;
   const flash = sirenOn && Math.sin(time * 18) > 0;
   ctx.fillStyle = flash ? '#5AA9E6' : '#FF595E';
-  roundRectPath(ctx, 21, -34, 16, 10, 5);
+  roundRectPath(ctx, 20, -34, 10, 10, 4);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = flash ? '#FF595E' : '#5AA9E6';
+  roundRectPath(ctx, 30, -34, 10, 10, 4);
   ctx.fill();
   ctx.stroke();
   if (sirenOn) {
-    const sg = ctx.createRadialGradient(29, -30, 3, 29, -30, 34);
+    const sg = ctx.createRadialGradient(30, -30, 3, 30, -30, 34);
     sg.addColorStop(0, flash ? 'rgba(90,169,230,0.68)' : 'rgba(255,95,85,0.68)');
     sg.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = sg;
     ctx.beginPath();
-    ctx.arc(29, -30, 34, 0, Math.PI * 2);
+    ctx.arc(30, -30, 34, 0, Math.PI * 2);
     ctx.fill();
   }
 
@@ -903,20 +1078,29 @@ export function drawTrain(
 
   drawContactShadow(ctx, 0, 29, 56, 8, 0.24);
 
-  // Smokestack with brass flared rim
+  // Smokestack with brass flared rim & spark screen
   ctx.fillStyle = verticalGrad(ctx, -44, -18, '#524842', 16, -18);
   roundRectPath(ctx, 20, -40, 14, 22, 4);
   ctx.fill();
   ctx.stroke();
   ctx.fillStyle = '#FFD166';
-  roundRectPath(ctx, 17, -44, 20, 6, 3);
+  roundRectPath(ctx, 16, -45, 22, 6, 3);
   ctx.fill();
   ctx.stroke();
+  ctx.fillStyle = '#3B312B';
+  ctx.fillRect(19, -48, 16, 3);
 
-  // Brass steam dome & bell
+  // Brass steam dome, pressure valve & bell
   ctx.fillStyle = radialShade(ctx, 2, -26, 10, '#FFD166', 28, -22);
   ctx.beginPath();
-  ctx.arc(4, -22, 9, Math.PI, 0);
+  ctx.arc(4, -22, 9.5, Math.PI, 0);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#E09F3E';
+  ctx.fillRect(2, -35, 4, 5);
+  ctx.fillStyle = '#FFD166';
+  ctx.beginPath();
+  ctx.arc(-10, -23, 5, Math.PI, 0);
   ctx.fill();
   ctx.stroke();
 
@@ -930,6 +1114,12 @@ export function drawTrain(
   ctx.fillStyle = verticalGrad(ctx, -22, 12, '#FFD166', 24, -24);
   ctx.fillRect(10, -22, 8, 34);
   ctx.strokeRect(10, -22, 8, 34);
+  ctx.fillStyle = '#8D5B32';
+  for (const ry of [-16, -6, 4]) {
+    ctx.beginPath();
+    ctx.arc(14, ry, 1.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.fillStyle = 'rgba(255,255,255,0.4)';
   roundRectPath(ctx, -14, -18, 52, 6, 3);
   ctx.fill();
@@ -937,7 +1127,7 @@ export function drawTrain(
   // Warm front headlamp
   ctx.fillStyle = '#FFF3B0';
   ctx.beginPath();
-  ctx.arc(45, -10, 6, 0, Math.PI * 2);
+  ctx.arc(45, -10, 6.2, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
@@ -952,11 +1142,19 @@ export function drawTrain(
   ctx.fill();
   ctx.stroke();
 
-  // Cab window with reflection
+  // Cab window with engineer cap waving
   ctx.fillStyle = verticalGrad(ctx, -29, -14, '#E8F7FF', 16, -12);
   roundRectPath(ctx, -42, -29, 18, 15, 4);
   ctx.fill();
   ctx.stroke();
+  ctx.fillStyle = '#FAD3B2';
+  ctx.beginPath();
+  ctx.arc(-34, -20, 4.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#2A9D8F';
+  ctx.beginPath();
+  ctx.arc(-34, -22.5, 4.5, Math.PI, 0);
+  ctx.fill();
   ctx.strokeStyle = 'rgba(255,255,255,0.75)';
   ctx.lineWidth = 2;
   ctx.beginPath();
@@ -970,10 +1168,18 @@ export function drawTrain(
   ctx.fillStyle = '#FFD166';
   ctx.beginPath();
   ctx.moveTo(44, -6);
-  ctx.lineTo(58, 12);
+  ctx.lineTo(59, 12);
   ctx.lineTo(44, 12);
   ctx.closePath();
   ctx.fill();
+  ctx.stroke();
+  ctx.strokeStyle = '#3B312B';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(47, 1);
+  ctx.lineTo(52, 12);
+  ctx.moveTo(44, 6);
+  ctx.lineTo(47, 12);
   ctx.stroke();
 
   // 3 spinning spoked wheels + animated piston connecting rod!
@@ -1019,25 +1225,37 @@ export function drawRocket(
   ctx.lineWidth = 3;
 
   if (launching) {
-    const fH = 34 + Math.sin(time * 42) * 11;
-    const pg = ctx.createLinearGradient(0, 32, 0, 32 + fH + 18);
+    const fH = 38 + Math.sin(time * 42) * 12;
+    const pg = ctx.createLinearGradient(0, 32, 0, 32 + fH + 22);
     pg.addColorStop(0, '#FFFFFF');
-    pg.addColorStop(0.28, '#FFD166');
-    pg.addColorStop(0.75, '#FF595E');
+    pg.addColorStop(0.24, '#7BDFF2');
+    pg.addColorStop(0.55, '#FFD166');
+    pg.addColorStop(0.85, '#FF595E');
     pg.addColorStop(1, 'rgba(255,89,94,0)');
     ctx.fillStyle = pg;
     ctx.beginPath();
-    ctx.moveTo(-16, 32);
-    ctx.quadraticCurveTo(0, 32 + fH + 22, 16, 32);
+    ctx.moveTo(-17, 32);
+    ctx.quadraticCurveTo(0, 32 + fH + 24, 17, 32);
     ctx.closePath();
     ctx.fill();
   }
+
+  // Bell engine nozzle beneath fuselage
+  ctx.fillStyle = '#524842';
+  ctx.beginPath();
+  ctx.moveTo(-11, 29);
+  ctx.lineTo(11, 29);
+  ctx.lineTo(15, 39);
+  ctx.lineTo(-15, 39);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
 
   // Swept metallic ruby fins
   ctx.fillStyle = verticalGrad(ctx, 12, 36, '#F26B5B', 24, -26);
   ctx.beginPath();
   ctx.moveTo(-18, 14);
-  ctx.quadraticCurveTo(-34, 24, -33, 38);
+  ctx.quadraticCurveTo(-35, 24, -34, 39);
   ctx.lineTo(-14, 30);
   ctx.closePath();
   ctx.fill();
@@ -1045,7 +1263,7 @@ export function drawRocket(
 
   ctx.beginPath();
   ctx.moveTo(18, 14);
-  ctx.quadraticCurveTo(34, 24, 33, 38);
+  ctx.quadraticCurveTo(35, 24, 34, 39);
   ctx.lineTo(14, 30);
   ctx.closePath();
   ctx.fill();
@@ -1067,10 +1285,26 @@ export function drawRocket(
   ctx.fill();
   ctx.stroke();
 
-  // Riveted accent band
+  // Hull panel seam & rivets
+  ctx.strokeStyle = 'rgba(59,49,43,0.22)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(-18, 14);
+  ctx.lineTo(18, 14);
+  ctx.stroke();
+
+  // Riveted accent band & mini star emblem
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.6;
   ctx.fillStyle = '#FFD166';
   ctx.fillRect(-19, 18, 38, 7);
   ctx.strokeRect(-19, 18, 38, 7);
+  ctx.fillStyle = '#3B312B';
+  for (const rx of [-12, 0, 12]) {
+    ctx.beginPath();
+    ctx.arc(rx, 21.5, 1.3, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   // Ruby nose cone
   ctx.fillStyle = radialShade(ctx, -4, -34, 18, '#F26B5B', 28, -28);
@@ -1083,20 +1317,29 @@ export function drawRocket(
   ctx.fill();
   ctx.stroke();
 
-  // Brass-rimmed porthole window
+  // Brass-rimmed porthole window with tiny waving astronaut inside!
   ctx.fillStyle = '#D9A76A';
   ctx.beginPath();
-  ctx.arc(0, 0, 14, 0, Math.PI * 2);
+  ctx.arc(0, -1, 14, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
-  ctx.fillStyle = radialShade(ctx, -3, -3, 11, '#5AA9E6', 32, -26);
+  ctx.fillStyle = radialShade(ctx, -3, -4, 11, '#5AA9E6', 32, -26);
   ctx.beginPath();
-  ctx.arc(0, 0, 10, 0, Math.PI * 2);
+  ctx.arc(0, -1, 10, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
+  // Mini astronaut helmet inside porthole
+  ctx.fillStyle = '#FFFDF7';
+  ctx.beginPath();
+  ctx.arc(0, 1, 5.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#3B312B';
+  ctx.beginPath();
+  ctx.arc(0, 1, 3, Math.PI * 0.9, Math.PI * 2.1);
+  ctx.fill();
   ctx.fillStyle = 'rgba(255,255,255,0.72)';
   ctx.beginPath();
-  ctx.ellipse(-3.5, -3.5, 3, 5, -0.45, 0, Math.PI * 2);
+  ctx.ellipse(-4, -4.5, 2.8, 4.5, -0.45, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.restore();
@@ -1116,7 +1359,7 @@ export function drawHelicopter(
   ctx.strokeStyle = INK;
   ctx.lineWidth = 2.6;
 
-  // Landing skids
+  // Landing skids with step bar
   ctx.strokeStyle = '#524842';
   ctx.lineWidth = 4;
   ctx.lineCap = 'round';
@@ -1129,6 +1372,8 @@ export function drawHelicopter(
   ctx.lineTo(28, 22);
   ctx.quadraticCurveTo(35, 22, 36, 17);
   ctx.stroke();
+  ctx.fillStyle = '#94A3B8';
+  ctx.fillRect(-10, 16, 18, 3);
 
   // Tail boom
   ctx.fillStyle = verticalGrad(ctx, -8, 6, '#FFD166', 22, -20);
@@ -1153,7 +1398,12 @@ export function drawHelicopter(
   ctx.fill();
   ctx.stroke();
 
-  // Tail rotor spin blur
+  // Tail rotor protective ring & spin blur
+  ctx.strokeStyle = '#524842';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.arc(-64, -10, 11.5, 0, Math.PI * 2);
+  ctx.stroke();
   ctx.save();
   ctx.translate(-64, -10);
   ctx.rotate(time * 26);
@@ -1165,20 +1415,45 @@ export function drawHelicopter(
   ctx.stroke();
   ctx.restore();
 
-  // Main rounded cabin
+  // Turbine engine hump on roof
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.4;
+  ctx.fillStyle = '#475569';
+  roundRectPath(ctx, -14, -22, 26, 9, 4);
+  ctx.fill();
+  ctx.stroke();
+
+  // Main rounded cabin & radar nose cone
   ctx.fillStyle = verticalGrad(ctx, -18, 16, '#5AA9E6', 28, -24);
   ctx.beginPath();
   ctx.ellipse(2, 0, 32, 18, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
+  ctx.fillStyle = '#F26B5B';
+  ctx.beginPath();
+  ctx.arc(32, 3, 5.2, -Math.PI * 0.5, Math.PI * 0.5);
+  ctx.fill();
+
+  // Sliding rescue door with cross emblem
+  ctx.fillStyle = '#FFFDF7';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 1.8;
+  roundRectPath(ctx, -12, -4, 18, 14, 3);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#F25444';
+  ctx.fillRect(-4.5, -1, 3, 8);
+  ctx.fillRect(-7, 1.5, 8, 3);
 
   // Yellow rescue stripe
   ctx.fillStyle = '#FFD166';
   ctx.beginPath();
-  ctx.ellipse(-6, 6, 18, 5, 0, 0, Math.PI * 2);
+  ctx.ellipse(-6, 12, 14, 3.5, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Domed glass cockpit
+  // Domed glass cockpit with pilot wearing headset
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.4;
   ctx.fillStyle = verticalGrad(ctx, -14, 4, '#CFEFFF', 18, -16);
   ctx.beginPath();
   ctx.arc(16, -2, 15, -Math.PI * 0.65, Math.PI * 0.35);
@@ -1186,20 +1461,29 @@ export function drawHelicopter(
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
+  ctx.fillStyle = '#FAD3B2';
+  ctx.beginPath();
+  ctx.arc(16, -2, 4.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#3B312B';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(16, -3, 4.6, Math.PI * 1.1, Math.PI * 1.9);
+  ctx.stroke();
 
   // Rotor mast + spinning main rotor blades
   ctx.fillStyle = '#524842';
-  ctx.fillRect(-3, -26, 6, 10);
+  ctx.fillRect(-3, -28, 6, 10);
   const bladeSpan = 28 + Math.abs(Math.cos(time * 28)) * 34;
   ctx.fillStyle = 'rgba(255,255,255,0.45)';
   ctx.beginPath();
-  ctx.ellipse(0, -26, 58, 4.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, -28, 58, 4.5, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.strokeStyle = INK;
   ctx.lineWidth = 4.5;
   ctx.beginPath();
-  ctx.moveTo(-bladeSpan, -26);
-  ctx.lineTo(bladeSpan, -26);
+  ctx.moveTo(-bladeSpan, -28);
+  ctx.lineTo(bladeSpan, -28);
   ctx.stroke();
 
   if (carryingCrate) {
@@ -1272,39 +1556,76 @@ export function drawTRex(
   ctx.fill();
   ctx.stroke();
 
-  // Belly patch
+  // Tiny waving T-Rex arms
+  ctx.save();
+  ctx.translate(12, 6);
+  ctx.rotate(Math.sin(time * (happy ? 12 : 4)) * 0.25);
+  ctx.fillStyle = verticalGrad(ctx, -2, 8, color, 16, -20);
+  roundRectPath(ctx, 0, -2, 12, 6, 3);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  // Belly patch with horizontal cream scale bands
   ctx.fillStyle = radialShade(ctx, 2, 10, 16, '#E8F8B8', 22, -14);
   ctx.beginPath();
   ctx.ellipse(2, 14, 12, 13, 0, 0, Math.PI * 2);
   ctx.fill();
+  ctx.strokeStyle = 'rgba(139, 168, 70, 0.35)';
+  ctx.lineWidth = 1.6;
+  for (const by of [8, 14, 20]) {
+    ctx.beginPath();
+    ctx.moveTo(-6, by);
+    ctx.quadraticCurveTo(2, by + 2.5, 10, by);
+    ctx.stroke();
+  }
+  // Subtle dorsal tiger stripes on back
+  ctx.fillStyle = 'rgba(34, 92, 54, 0.22)';
+  ctx.beginPath();
+  ctx.ellipse(-12, 1, 7, 3, -0.35, 0, Math.PI * 2);
+  ctx.ellipse(-18, 9, 6, 2.6, -0.25, 0, Math.PI * 2);
+  ctx.fill();
 
-  // Cute legs with toenails
+  // Sturdy thigh + legs with 3 claws
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.8;
   for (const lx of [-14, 6]) {
-    ctx.fillStyle = verticalGrad(ctx, 26, 40, color, 12, -22);
-    roundRectPath(ctx, lx, 26, 12, 14, 5);
+    ctx.fillStyle = verticalGrad(ctx, 24, 40, color, 12, -22);
+    roundRectPath(ctx, lx, 24, 13, 16, 5);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = '#FFF9EE';
-    ctx.beginPath();
-    ctx.arc(lx + 10, 38, 2.2, 0, Math.PI * 2);
-    ctx.fill();
+    for (const cx of [7, 10, 13]) {
+      ctx.beginPath();
+      ctx.arc(lx + cx - 1, 39, 1.9, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
-  // Sculpted head
+  // Sculpted upper & lower jaw head with brow ridge
   ctx.fillStyle = radialShade(ctx, 8, -26, 26, color, 28, -24);
-  roundRectPath(ctx, -6, -34, 42, 28, 12);
+  roundRectPath(ctx, -6, -35, 43, 22, 10);
   ctx.fill();
   ctx.stroke();
-
-  // Cute white tiny tooth peeking out
-  ctx.fillStyle = '#FFFDF7';
+  roundRectPath(ctx, 2, -16, 30, 10, 5);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = shadeHex(color, -26);
   ctx.beginPath();
-  ctx.moveTo(27, -11);
-  ctx.lineTo(30, -6);
-  ctx.lineTo(33, -11);
-  ctx.closePath();
+  ctx.ellipse(18, -32, 9, 3.2, -0.1, 0, Math.PI * 2);
   ctx.fill();
-  ctx.stroke();
+
+  // Cute white tiny teeth peeking out
+  ctx.fillStyle = '#FFFDF7';
+  for (const tx of [22, 29]) {
+    ctx.beginPath();
+    ctx.moveTo(tx - 2.4, -13.5);
+    ctx.lineTo(tx, -8.5);
+    ctx.lineTo(tx + 2.4, -13.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
 
   // Rosy cheek & nostril
   ctx.fillStyle = 'rgba(242,107,91,0.38)';
@@ -1354,21 +1675,30 @@ export function drawLongNeckDino(
   ctx.fill();
   ctx.stroke();
 
-  // Body with volumetric shading & dappled spots
+  // Body with volumetric shading & outlined dappled spots
   ctx.fillStyle = radialShade(ctx, -10, 10, 28, color, 26, -26);
   ctx.beginPath();
   ctx.ellipse(-4, 16, 26, 18, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
-  ctx.fillStyle = 'rgba(255,255,255,0.36)';
-  ctx.beginPath();
-  ctx.arc(-12, 11, 5.5, 0, Math.PI * 2);
-  ctx.arc(0, 8, 4, 0, Math.PI * 2);
-  ctx.arc(-4, 20, 3.5, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.42)';
+  ctx.strokeStyle = 'rgba(40,95,150,0.28)';
+  ctx.lineWidth = 1.4;
+  for (const [sx, sy, sr] of [
+    [-12, 11, 5.5],
+    [0, 8, 4],
+    [-4, 20, 3.6],
+  ]) {
+    ctx.beginPath();
+    ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
 
-  // Swaying long neck
+  // Swaying long S-curve neck with cream belly stripe
   const sway = Math.sin(time * 2.2) * 3;
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 3;
   ctx.fillStyle = verticalGrad(ctx, -38, 12, color, 24, -22);
   ctx.beginPath();
   ctx.moveTo(8, 8);
@@ -1378,10 +1708,24 @@ export function drawLongNeckDino(
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
+  ctx.strokeStyle = 'rgba(255, 248, 220, 0.72)';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(19, 10);
+  ctx.quadraticCurveTo(24 + sway * 0.5, -12, 27 + sway, -31);
+  ctx.stroke();
 
+  // Brachiosaurus crest head
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.8;
   ctx.fillStyle = radialShade(ctx, 22 + sway, -42, 16, color, 28, -22);
   ctx.beginPath();
   ctx.ellipse(26 + sway, -38, 14, 10, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = shadeHex(color, 18);
+  ctx.beginPath();
+  ctx.arc(21 + sway, -45, 5.5, Math.PI * 0.85, Math.PI * 2.15);
   ctx.fill();
   ctx.stroke();
 
@@ -1418,6 +1762,20 @@ export function drawTriceratops(
 
   drawContactShadow(ctx, -2, 39, 30, 6, 0.2);
 
+  // Wagging tail behind body
+  ctx.save();
+  ctx.translate(-30, 14);
+  ctx.rotate(Math.sin(time * 3.4) * 0.14);
+  ctx.fillStyle = verticalGrad(ctx, -6, 8, color, 16, -24);
+  ctx.beginPath();
+  ctx.moveTo(2, -6);
+  ctx.quadraticCurveTo(-18, -2, -20, 7);
+  ctx.quadraticCurveTo(-6, 10, 4, 6);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
   ctx.fillStyle = radialShade(ctx, -10, 4, 30, color, 26, -24);
   ctx.beginPath();
   ctx.ellipse(-6, 12, 28, 20, 0, 0, Math.PI * 2);
@@ -1429,32 +1787,50 @@ export function drawTriceratops(
   ctx.arc(-2, 4, 3.8, 0, Math.PI * 2);
   ctx.fill();
 
-  // Scalloped decorative frill
+  // Scalloped ornate frill with dots
   ctx.fillStyle = radialShade(ctx, 14, -14, 22, '#FB8500', 22, -26);
   ctx.beginPath();
-  ctx.arc(16, -8, 21, -Math.PI * 0.62, Math.PI * 0.45);
+  ctx.arc(16, -8, 22, -Math.PI * 0.65, Math.PI * 0.45);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
+  ctx.fillStyle = '#FFE599';
+  for (const [fx, fy] of [
+    [9, -22],
+    [16, -26],
+    [24, -23],
+  ]) {
+    ctx.beginPath();
+    ctx.arc(fx, fy, 2.8, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
-  // Head
+  // Head + parrot beak
   ctx.fillStyle = radialShade(ctx, 18, -8, 22, color, 26, -22);
   roundRectPath(ctx, 8, -14, 30, 22, 10);
   ctx.fill();
   ctx.stroke();
+  ctx.fillStyle = '#E09F3E';
+  ctx.beginPath();
+  ctx.moveTo(37, 0);
+  ctx.lineTo(43, 4);
+  ctx.lineTo(36, 7);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
 
-  // Dual ivory horns
+  // 3 ivory horns with subtle growth rings
   ctx.fillStyle = '#FFF9EE';
   ctx.beginPath();
   ctx.moveTo(26, -12);
-  ctx.lineTo(39, -24);
+  ctx.lineTo(40, -25);
   ctx.lineTo(32, -8);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
   ctx.beginPath();
   ctx.moveTo(35, -3);
-  ctx.lineTo(43, -10);
+  ctx.lineTo(44, -11);
   ctx.lineTo(38, 1);
   ctx.closePath();
   ctx.fill();
@@ -1528,10 +1904,18 @@ export function drawPuppy(
   ctx.fill();
   ctx.stroke();
 
-  // Head
+  // Head with fluffy fur tuft
   ctx.fillStyle = radialShade(ctx, -2, -22, 24, '#F4C07A', 28, -22);
   ctx.beginPath();
   ctx.arc(4, -14, 21, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#FFE5B4';
+  ctx.beginPath();
+  ctx.moveTo(-2, -33);
+  ctx.quadraticCurveTo(4, -42, 8, -33);
+  ctx.quadraticCurveTo(13, -39, 14, -31);
+  ctx.closePath();
   ctx.fill();
   ctx.stroke();
 
@@ -1621,6 +2005,12 @@ export function drawElephant(
   ctx.beginPath();
   ctx.ellipse(1, 1, 9.5, 13.5, 0, 0, Math.PI * 2);
   ctx.fill();
+  ctx.strokeStyle = 'rgba(180, 100, 120, 0.35)';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(-3, -6);
+  ctx.quadraticCurveTo(2, 0, 6, 4);
+  ctx.stroke();
   ctx.restore();
 
   // Head
@@ -1764,6 +2154,20 @@ export function drawDinoEgg(
     ctx.strokeStyle = INK;
     ctx.lineWidth = 2.6;
     ctx.stroke();
+    // Cute peeking baby dino eyes inside the dark shell gap!
+    ctx.fillStyle = '#2B2420';
+    roundRectPath(ctx, -11, -7, 22, 9, 4);
+    ctx.fill();
+    ctx.fillStyle = '#FFFDF7';
+    ctx.beginPath();
+    ctx.arc(-4.5, -2.5, 3.1, 0, Math.PI * 2);
+    ctx.arc(4.5, -2.5, 3.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = INK;
+    ctx.beginPath();
+    ctx.arc(-4, -2.5, 1.5, 0, Math.PI * 2);
+    ctx.arc(5, -2.5, 1.5, 0, Math.PI * 2);
+    ctx.fill();
   }
   ctx.restore();
 }
@@ -2463,7 +2867,8 @@ export type MiniIconKey =
   | 'quake'
   | 'heart_icon'
   | 'blanket_icon'
-  | 'music_note';
+  | 'music_note'
+  | 'ice_cream';
 
 export function drawMiniIcon(
   ctx: CanvasRenderingContext2D,
@@ -3132,6 +3537,38 @@ export function drawMiniIcon(
       ctx.stroke();
       break;
     }
+    case 'ice_cream': {
+      // Crisp waffle cone + double scoop + cherry
+      ctx.fillStyle = '#E0A458';
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.42, s * 0.05);
+      ctx.lineTo(s * 0.42, s * 0.05);
+      ctx.lineTo(0, s * 0.88);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#FF9EBB';
+      ctx.beginPath();
+      ctx.arc(-s * 0.18, -s * 0.14, s * 0.34, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#7BDFF2';
+      ctx.beginPath();
+      ctx.arc(s * 0.2, -s * 0.1, s * 0.32, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#FFF3B0';
+      ctx.beginPath();
+      ctx.arc(0, -s * 0.44, s * 0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#F25444';
+      ctx.beginPath();
+      ctx.arc(0, -s * 0.78, s * 0.15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      break;
+    }
   }
   ctx.restore();
 }
@@ -3621,5 +4058,230 @@ export function drawSillyShades(
   ctx.moveTo(7, 2);
   ctx.lineTo(13, -4);
   ctx.stroke();
+  ctx.restore();
+}
+
+export function drawIceCreamTruck(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  scale = 1,
+  time = 0,
+  serving = false
+): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+
+  drawContactShadow(ctx, 0, 31, 56, 8.5, 0.24);
+
+  // Giant wobbling triple-scoop ice cream cone sign mounted on roof!
+  ctx.save();
+  ctx.translate(-8, -32);
+  ctx.rotate(Math.sin(time * (serving ? 10 : 2.5)) * (serving ? 0.18 : 0.06));
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.2;
+  ctx.fillStyle = '#E0A458';
+  ctx.beginPath();
+  ctx.moveTo(-9, -2);
+  ctx.lineTo(9, -2);
+  ctx.lineTo(0, 12);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#7BDFF2';
+  ctx.beginPath();
+  ctx.arc(0, -5, 9, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#FF9EBB';
+  ctx.beginPath();
+  ctx.arc(-2, -13, 8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#FFF3B0';
+  ctx.beginPath();
+  ctx.arc(2, -20, 6.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#F25444';
+  ctx.beginPath();
+  ctx.arc(2, -27, 3.6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  // Mint & vanilla cream rounded van body
+  ctx.fillStyle = verticalGrad(ctx, -26, 14, '#FFF9EE', 14, -18);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 3;
+  roundRectPath(ctx, -56, -24, 110, 38, 12);
+  ctx.fill();
+  ctx.stroke();
+
+  // Pastel mint lower waist stripe
+  ctx.fillStyle = verticalGrad(ctx, -2, 14, '#72EFDD', 18, -18);
+  roundRectPath(ctx, -55, -1, 108, 15, 7);
+  ctx.fill();
+  ctx.stroke();
+
+  // Pink-and-white scalloped serving awning
+  ctx.fillStyle = '#FFFDF7';
+  roundRectPath(ctx, -46, -22, 54, 24, 5);
+  ctx.fill();
+  ctx.stroke();
+  // Cute smiling penguin vendor inside window!
+  ctx.fillStyle = '#3B312B';
+  ctx.beginPath();
+  ctx.arc(-19, -8, 7.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#FFFDF7';
+  ctx.beginPath();
+  ctx.ellipse(-19, -6.5, 4.8, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#FFB703';
+  ctx.beginPath();
+  ctx.moveTo(-21, -7);
+  ctx.lineTo(-17, -7);
+  ctx.lineTo(-19, -4.5);
+  ctx.closePath();
+  ctx.fill();
+  for (let i = 0; i < 6; i++) {
+    ctx.fillStyle = i % 2 === 0 ? '#FF758F' : '#FFFDF7';
+    roundRectPath(ctx, -48 + i * 9.5, -24, 9.5, 10, 3);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // Front cab windshield & headlight
+  ctx.fillStyle = verticalGrad(ctx, -18, -2, '#CFEFFF', 22, -16);
+  roundRectPath(ctx, 20, -18, 26, 15, 4);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#FFE082';
+  ctx.beginPath();
+  ctx.arc(52, 4, 4.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  // Tail light & chrome bumper
+  ctx.fillStyle = '#FF595E';
+  ctx.fillRect(-56, 2, 4, 8);
+  ctx.fillStyle = '#94A3B8';
+  roundRectPath(ctx, -58, 10, 12, 7, 3);
+  ctx.fill();
+  ctx.stroke();
+  roundRectPath(ctx, 46, 10, 11, 7, 3);
+  ctx.fill();
+  ctx.stroke();
+
+  const spin = time * (serving ? 6 : 3);
+  drawTreadWheel(ctx, -30, 18, 13.5, '#FF9EBB', spin);
+  drawTreadWheel(ctx, 30, 18, 13.5, '#FF9EBB', spin);
+
+  ctx.restore();
+}
+
+export function drawPterodactyl(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  scale = 1,
+  time = 0,
+  carryKind?: 'chili' | 'berry' | null
+): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.6;
+  ctx.lineJoin = 'round';
+
+  const flap = Math.sin(time * 7.5);
+  // Far wing
+  ctx.fillStyle = '#E76F51';
+  ctx.beginPath();
+  ctx.moveTo(-4, -2);
+  ctx.quadraticCurveTo(-22, -26 - flap * 20, -48, -10 - flap * 26);
+  ctx.quadraticCurveTo(-26, 2 - flap * 8, -2, 6);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Optional dangling spicy chili or rainbow berry held in feet!
+  if (carryKind) {
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-2, 10);
+    ctx.lineTo(-2, 24);
+    ctx.stroke();
+    if (carryKind === 'chili') {
+      ctx.fillStyle = '#E63946';
+      ctx.beginPath();
+      ctx.moveTo(-8, 26);
+      ctx.quadraticCurveTo(0, 22, 8, 28);
+      ctx.quadraticCurveTo(2, 39, -10, 34);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#6BCB77';
+      ctx.fillRect(-3, 21, 6, 4);
+    } else {
+      ctx.fillStyle = '#9B7EDE';
+      ctx.beginPath();
+      ctx.arc(-2, 30, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+
+  // Soft body
+  ctx.fillStyle = radialShade(ctx, -2, 0, 18, '#F4A261', 22, -20);
+  ctx.beginPath();
+  ctx.ellipse(0, 2, 16, 10, -0.1, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Near flapping wing with membrane ribs
+  ctx.fillStyle = '#F28482';
+  ctx.beginPath();
+  ctx.moveTo(-4, 0);
+  ctx.quadraticCurveTo(10, -24 + flap * 18, -32, -22 + flap * 26);
+  ctx.quadraticCurveTo(-18, -2 + flap * 8, 2, 6);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Head crest & long cheerful beak
+  ctx.fillStyle = '#F4A261';
+  ctx.beginPath();
+  ctx.moveTo(8, -4);
+  ctx.lineTo(-6, -18);
+  ctx.lineTo(18, -10);
+  ctx.lineTo(42, -2);
+  ctx.lineTo(16, 4);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#FFD166';
+  ctx.beginPath();
+  ctx.moveTo(20, -8);
+  ctx.lineTo(42, -2);
+  ctx.lineTo(18, 2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Bright eye
+  ctx.fillStyle = '#FFFDF7';
+  ctx.beginPath();
+  ctx.arc(17, -6, 3.6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = INK;
+  ctx.beginPath();
+  ctx.arc(18, -6, 1.8, 0, Math.PI * 2);
+  ctx.fill();
+
   ctx.restore();
 }

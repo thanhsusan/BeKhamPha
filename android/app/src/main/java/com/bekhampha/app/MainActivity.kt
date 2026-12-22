@@ -143,6 +143,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onPause() {
+        webView.evaluateJavascript("window.__onAppPause && window.__onAppPause();", null)
         super.onPause()
         webView.onPause()
     }
@@ -150,6 +151,7 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         webView.onResume()
+        webView.evaluateJavascript("window.__onAppResume && window.__onAppResume();", null)
         applyImmersiveMode()
     }
 

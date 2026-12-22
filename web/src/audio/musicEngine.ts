@@ -1,4 +1,5 @@
 import { store } from '../state/store';
+import { getSharedAudioContext, onAudioVisibilityChange, resumeSharedAudio } from './soundEngine';
 
 // Warm pentatonic music-box & kalimba melody (C5-G5-A5-E5...)
 const MELODY_HZ: number[] = [
@@ -26,46 +27,53 @@ class MusicEngine {
   private step = 0;
   private started = false;
   private ducked = false;
+  private lastNoteCtxTime = -1;
 
   constructor() {
     if (typeof window !== 'undefined') {
       store.subscribe(() => this.syncVolume());
-      document.addEventListener('visibilitychange', () => {
-        if (!this.ctx) return;
-        if (document.hidden) {
-          void this.ctx.suspend().catch(() => {});
-        } else if (store.getState().musicEnabled) {
-          void this.ctx.resume().catch(() => {});
+      onAudioVisibilityChange((hidden) => {
+        if (hidden) {
+          this.lastNoteCtxTime = -1;
         }
       });
     }
   }
 
+  private ensureGraph(): AudioContext | null {
+    const ctx = getSharedAudioContext();
+    if (!ctx) return null;
+    if (this.ctx !== ctx || !this.filter || !this.duckGain || !this.masterGain) {
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 1150;
+
+      const duckGain = ctx.createGain();
+      duckGain.gain.value = this.ducked ? 0.28 : 1;
+
+      const masterGain = ctx.createGain();
+      masterGain.gain.value = this.targetMasterGain();
+
+      filter.connect(duckGain);
+      duckGain.connect(masterGain);
+      masterGain.connect(ctx.destination);
+
+      this.ctx = ctx;
+      this.filter = filter;
+      this.duckGain = duckGain;
+      this.masterGain = masterGain;
+      this.lastNoteCtxTime = -1;
+    }
+    return ctx;
+  }
+
   unlockAndStart(): void {
     if (typeof window === 'undefined') return;
-    if (!this.ctx) {
-      const AudioCtx =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (!AudioCtx) return;
-      this.ctx = new AudioCtx();
-      this.filter = this.ctx.createBiquadFilter();
-      this.filter.type = 'lowpass';
-      this.filter.frequency.value = 1150;
+    const ctx = this.ensureGraph();
+    if (!ctx) return;
 
-      this.duckGain = this.ctx.createGain();
-      this.duckGain.gain.value = 1;
-
-      this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = this.targetMasterGain();
-
-      this.filter.connect(this.duckGain);
-      this.duckGain.connect(this.masterGain);
-      this.masterGain.connect(this.ctx.destination);
-    }
-
-    if (this.ctx.state === 'suspended' && store.getState().musicEnabled) {
-      void this.ctx.resume().catch(() => {});
+    if (store.getState().musicEnabled) {
+      resumeSharedAudio();
     }
 
     if (!this.started) {
@@ -88,7 +96,7 @@ class MusicEngine {
     this.masterGain.gain.cancelScheduledValues(now);
     this.masterGain.gain.setTargetAtTime(target, now, 0.08);
     if (store.getState().musicEnabled && this.ctx.state === 'suspended' && !document.hidden) {
-      void this.ctx.resume().catch(() => {});
+      resumeSharedAudio();
     }
   }
 
@@ -102,17 +110,25 @@ class MusicEngine {
 
   private tick(): void {
     if (!this.ctx || !this.filter || !store.getState().musicEnabled) return;
-    if (document.hidden || this.ctx.state !== 'running') return;
+    if (typeof document !== 'undefined' && document.hidden) return;
+    if (this.ctx.state !== 'running') return;
 
-    const now = this.ctx.currentTime;
+    // Anti-stutter/anti-repeat guard: never double-fire notes when WebView resumes or throttles timers
+    if (this.lastNoteCtxTime > 0 && this.ctx.currentTime - this.lastNoteCtxTime < 0.34) {
+      return;
+    }
+
+    const startAt = this.ctx.currentTime + 0.02;
+    this.lastNoteCtxTime = startAt;
+
     const freq = MELODY_HZ[this.step % MELODY_HZ.length];
     if (freq > 0) {
-      this.playKalimbaNote(freq, now, 0.55, 0.26);
+      this.playKalimbaNote(freq, startAt, 0.55, 0.26);
     }
 
     if (this.step % 4 === 0) {
       const bassIdx = Math.floor(this.step / 4) % BASS_HZ.length;
-      this.playWarmPad(BASS_HZ[bassIdx], now, 1.6, 0.16);
+      this.playWarmPad(BASS_HZ[bassIdx], startAt, 1.6, 0.16);
     }
 
     this.step = (this.step + 1) % MELODY_HZ.length;
@@ -171,7 +187,8 @@ class MusicEngine {
       window.clearInterval(this.timerId);
       this.timerId = 0;
     }
-    void this.ducked;
+    this.started = false;
+    this.lastNoteCtxTime = -1;
   }
 }
 

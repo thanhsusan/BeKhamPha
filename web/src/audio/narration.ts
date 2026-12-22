@@ -52,6 +52,9 @@ class NarrationController {
   private praiseCursor = 0;
   private parentPraiseCursor = 0;
   private tryCursor = 0;
+  private playSeq = 0;
+  private lastSpeakKey = '';
+  private lastSpeakMs = 0;
 
   constructor() {
     store.subscribe(() => {
@@ -124,11 +127,8 @@ class NarrationController {
     const dataUri = VOICE_CLIPS[clipId];
     if (!dataUri || typeof Audio === 'undefined') return false;
 
-    if (this.activeAudio) {
-      this.activeAudio.pause();
-      this.activeAudio.currentTime = 0;
-      this.activeAudio = null;
-    }
+    this.stopAudioOnly();
+    const seq = this.playSeq;
 
     const audio = new Audio(dataUri);
     audio.volume = this.getVoiceVolume();
@@ -138,7 +138,7 @@ class NarrationController {
     this.emit();
 
     audio.onended = () => {
-      if (this.activeAudio === audio) {
+      if (this.activeAudio === audio && this.playSeq === seq) {
         this.activeAudio = null;
         this.speaking = false;
         musicEngine.setDuck(false);
@@ -146,7 +146,7 @@ class NarrationController {
       }
     };
     audio.onerror = () => {
-      if (this.activeAudio === audio) {
+      if (this.activeAudio === audio && this.playSeq === seq) {
         this.activeAudio = null;
         this.speaking = false;
         musicEngine.setDuck(false);
@@ -154,11 +154,25 @@ class NarrationController {
       }
     };
 
-    void audio.play().catch(() => {
-      this.speaking = false;
-      musicEngine.setDuck(false);
-      this.emit();
-    });
+    void audio
+      .play()
+      .then(() => {
+        if (this.activeAudio !== audio || this.playSeq !== seq) {
+          audio.onended = null;
+          audio.onerror = null;
+          audio.pause();
+          audio.removeAttribute('src');
+          audio.load();
+        }
+      })
+      .catch(() => {
+        if (this.activeAudio === audio && this.playSeq === seq) {
+          this.activeAudio = null;
+          this.speaking = false;
+          musicEngine.setDuck(false);
+          this.emit();
+        }
+      });
     return true;
   }
 
@@ -183,11 +197,14 @@ class NarrationController {
   }
 
   private async playParentSlot(slotId: VoiceSlotId, subtitleText: string, bubbleMs = 3800): Promise<boolean> {
+    this.stopAudioOnly();
+    const seq = ++this.playSeq;
     this.currentText = store.formatPrompt(subtitleText);
     this.speaking = true;
     musicEngine.setDuck(true);
     this.emit();
     const ok = await parentRecorder.playRecording(slotId);
+    if (this.playSeq !== seq) return false;
     this.clearBubbleLater(bubbleMs);
     if (!ok) {
       this.speaking = false;
@@ -223,6 +240,15 @@ class NarrationController {
       // Skip long auto-intros when entering scenes or switching tabs
       return;
     }
+
+    const dedupeKey = opts?.clipId ?? normalizePhrase(text);
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (dedupeKey && dedupeKey === this.lastSpeakKey && nowMs - this.lastSpeakMs < 280) {
+      return;
+    }
+    this.lastSpeakKey = dedupeKey;
+    this.lastSpeakMs = nowMs;
+    this.playSeq += 1;
 
     this.currentText = text;
     if (this.bubbleTimer !== null) {
@@ -320,9 +346,17 @@ class NarrationController {
 
   private stopAudioOnly(): void {
     if (this.activeAudio) {
-      this.activeAudio.pause();
-      this.activeAudio.currentTime = 0;
+      const old = this.activeAudio;
       this.activeAudio = null;
+      old.onended = null;
+      old.onerror = null;
+      try {
+        old.pause();
+        old.removeAttribute('src');
+        old.load();
+      } catch {
+        // ignore
+      }
     }
     const bridge = (window as unknown as { AndroidBridge?: AndroidBridgeTts }).AndroidBridge;
     if (bridge?.stopSpeak) {
@@ -333,6 +367,7 @@ class NarrationController {
   }
 
   stopSpeak(): void {
+    this.playSeq += 1;
     this.stopAudioOnly();
     this.speaking = false;
     this.currentText = '';
