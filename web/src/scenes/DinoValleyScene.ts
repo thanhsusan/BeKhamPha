@@ -13,15 +13,19 @@ import { DifficultyLevel, store } from '../state/store';
 import {
   FONT_BODY,
   FONT_DISPLAY,
+  FunnyHatId,
   INK,
   drawCrispText,
   drawDinoEgg,
   drawDinoSkeleton,
   drawElephant,
+  drawFunnyHat,
   drawLongNeckDino,
   drawModeTab,
   drawPuppy,
   drawRoundedCard,
+  drawRubberDuck,
+  drawSillyShades,
   drawSmoothCloud,
   drawTRex,
   drawTriceratops,
@@ -31,6 +35,14 @@ import {
 } from '../graphics/painter';
 
 type DinoMode = 'hatch' | 'dig' | 'music' | 'quiz';
+
+const DINO_HATS: Array<{ id: FunnyHatId; label: string }> = [
+  { id: 'crown', label: 'Vương miện' },
+  { id: 'party', label: 'Nón tiệc' },
+  { id: 'cowboy', label: 'Cao bồi' },
+  { id: 'propeller', label: 'Chong chóng' },
+  { id: 'chef', label: 'Đầu bếp' },
+];
 
 interface CreatureSlot {
   id: 'trex' | 'longneck' | 'triceratops' | 'puppy' | 'elephant';
@@ -44,6 +56,10 @@ interface CreatureSlot {
   cracks: number;
   bounce: number;
   fedCount: number;
+  hat: FunnyHatId;
+  tickleCount: number;
+  sneezeTimer: number;
+  jumboTimer: number;
 }
 
 const STONE_COLORS = ['#F26B5B', '#FFB703', '#6BCB77', '#5AA9E6', '#9B7EDE'];
@@ -81,6 +97,12 @@ export class DinoValleyScene implements Scene {
   private digDragging = false;
   private lastBrushSound = 0;
   private brushPos = { x: 640, y: 360 };
+  private digBonusCell = 0;
+  private digBonusFound = false;
+
+  // Costume Hat Closet & Party state
+  private selectedHat: FunnyHatId = 'crown';
+  private allHatsPartyDone = false;
 
   enter(app: GameApp): void {
     this.app = app;
@@ -106,6 +128,14 @@ export class DinoValleyScene implements Scene {
     this.digCleared.clear();
     this.digComplete = false;
     this.digDragging = false;
+    this.digBonusFound = false;
+    const cornerPool = [
+      0,
+      this.digCols - 1,
+      (this.digRows - 1) * this.digCols,
+      this.digRows * this.digCols - 1,
+    ];
+    this.digBonusCell = cornerPool[Math.floor(Math.random() * cornerPool.length)];
   }
 
   private setupWorld(speakIntro: boolean): void {
@@ -113,6 +143,7 @@ export class DinoValleyScene implements Scene {
     this.treeShake = 0;
     this.volcanoBounce = 0;
     this.trampolineBounce = 0;
+    this.allHatsPartyDone = false;
     const allEggs = this.level === 3;
 
     this.creatures = [
@@ -128,6 +159,10 @@ export class DinoValleyScene implements Scene {
         cracks: 0,
         bounce: 0,
         fedCount: 0,
+        hat: 'none',
+        tickleCount: 0,
+        sneezeTimer: 0,
+        jumboTimer: 0,
       },
       {
         id: 'longneck',
@@ -141,6 +176,10 @@ export class DinoValleyScene implements Scene {
         cracks: 0,
         bounce: 0,
         fedCount: 0,
+        hat: 'none',
+        tickleCount: 0,
+        sneezeTimer: 0,
+        jumboTimer: 0,
       },
       {
         id: 'triceratops',
@@ -154,6 +193,10 @@ export class DinoValleyScene implements Scene {
         cracks: 0,
         bounce: 0,
         fedCount: 0,
+        hat: 'none',
+        tickleCount: 0,
+        sneezeTimer: 0,
+        jumboTimer: 0,
       },
       {
         id: 'puppy',
@@ -167,6 +210,10 @@ export class DinoValleyScene implements Scene {
         cracks: allEggs ? 0 : 3,
         bounce: 0,
         fedCount: 0,
+        hat: 'none',
+        tickleCount: 0,
+        sneezeTimer: 0,
+        jumboTimer: 0,
       },
       {
         id: 'elephant',
@@ -180,6 +227,10 @@ export class DinoValleyScene implements Scene {
         cracks: allEggs ? 0 : 3,
         bounce: 0,
         fedCount: 0,
+        hat: 'none',
+        tickleCount: 0,
+        sneezeTimer: 0,
+        jumboTimer: 0,
       },
     ];
 
@@ -249,20 +300,21 @@ export class DinoValleyScene implements Scene {
     });
   }
 
-  private spawnFruits(count: number): void {
+  private spawnFruits(count: number, allowBerry = false): void {
     for (let i = 0; i < count; i++) {
       if (this.fruits.length > 10) break;
-      const isApple = i % 2 === 0;
-      const body = Matter.Bodies.circle(138 + (Math.random() - 0.5) * 76, 230 + Math.random() * 40, 18, {
-        restitution: 0.1,
+      const isBerry = allowBerry && i === 0 && Math.random() < 0.48;
+      const isApple = !isBerry && i % 2 === 0;
+      const body = Matter.Bodies.circle(138 + (Math.random() - 0.5) * 76, 230 + Math.random() * 40, isBerry ? 20 : 18, {
+        restitution: isBerry ? 0.25 : 0.1,
         friction: 0.7,
         frictionAir: 0.035,
       });
       this.sandbox.addBody(body, {
-        kind: isApple ? 'apple' : 'leaf',
+        kind: isBerry ? 'berry' : isApple ? 'apple' : 'leaf',
         material: 'soft',
         draggable: true,
-        color: isApple ? '#F25444' : '#6BCB77',
+        color: isBerry ? '#9B7EDE' : isApple ? '#F25444' : '#6BCB77',
       });
       this.fruits.push(body);
     }
@@ -303,6 +355,8 @@ export class DinoValleyScene implements Scene {
     if (this.trampolineBounce > 0) this.trampolineBounce = Math.max(0, this.trampolineBounce - dt * 4);
     for (const c of this.creatures) {
       if (c.bounce > 0) c.bounce = Math.max(0, c.bounce - dt * 3);
+      if (c.sneezeTimer > 0) c.sneezeTimer = Math.max(0, c.sneezeTimer - dt * 2.4);
+      if (c.jumboTimer > 0) c.jumboTimer = Math.max(0, c.jumboTimer - dt);
     }
 
     if (this.mode !== 'hatch') return;
@@ -333,7 +387,19 @@ export class DinoValleyScene implements Scene {
       const fKind = getBodyMeta(f)?.kind;
       for (const c of this.creatures) {
         if (!c.hatched) continue;
-        if (Math.hypot(f.position.x - c.x, f.position.y - c.y) < 56) {
+        if (Math.hypot(f.position.x - c.x, f.position.y - c.y) < 58) {
+          if (fKind === 'berry') {
+            this.sandbox.removeBody(f);
+            this.fruits.splice(i, 1);
+            c.jumboTimer = 6.0;
+            c.bounce = 1;
+            soundEngine.playBoing();
+            soundEngine.playPartyHorn();
+            this.app.particles.burstConfetti(c.x, c.y - 45, 22);
+            this.app.particles.emitFloatingText(c.x, c.y - 95, 'SIÊU TO!', '#9B7EDE');
+            store.addStars('dino', 1);
+            break;
+          }
           if (this.level >= 2 && fKind && fKind !== c.craving) {
             Matter.Body.setVelocity(f, { x: -4 + Math.random() * 8, y: -7 });
             void narration.encourage(`Bạn ấy thích ${c.craving === 'apple' ? 'táo' : 'lá'} hơn nè!`);
@@ -567,6 +633,14 @@ export class DinoValleyScene implements Scene {
         color: '#2D6A4F',
       });
       ctx.restore();
+
+      // Costume Hat Closet Bar (y = 114, x = 355..925 — clean sky area!)
+      DINO_HATS.forEach((ht, idx) => {
+        const hx = 355 + idx * 116;
+        const selected = this.selectedHat === ht.id;
+        drawRoundedCard(ctx, hx, 114, 106, 50, 16, selected ? '#FFD166' : 'rgba(255,253,247,0.92)', INK, selected ? 5 : 2.5);
+        drawFunnyHat(ctx, ht.id, hx + 53, 144, 0.72, time);
+      });
     }
 
     // Quiz Mode Header Card (tappable to replay creature name!)
@@ -657,13 +731,33 @@ export class DinoValleyScene implements Scene {
           ctx.stroke();
         }
       } else {
-        const happy = c.bounce > 0;
+        const happy = c.bounce > 0 || c.sneezeTimer > 0;
         const y = pos.y + hop;
-        if (c.id === 'trex') drawTRex(ctx, pos.x, y, 1.12, '#6BCB77', happy, time);
-        else if (c.id === 'longneck') drawLongNeckDino(ctx, pos.x, y, 1.1, '#5AA9E6', happy, time);
-        else if (c.id === 'triceratops') drawTriceratops(ctx, pos.x, y, 1.08, '#FFB703', happy, time);
-        else if (c.id === 'puppy') drawPuppy(ctx, pos.x, y + 6, 1.08, happy, time);
-        else drawElephant(ctx, pos.x, y, 1.08, happy, time);
+        const jumboBoost = c.jumboTimer > 0 ? 1.32 : 1;
+        const wiggle = c.sneezeTimer > 0 ? Math.sin(time * 36) * 0.14 : 0;
+        ctx.save();
+        ctx.translate(pos.x, y);
+        if (wiggle !== 0) ctx.rotate(wiggle);
+        ctx.scale(jumboBoost, jumboBoost);
+        if (c.id === 'trex') drawTRex(ctx, 0, 0, 1.12, '#6BCB77', happy, time);
+        else if (c.id === 'longneck') drawLongNeckDino(ctx, 0, 0, 1.1, '#5AA9E6', happy, time);
+        else if (c.id === 'triceratops') drawTriceratops(ctx, 0, 0, 1.08, '#FFB703', happy, time);
+        else if (c.id === 'puppy') drawPuppy(ctx, 0, 6, 1.08, happy, time);
+        else drawElephant(ctx, 0, 0, 1.08, happy, time);
+
+        // Cool sunglasses in Music Band mode!
+        if (this.mode === 'music') {
+          const sy = c.id === 'longneck' ? -46 : c.id === 'trex' ? -30 : -20;
+          const sx = c.id === 'longneck' ? 14 : c.id === 'trex' ? 10 : 6;
+          drawSillyShades(ctx, sx, sy, 0.56);
+        }
+        // Costume hat on top of head!
+        if (c.hat !== 'none') {
+          const hy = c.id === 'longneck' ? -62 : c.id === 'trex' ? -50 : -40;
+          const hx = c.id === 'longneck' ? 16 : c.id === 'trex' ? 6 : 2;
+          drawFunnyHat(ctx, c.hat, hx, hy, 0.72, time);
+        }
+        ctx.restore();
 
         if (this.mode === 'hatch' && c.fedCount === 0) {
           ctx.save();
@@ -692,7 +786,23 @@ export class DinoValleyScene implements Scene {
         ctx.save();
         ctx.translate(f.position.x, f.position.y);
         ctx.rotate(f.angle);
-        if (meta?.kind === 'apple') {
+        if (meta?.kind === 'berry') {
+          const rCols = ['#FF6B6B', '#FFD166', '#6BCB77', '#5AA9E6', '#9B7EDE'];
+          for (let ri = 0; ri < rCols.length; ri++) {
+            const ang = time * 4 + (ri * Math.PI * 2) / rCols.length;
+            ctx.fillStyle = rCols[ri];
+            ctx.strokeStyle = INK;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(Math.cos(ang) * 9, Math.sin(ang) * 9, 10, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+          ctx.fillStyle = '#FFFDF7';
+          ctx.beginPath();
+          ctx.arc(0, 0, 5, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (meta?.kind === 'apple') {
           ctx.strokeStyle = '#6C4A2C';
           ctx.lineWidth = 3;
           ctx.beginPath();
@@ -817,6 +927,10 @@ export class DinoValleyScene implements Scene {
     // Remaining sand mound tiles (fast flat alternating colors — zero per-tile radialGradient lag!)
     const tw = pitW / this.digCols;
     const th = pitH / this.digRows;
+    // Hidden Golden Rubber Duck treasure underneath bonus corner tile!
+    const br = Math.floor(this.digBonusCell / this.digCols);
+    const bc = this.digBonusCell % this.digCols;
+    drawRubberDuck(ctx, pitX + bc * tw + tw * 0.5, pitY + br * th + th * 0.52, 0.72, 0);
     for (let r = 0; r < this.digRows; r++) {
       for (let c = 0; c < this.digCols; c++) {
         const key = r * this.digCols + c;
@@ -897,6 +1011,14 @@ export class DinoValleyScene implements Scene {
           this.digCleared.add(key);
           this.app.particles.puffDust(cx, cy, 3);
           newlyCleared = true;
+          if (!this.digBonusFound && key === this.digBonusCell) {
+            this.digBonusFound = true;
+            soundEngine.playPartyHorn();
+            soundEngine.playSqueakDuck();
+            this.app.particles.burstStars(cx, cy, 14);
+            this.app.particles.emitFloatingText(cx, cy - 26, 'BÁU VẬT!', '#FFD166');
+            store.addStars('dino', 1);
+          }
         }
       }
     }
@@ -989,10 +1111,39 @@ export class DinoValleyScene implements Scene {
       return;
     }
 
+    if (this.mode === 'hatch' && ev.y >= 112 && ev.y <= 166) {
+      for (let idx = 0; idx < DINO_HATS.length; idx++) {
+        const hx = 355 + idx * 116;
+        if (ev.x >= hx && ev.x <= hx + 106) {
+          this.selectedHat = DINO_HATS[idx].id;
+          soundEngine.playPop(1.25);
+          // Dress a hatched dino immediately or cycle all hatched dinos!
+          const hatched = this.creatures.filter((cr) => cr.hatched);
+          const unhatted = hatched.find((cr) => cr.hat === 'none');
+          if (unhatted) {
+            unhatted.hat = this.selectedHat;
+            unhatted.bounce = 1;
+          } else if (hatched.length > 0) {
+            hatched.forEach((cr) => {
+              cr.hat = this.selectedHat;
+              cr.bounce = 0.85;
+            });
+          }
+          if (!this.allHatsPartyDone && this.creatures.every((cr) => cr.hatched && cr.hat !== 'none')) {
+            this.allHatsPartyDone = true;
+            soundEngine.playPartyHorn();
+            this.app.particles.burstConfetti(640, 260, 28);
+            this.app.particles.emitFloatingText(640, 230, 'TIỆC MŨ!', '#FF758F');
+          }
+          return;
+        }
+      }
+    }
+
     if (this.mode === 'hatch' && Math.hypot(ev.x - 138, ev.y - 266) <= 95) {
       this.treeShake = 1;
       soundEngine.playWoodClack(0.7, 0.9);
-      this.spawnFruits(2);
+      this.spawnFruits(2, true);
       narration.speak('Rung cây táo rơi nè!', { clipId: 'dino_tree', priority: 'chatter' });
       return;
     }
@@ -1094,8 +1245,33 @@ export class DinoValleyScene implements Scene {
           return;
         }
 
+        if (this.mode === 'hatch') {
+          c.hat = this.selectedHat;
+          c.tickleCount = (c.tickleCount + 1) % 3;
+          if (c.tickleCount === 2) {
+            c.sneezeTimer = 1;
+            soundEngine.playSneeze();
+            this.app.particles.burstStars(pos.x + 28, pos.y - 26, 12);
+            this.app.particles.emitFloatingText(pos.x, pos.y - 76, 'ÁT-XÌ!', '#FF758F');
+          } else if (c.tickleCount === 1) {
+            soundEngine.playGiggle();
+            this.app.particles.burstHearts(pos.x, pos.y - 30, 5);
+            this.app.particles.emitFloatingText(pos.x, pos.y - 70, 'HIHI!', '#FFD166');
+          } else {
+            soundEngine.playDinoRoar();
+            this.app.particles.burstHearts(pos.x, pos.y - 30, 4);
+            narration.speak(`${c.name}!`, { clipId: c.clipId, priority: 'essential' });
+          }
+          if (!this.allHatsPartyDone && this.creatures.every((cr) => cr.hatched && cr.hat !== 'none')) {
+            this.allHatsPartyDone = true;
+            soundEngine.playPartyHorn();
+            this.app.particles.burstConfetti(640, 260, 28);
+          }
+          return;
+        }
         soundEngine.playDinoRoar();
         this.app.particles.burstHearts(pos.x, pos.y - 30, 4);
+        this.app.particles.emitFloatingText(pos.x, pos.y - 72, '♪ ♫', STONE_COLORS[i % STONE_COLORS.length]);
         narration.speak(`${c.name}!`, { clipId: c.clipId, priority: 'essential' });
         return;
       }

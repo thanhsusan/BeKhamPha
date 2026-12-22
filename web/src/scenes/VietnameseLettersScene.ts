@@ -23,13 +23,16 @@ import {
   drawCrispText,
   drawModeTab,
   drawRoundedCard,
+  drawRubberDuck,
   drawWoodBlock,
   radialShade,
   roundRectPath,
 } from '../graphics/painter';
 import { drawLetterArt } from '../graphics/letterArt';
+import { drawHeartPath, drawStarPath } from '../engine/particles';
 
 type LetterMode = 'blocks' | 'bubbles' | 'trace' | 'word';
+type BrushKind = 'rainbow' | 'star' | 'heart' | 'confetti';
 
 interface LetterBubble {
   id: number;
@@ -40,6 +43,7 @@ interface LetterBubble {
   vy: number;
   phase: number;
   tint: string;
+  isDuck?: boolean;
 }
 
 export class VietnameseLettersScene implements Scene {
@@ -65,7 +69,11 @@ export class VietnameseLettersScene implements Scene {
   private strokeProgress = 0;
   private draggingCar = false;
   private carPos = { x: 0, y: 0 };
-  private paintedPoints: Array<{ x: number; y: number; color: string }> = [];
+  private paintedPoints: Array<{ x: number; y: number; color: string; brush: BrushKind }> = [];
+  private activeBrush: BrushKind = 'rainbow';
+  private traceCompleteFreeDraw = false;
+  private freeDrawing = false;
+  private artBounce = 0;
 
   private puzzleIdx = 0;
   private activePuzzlePool: WordPuzzle[] = [];
@@ -179,15 +187,17 @@ export class VietnameseLettersScene implements Scene {
       bx = cand;
       if (!tooClose) break;
     }
+    const isDuck = !forceTarget && !this.bubbles.some((b) => b.isDuck) && Math.random() < 0.22;
     this.bubbles.push({
       id: this.nextBubbleId++,
       letterIdx: lIdx,
       x: bx,
       y: yOverride ?? 670 + Math.random() * 60,
-      r,
-      vy: speedBase + Math.random() * 24,
+      r: isDuck ? 48 : r,
+      vy: isDuck ? speedBase * 0.8 : speedBase + Math.random() * 24,
       phase: Math.random() * Math.PI * 2,
-      tint: tints[Math.floor(Math.random() * tints.length)],
+      tint: isDuck ? '#FFE599' : tints[Math.floor(Math.random() * tints.length)],
+      isDuck,
     });
   }
 
@@ -265,6 +275,8 @@ export class VietnameseLettersScene implements Scene {
     this.strokeProgress = 0;
     this.paintedPoints = [];
     this.draggingCar = false;
+    this.traceCompleteFreeDraw = false;
+    this.freeDrawing = false;
     const entry = this.getCurrentTraceLetter();
     this.carPos = this.traceToScreen(entry.strokes[0][0]);
     narration.speak(`Tập tô ${entry.spokenName}.`, {
@@ -349,6 +361,7 @@ export class VietnameseLettersScene implements Scene {
   }
 
   update(dt: number): void {
+    if (this.artBounce > 0) this.artBounce = Math.max(0, this.artBounce - dt * 2.8);
     this.sandbox?.step(dt);
 
     if (this.mode === 'bubbles') {
@@ -397,7 +410,10 @@ export class VietnameseLettersScene implements Scene {
             this.app.particles.burstStars(sx, slotY, 8);
             if (this.wordSlots.every((v) => v !== null)) {
               store.addStars('letters', 1);
-              this.app.particles.burstConfetti(LOGICAL_W / 2, 260, 24);
+              soundEngine.playPartyHorn();
+              this.app.particles.burstConfetti(LOGICAL_W / 2, 260, 26);
+              this.app.particles.burstHearts(LOGICAL_W / 2, 180, 10);
+              this.app.particles.emitFloatingText(LOGICAL_W / 2, 130, 'QUÁ ĐỈNH!', '#FF758F');
               const gIdx = WORD_PUZZLES.indexOf(puzzle);
               void narration.celebrate(
                 `Tuyệt vời! Ghép đúng ${puzzle.spokenWord} rồi!`,
@@ -487,14 +503,18 @@ export class VietnameseLettersScene implements Scene {
       ctx.ellipse(-b.r * 0.36, -b.r * 0.36, b.r * 0.24, b.r * 0.12, -0.65, 0, Math.PI * 2);
       ctx.fill();
 
-      drawCrispText(ctx, item.letter, 0, 3, {
-        size: Math.round(b.r * 0.92),
-        weight: 800,
-        font: FONT_DISPLAY,
-        color: INK,
-        outlineColor: 'rgba(255,255,255,0.7)',
-        outlineWidth: 4,
-      });
+      if (b.isDuck) {
+        drawRubberDuck(ctx, 0, 2, 0.85, Math.sin(time * 5 + b.phase) * 0.1);
+      } else {
+        drawCrispText(ctx, item.letter, 0, 3, {
+          size: Math.round(b.r * 0.92),
+          weight: 800,
+          font: FONT_DISPLAY,
+          color: INK,
+          outlineColor: 'rgba(255,255,255,0.7)',
+          outlineWidth: 4,
+        });
+      }
       ctx.restore();
     }
 
@@ -582,7 +602,12 @@ export class VietnameseLettersScene implements Scene {
         outlineWidth: 8,
       });
 
-      drawLetterArt(ctx, entry.artKey, 540, 206, 110, time);
+      const artSc = 1 + Math.sin(this.artBounce * Math.PI) * 0.22;
+      ctx.save();
+      ctx.translate(540, 206);
+      ctx.scale(artSc, artSc);
+      drawLetterArt(ctx, entry.artKey, 0, 0, 110, time);
+      ctx.restore();
 
       drawCrispText(ctx, entry.word, 636, 178, {
         size: 31,
@@ -634,10 +659,38 @@ export class VietnameseLettersScene implements Scene {
 
     for (const b of this.blockBodies) {
       const meta = getBodyMeta(b);
+      const data = meta?.data as { globalIdx?: number } | undefined;
+      const isSelected = data?.globalIdx === this.selectedLetterIdx;
       ctx.save();
       ctx.translate(b.position.x, b.position.y);
       ctx.rotate(b.angle);
       drawWoodBlock(ctx, 98, 98, meta?.color ?? '#FFD166', meta?.label, 18);
+      // Silly peeking cartoon eyes & cheeky smile on the active selected block!
+      if (isSelected) {
+        const blink = (time % 3.6) > 3.45;
+        ctx.fillStyle = '#FFFFFF';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2;
+        if (blink) {
+          ctx.beginPath();
+          ctx.moveTo(-22, -31);
+          ctx.lineTo(-10, -31);
+          ctx.moveTo(10, -31);
+          ctx.lineTo(22, -31);
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.arc(-16, -31, 6.5, 0, Math.PI * 2);
+          ctx.arc(16, -31, 6.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = INK;
+          ctx.beginPath();
+          ctx.arc(-15, -31, 3, 0, Math.PI * 2);
+          ctx.arc(17, -31, 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
       ctx.restore();
     }
   }
@@ -781,13 +834,75 @@ export class VietnameseLettersScene implements Scene {
       ctx.restore();
     }
 
-    // Glittering rainbow paint trail
+    // 4 Creative Magic Brush buttons vertically on left of easel (x = 176..258)
+    const brushes: Array<{ id: BrushKind; label: string; bg: string }> = [
+      { id: 'rainbow', label: 'Tròn', bg: '#FFE599' },
+      { id: 'star', label: 'Sao', bg: '#FFD166' },
+      { id: 'heart', label: 'Tim', bg: '#FFCAD4' },
+      { id: 'confetti', label: 'Kẹo', bg: '#BDE0FE' },
+    ];
+    brushes.forEach((br, idx) => {
+      const by = 148 + idx * 94;
+      const active = this.activeBrush === br.id;
+      drawRoundedCard(ctx, 176, by, 82, 78, 18, active ? br.bg : 'rgba(255,253,247,0.94)', INK, active ? 5 : 2.5);
+      ctx.save();
+      ctx.translate(217, by + 30);
+      if (br.id === 'star') {
+        drawStarPath(ctx, 14);
+        ctx.fillStyle = '#FF9F1C';
+        ctx.fill();
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      } else if (br.id === 'heart') {
+        drawHeartPath(ctx, 15);
+        ctx.fillStyle = '#F26B5B';
+        ctx.fill();
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      } else if (br.id === 'confetti') {
+        ctx.fillStyle = '#5AA9E6';
+        ctx.fillRect(-11, -7, 10, 10);
+        ctx.fillStyle = '#6BCB77';
+        ctx.fillRect(2, -10, 10, 10);
+        ctx.fillStyle = '#F26B5B';
+        ctx.fillRect(-4, 4, 10, 10);
+      } else {
+        ctx.fillStyle = '#9B7EDE';
+        ctx.beginPath();
+        ctx.arc(0, 0, 12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+      ctx.restore();
+      drawCrispText(ctx, br.label, 217, by + 62, { size: 13.5, font: FONT_DISPLAY, color: INK });
+    });
+
+    // Glittering magic brush paint trail
     const rainbow = ['#FF6B6B', '#FFB703', '#FFD166', '#6BCB77', '#4ECDC4', '#5AA9E6', '#9B7EDE'];
     this.paintedPoints.forEach((p, idx) => {
-      ctx.fillStyle = rainbow[idx % rainbow.length];
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, 13.5, 0, Math.PI * 2);
-      ctx.fill();
+      const col = rainbow[idx % rainbow.length];
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.fillStyle = col;
+      if (p.brush === 'star') {
+        drawStarPath(ctx, 14);
+        ctx.fill();
+      } else if (p.brush === 'heart') {
+        drawHeartPath(ctx, 14);
+        ctx.fill();
+      } else if (p.brush === 'confetti') {
+        ctx.rotate((idx * 0.7) % Math.PI);
+        ctx.fillRect(-10, -7, 20, 14);
+      } else {
+        ctx.beginPath();
+        ctx.arc(0, 0, 13.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
     });
 
     // Mini toy car guide
@@ -967,6 +1082,12 @@ export class VietnameseLettersScene implements Scene {
         if (Math.hypot(ev.x - b.x, ev.y - b.y) <= b.r + 12) {
           const item = VIETNAMESE_LETTERS[b.letterIdx];
           this.bubbles.splice(i, 1);
+          if (b.isDuck) {
+            soundEngine.playSqueakDuck();
+            this.app.particles.burstConfetti(b.x, b.y, 18);
+            this.app.particles.emitFloatingText(b.x, b.y - 24, 'CHÍT!', '#FFD166');
+            return;
+          }
           soundEngine.playBubble();
           this.app.particles.burstStars(b.x, b.y, 10);
           if (b.letterIdx === this.bubbleTargetIdx) {
@@ -1035,7 +1156,9 @@ export class VietnameseLettersScene implements Scene {
       if (ev.x >= 260 && ev.x <= 1020 && ev.y >= 116 && ev.y <= 300) {
         const readIdx = this.level === 3 && this.quizTargetIdx !== null ? this.quizTargetIdx : this.selectedLetterIdx;
         const entry = VIETNAMESE_LETTERS[readIdx];
-        soundEngine.playMarimba(3);
+        this.artBounce = 1;
+        soundEngine.playBoing();
+        this.app.particles.burstStars(540, 206, 10);
         narration.speak(`${entry.spokenName}. ${entry.word}.`, {
           clipId: `letter_${readIdx}`,
           priority: 'essential',
@@ -1073,6 +1196,19 @@ export class VietnameseLettersScene implements Scene {
     }
 
     if (this.mode === 'trace') {
+      // 4 Magic Brush picker buttons on left
+      if (ev.x >= 176 && ev.x <= 258) {
+        const brushIds: BrushKind[] = ['rainbow', 'star', 'heart', 'confetti'];
+        for (let i = 0; i < 4; i++) {
+          const by = 148 + i * 94;
+          if (ev.y >= by && ev.y <= by + 78) {
+            this.activeBrush = brushIds[i];
+            soundEngine.playPop(1.25);
+            this.app.particles.burstStars(217, by + 39, 6);
+            return;
+          }
+        }
+      }
       if (ev.y >= 500 && ev.y <= 554) {
         if (ev.x >= 766 && ev.x <= 878) {
           this.setupTraceLetter(this.traceIdx - 1);
@@ -1090,6 +1226,13 @@ export class VietnameseLettersScene implements Scene {
       if (Math.hypot(ev.x - this.carPos.x, ev.y - this.carPos.y) <= 56) {
         this.draggingCar = true;
         soundEngine.playPop(1.2);
+        return;
+      }
+      if (this.traceCompleteFreeDraw && ev.x >= 306 && ev.x <= 718 && ev.y >= 134 && ev.y <= 546) {
+        this.freeDrawing = true;
+        this.paintedPoints.push({ x: ev.x, y: ev.y, color: '#FFD166', brush: this.activeBrush });
+        if (this.paintedPoints.length > 220) this.paintedPoints.shift();
+        soundEngine.playPop(1.3);
       }
       return;
     }
@@ -1102,6 +1245,13 @@ export class VietnameseLettersScene implements Scene {
   }
 
   onPointerMove(ev: PointerEventData): void {
+    if (this.mode === 'trace' && this.freeDrawing) {
+      if (ev.x >= 306 && ev.x <= 718 && ev.y >= 134 && ev.y <= 546) {
+        this.paintedPoints.push({ x: ev.x, y: ev.y, color: '#FFD166', brush: this.activeBrush });
+        if (this.paintedPoints.length > 220) this.paintedPoints.shift();
+      }
+      return;
+    }
     if (this.mode === 'trace' && this.draggingCar) {
       const entry = this.getCurrentTraceLetter();
       const stroke = entry.strokes[this.strokeIdx];
@@ -1110,7 +1260,7 @@ export class VietnameseLettersScene implements Scene {
       const targetPt = this.traceToScreen(stroke[nextIdx]);
       if (Math.hypot(ev.x - targetPt.x, ev.y - targetPt.y) < 48) {
         this.carPos = targetPt;
-        this.paintedPoints.push({ ...targetPt, color: entry.color });
+        this.paintedPoints.push({ ...targetPt, color: entry.color, brush: this.activeBrush });
         this.strokeProgress = nextIdx;
         soundEngine.playMarimba(nextIdx % 6, 0.14);
         this.app.particles.burstStars(targetPt.x, targetPt.y, 4);
@@ -1127,9 +1277,12 @@ export class VietnameseLettersScene implements Scene {
             });
           } else {
             this.draggingCar = false;
+            this.traceCompleteFreeDraw = true;
             store.markLetterTraced(entry.letter);
             store.addStars('letters', 1);
-            this.app.particles.burstConfetti(575, 340, 26);
+            soundEngine.playPartyHorn();
+            this.app.particles.burstConfetti(512, 340, 26);
+            this.app.particles.emitFloatingText(512, 160, 'TÔ TỰ DO!', '#2A9D8F');
             void narration.celebrate(`Tuyệt vời! Bé đã tô xong chữ ${entry.spokenName}!`);
           }
         }
@@ -1141,6 +1294,7 @@ export class VietnameseLettersScene implements Scene {
 
   onPointerUp(ev: PointerEventData): void {
     this.draggingCar = false;
+    this.freeDrawing = false;
     this.sandbox?.endDrag(ev.id);
   }
 }

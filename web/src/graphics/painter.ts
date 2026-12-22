@@ -3363,3 +3363,263 @@ export function drawDinoSkeleton(
 
   ctx.restore();
 }
+
+export type FunnyHatId = 'none' | 'crown' | 'cowboy' | 'party' | 'propeller' | 'chef';
+
+export function drawFunnyHat(
+  ctx: CanvasRenderingContext2D,
+  hat: FunnyHatId,
+  x: number,
+  y: number,
+  scale = 1,
+  time = 0
+): void {
+  if (hat === 'none') return;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.6;
+
+  if (hat === 'crown') {
+    ctx.fillStyle = '#FFD166';
+    ctx.beginPath();
+    ctx.moveTo(-20, 6);
+    ctx.lineTo(-22, -16);
+    ctx.lineTo(-9, -4);
+    ctx.lineTo(0, -22);
+    ctx.lineTo(9, -4);
+    ctx.lineTo(22, -16);
+    ctx.lineTo(20, 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Tiny royal jewels
+    ctx.fillStyle = '#F26B5B';
+    ctx.beginPath();
+    ctx.arc(0, -3, 3.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#5AA9E6';
+    ctx.beginPath();
+    ctx.arc(-11, -1, 2.8, 0, Math.PI * 2);
+    ctx.arc(11, -1, 2.8, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (hat === 'cowboy') {
+    ctx.fillStyle = '#A46636';
+    ctx.beginPath();
+    ctx.ellipse(0, 4, 28, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#B97842';
+    ctx.beginPath();
+    ctx.moveTo(-15, 3);
+    ctx.quadraticCurveTo(-16, -20, -4, -17);
+    ctx.quadraticCurveTo(0, -13, 4, -17);
+    ctx.quadraticCurveTo(16, -20, 15, 3);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#F26B5B';
+    roundRectPath(ctx, -14, -4, 28, 6, 3);
+    ctx.fill();
+    ctx.stroke();
+  } else if (hat === 'party') {
+    ctx.fillStyle = '#FF758F';
+    ctx.beginPath();
+    ctx.moveTo(-17, 6);
+    ctx.lineTo(0, -28);
+    ctx.lineTo(17, 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Polka dots
+    ctx.fillStyle = '#FFD166';
+    ctx.beginPath();
+    ctx.arc(-5, -3, 3, 0, Math.PI * 2);
+    ctx.arc(5, -6, 2.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#7BDFF2';
+    ctx.beginPath();
+    ctx.arc(0, -14, 2.6, 0, Math.PI * 2);
+    ctx.fill();
+    // Pom-pom
+    ctx.fillStyle = '#FFD166';
+    ctx.beginPath();
+    ctx.arc(0, -29, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  } else if (hat === 'propeller') {
+    // Rainbow dome cap
+    ctx.fillStyle = '#5AA9E6';
+    ctx.beginPath();
+    ctx.arc(0, 6, 18, Math.PI, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#FFD166';
+    ctx.beginPath();
+    ctx.arc(0, 6, 18, Math.PI * 1.32, Math.PI * 1.68);
+    ctx.lineTo(0, 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#F26B5B';
+    roundRectPath(ctx, -22, 2, 44, 7, 3.5);
+    ctx.fill();
+    ctx.stroke();
+    // Spinning propeller blade!
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(0, -12);
+    ctx.lineTo(0, -21);
+    ctx.stroke();
+    const bladeW = 6 + Math.abs(Math.cos(time * 16)) * 18;
+    ctx.fillStyle = '#6BCB77';
+    roundRectPath(ctx, -bladeW, -25, bladeW * 2, 6, 3);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#FFD166';
+    ctx.beginPath();
+    ctx.arc(0, -22, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (hat === 'chef') {
+    ctx.fillStyle = '#FFFDF9';
+    roundRectPath(ctx, -15, -4, 30, 12, 4);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(-11, -11, 10, 0, Math.PI * 2);
+    ctx.arc(0, -17, 12, 0, Math.PI * 2);
+    ctx.arc(11, -11, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Cover inner seams cleanly
+    ctx.fillStyle = '#FFFDF9';
+    ctx.beginPath();
+    ctx.ellipse(0, -9, 15, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(59,49,43,0.22)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-6, -12);
+    ctx.lineTo(-6, -3);
+    ctx.moveTo(6, -12);
+    ctx.lineTo(6, -3);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+export function drawRubberDuck(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  scale = 1,
+  squash = 0
+): void {
+  ctx.save();
+  ctx.translate(x, y);
+  const sy = Math.max(0.58, 1 - squash * 0.34);
+  const sx = 1 + squash * 0.28;
+  ctx.scale(scale * sx, scale * sy);
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.6;
+
+  // Tail tuft
+  ctx.fillStyle = '#FFD166';
+  ctx.beginPath();
+  ctx.moveTo(-16, 4);
+  ctx.lineTo(-27, -6);
+  ctx.lineTo(-14, -4);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Plump body
+  ctx.fillStyle = '#FFD166';
+  ctx.beginPath();
+  ctx.ellipse(0, 6, 20, 14, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Wing
+  ctx.fillStyle = '#FFC13B';
+  ctx.beginPath();
+  ctx.ellipse(-4, 7, 10, 6.5, -0.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Head
+  ctx.fillStyle = '#FFD166';
+  ctx.beginPath();
+  ctx.arc(8, -11, 13, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Orange bill
+  ctx.fillStyle = '#FB8500';
+  ctx.beginPath();
+  ctx.ellipse(21, -8, 8.5, 4.5, 0.1, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Cute eye & cheek
+  ctx.fillStyle = INK;
+  ctx.beginPath();
+  ctx.arc(12, -13, 2.7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#FFFFFF';
+  ctx.beginPath();
+  ctx.arc(11.2, -14, 1, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(242,107,91,0.42)';
+  ctx.beginPath();
+  ctx.arc(7, -7, 3.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+export function drawSillyShades(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  scale = 1
+): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.4;
+  ctx.fillStyle = '#1E242B';
+  // Left & right cool lenses
+  roundRectPath(ctx, -20, -6, 17, 12, 4);
+  ctx.fill();
+  ctx.stroke();
+  roundRectPath(ctx, 3, -6, 17, 12, 4);
+  ctx.fill();
+  ctx.stroke();
+  // Bridge & temples
+  ctx.beginPath();
+  ctx.moveTo(-3, -1);
+  ctx.lineTo(3, -1);
+  ctx.moveTo(-20, -2);
+  ctx.lineTo(-25, -4);
+  ctx.moveTo(20, -2);
+  ctx.lineTo(25, -4);
+  ctx.stroke();
+  // Diagonal white specular stripes
+  ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-16, 2);
+  ctx.lineTo(-10, -4);
+  ctx.moveTo(7, 2);
+  ctx.lineTo(13, -4);
+  ctx.stroke();
+  ctx.restore();
+}

@@ -36,7 +36,7 @@ import {
   verticalGrad,
 } from '../graphics/painter';
 import { drawLetterArt } from '../graphics/letterArt';
-import { drawStarPath } from '../engine/particles';
+import { drawHeartPath, drawStarPath } from '../engine/particles';
 
 type LogicMode = 'puzzle' | 'tower' | 'pattern' | 'memory';
 
@@ -417,6 +417,8 @@ export class LogicBuilderScene implements Scene {
           this.app.particles.burstStars(slot.x, slot.y, 8);
           if (this.snappedSlots.size === bp.slots.length) {
             this.puzzleCompletedAnim = 0.01;
+            soundEngine.playPartyHorn();
+            if (bp.id === 'robot') soundEngine.playGiggle();
             store.addStars('logic', 1);
             this.app.particles.burstConfetti(640, 260, 26);
             void narration.celebrate(`Hoan hô {name}! Con đã lắp xong ${bp.title}!`);
@@ -458,9 +460,10 @@ export class LogicBuilderScene implements Scene {
                 }, 2500);
               }
             } else {
-              soundEngine.playGentleTryAgain();
-              Matter.Body.setVelocity(b, { x: 0, y: 8 });
-              Matter.Body.setPosition(b, { x: b.position.x, y: 480 });
+              soundEngine.playBoing();
+              this.app.particles.emitFloatingText(b.position.x, b.position.y - 42, 'Thử giỏ khác!', '#F26B5B');
+              Matter.Body.setVelocity(b, { x: (b.position.x < 640 ? 1 : -1) * 2.2, y: -3.2 });
+              Matter.Body.setPosition(b, { x: b.position.x, y: 472 });
               narration.speak('Ồ, món này không ở giỏ đó đâu, con thử giỏ khác nhé!', {
                 clipId: 'logic_sort_wrong',
               });
@@ -590,17 +593,9 @@ export class LogicBuilderScene implements Scene {
       ctx.restore();
     }
 
-    // Lively completion rocket/boat flare!
-    if (this.puzzleCompletedAnim > 0 && bp.id === 'rocket') {
-      ctx.save();
-      ctx.fillStyle = '#FF9F1C';
-      ctx.beginPath();
-      ctx.moveTo(610, 382 + animDy);
-      ctx.lineTo(640, 424 + Math.sin(time * 28) * 10 + animDy);
-      ctx.lineTo(670, 382 + animDy);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
+    // Lively completion animations for ALL 8 blueprints!
+    if (this.puzzleCompletedAnim > 0) {
+      this.renderPuzzleCelebration(ctx, bp.id, animDy, time);
     }
 
     // Magnetic snap beam when block approaches its matching slot
@@ -639,6 +634,237 @@ export class LogicBuilderScene implements Scene {
       weight: 800,
       font: FONT_DISPLAY,
     });
+  }
+
+  private renderPuzzleCelebration(
+    ctx: CanvasRenderingContext2D,
+    bpId: string,
+    animDy: number,
+    time: number
+  ): void {
+    ctx.save();
+    if (bpId === 'rocket') {
+      // Rainbow pulsing rocket flame!
+      const layers = [
+        { color: '#FF595E', w: 34, len: 56 },
+        { color: '#FF9F1C', w: 26, len: 44 },
+        { color: '#FFD166', w: 18, len: 32 },
+        { color: '#7BDFF2', w: 10, len: 20 },
+      ];
+      for (const fl of layers) {
+        ctx.fillStyle = fl.color;
+        ctx.beginPath();
+        ctx.moveTo(640 - fl.w, 378 + animDy);
+        ctx.lineTo(640, 378 + fl.len + Math.sin(time * 28 + fl.w) * 10 + animDy);
+        ctx.lineTo(640 + fl.w, 378 + animDy);
+        ctx.closePath();
+        ctx.fill();
+      }
+    } else if (bpId === 'house') {
+      // Heart chimney smoke + smiling sun rays!
+      for (let i = 0; i < 3; i++) {
+        const rise = ((time * 38 + i * 26) % 68);
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 1 - rise / 68);
+        ctx.translate(700 + Math.sin(time * 4 + i) * 8, 198 - rise + animDy);
+        ctx.fillStyle = '#FF9EBB';
+        drawHeartPath(ctx, 11 + i * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.strokeStyle = '#FFB703';
+      ctx.lineWidth = 4;
+      for (let i = 0; i < 8; i++) {
+        const a = (Math.PI * 2 * i) / 8 + time * 1.4;
+        ctx.beginPath();
+        ctx.moveTo(790 + Math.cos(a) * 32, 200 + animDy + Math.sin(a) * 32);
+        ctx.lineTo(790 + Math.cos(a) * 44, 200 + animDy + Math.sin(a) * 44);
+        ctx.stroke();
+      }
+      ctx.fillStyle = INK;
+      ctx.beginPath();
+      ctx.arc(782, 195 + animDy, 3, 0, Math.PI * 2);
+      ctx.arc(798, 195 + animDy, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(790, 201 + animDy, 9, 0.1 * Math.PI, 0.9 * Math.PI);
+      ctx.stroke();
+    } else if (bpId === 'truck') {
+      // Beaming headlights + cheerful horn text!
+      ctx.fillStyle = 'rgba(255, 224, 102, 0.48)';
+      ctx.beginPath();
+      ctx.moveTo(745, 326 + animDy);
+      ctx.lineTo(848, 294 + animDy);
+      ctx.lineTo(848, 358 + animDy);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#FFD166';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(746, 326 + animDy, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      drawCrispText(ctx, 'BÍP! BÍP!', 810, 272 + Math.sin(time * 12) * 5 + animDy, {
+        size: 18,
+        weight: 800,
+        font: FONT_DISPLAY,
+        color: '#E63946',
+      });
+    } else if (bpId === 'robot') {
+      // Wiggling antenna + lightning spark + blinking happy face!
+      const sway = Math.sin(time * 14) * 8;
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(640, 179 + animDy);
+      ctx.lineTo(640 + sway, 152 + animDy);
+      ctx.stroke();
+      ctx.fillStyle = '#FFD166';
+      ctx.beginPath();
+      ctx.arc(640 + sway, 148 + animDy, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      const blink = Math.sin(time * 9) > 0.88;
+      ctx.fillStyle = '#FFFDF7';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.4;
+      for (const ex of [622, 658]) {
+        if (blink) {
+          ctx.beginPath();
+          ctx.moveTo(ex - 7, 208 + animDy);
+          ctx.lineTo(ex + 7, 208 + animDy);
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.arc(ex, 208 + animDy, 7, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#E63946';
+          ctx.beginPath();
+          ctx.arc(ex, 208 + animDy, 3, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#FFFDF7';
+        }
+      }
+      ctx.strokeStyle = '#FFFDF7';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.arc(640, 224 + animDy, 11, 0.1 * Math.PI, 0.9 * Math.PI);
+      ctx.stroke();
+    } else if (bpId === 'boat') {
+      // Undulating ocean waves beneath hull!
+      ctx.strokeStyle = '#4ECDC4';
+      ctx.lineWidth = 6;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      for (let wx = 520; wx <= 770; wx += 14) {
+        const wy = 392 + animDy + Math.sin(wx * 0.08 + time * 8) * 6;
+        if (wx === 520) ctx.moveTo(wx, wy);
+        else ctx.lineTo(wx, wy);
+      }
+      ctx.stroke();
+      ctx.strokeStyle = '#5AA9E6';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      for (let wx = 532; wx <= 758; wx += 14) {
+        const wy = 406 + animDy + Math.cos(wx * 0.09 + time * 7) * 5;
+        if (wx === 532) ctx.moveTo(wx, wy);
+        else ctx.lineTo(wx, wy);
+      }
+      ctx.stroke();
+    } else if (bpId === 'dino') {
+      // Cute eye, smile, and wagging hearts!
+      ctx.fillStyle = '#FFFDF7';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(723, 202 + animDy, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = INK;
+      ctx.beginPath();
+      ctx.arc(725, 202 + animDy, 3.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(720, 214 + animDy, 9, 0.1 * Math.PI, 0.85 * Math.PI);
+      ctx.stroke();
+      for (let i = 0; i < 2; i++) {
+        ctx.save();
+        ctx.translate(496 + i * 24, 316 - ((time * 32 + i * 18) % 44) + animDy);
+        ctx.fillStyle = '#FF758F';
+        drawHeartPath(ctx, 10);
+        ctx.fill();
+        ctx.restore();
+      }
+    } else if (bpId === 'castle') {
+      // Waving royal flags on both roofs + castle gate + fireworks!
+      for (const fx of [536, 744]) {
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(fx, 184 + animDy);
+        ctx.lineTo(fx, 152 + animDy);
+        ctx.stroke();
+        ctx.fillStyle = fx < 640 ? '#FFD166' : '#4ECDC4';
+        ctx.beginPath();
+        ctx.moveTo(fx, 154 + animDy);
+        ctx.lineTo(fx + 28, 161 + Math.sin(time * 10 + fx) * 4 + animDy);
+        ctx.lineTo(fx, 170 + animDy);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+      // Arched wooden castle gate
+      ctx.fillStyle = '#8D5B32';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(640, 384 + animDy, 24, Math.PI, 0);
+      ctx.lineTo(664, 404 + animDy);
+      ctx.lineTo(616, 404 + animDy);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Twinkling firework stars
+      for (let i = 0; i < 3; i++) {
+        const px = 460 + i * 180;
+        const py = 170 + (i % 2) * 28;
+        ctx.save();
+        ctx.translate(px, py + Math.sin(time * 6 + i) * 5);
+        ctx.scale(0.65 + Math.sin(time * 9 + i) * 0.25, 0.65 + Math.sin(time * 9 + i) * 0.25);
+        ctx.fillStyle = ['#FFD166', '#FF9EBB', '#7BDFF2'][i];
+        drawStarPath(ctx, 18);
+        ctx.fill();
+        ctx.restore();
+      }
+    } else if (bpId === 'butterfly') {
+      // Cute antennae + bobbles + flapping sparkle pulse!
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(632, 248 + animDy);
+      ctx.quadraticCurveTo(612, 212 + animDy, 600, 218 + animDy);
+      ctx.moveTo(648, 248 + animDy);
+      ctx.quadraticCurveTo(668, 212 + animDy, 680, 218 + animDy);
+      ctx.stroke();
+      ctx.fillStyle = '#FFD166';
+      ctx.beginPath();
+      ctx.arc(600, 218 + animDy, 6, 0, Math.PI * 2);
+      ctx.arc(680, 218 + animDy, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // Wing shimmer dots
+      const pulse = 0.7 + Math.sin(time * 12) * 0.3;
+      ctx.fillStyle = `rgba(255, 255, 255, ${0.7 * pulse})`;
+      ctx.beginPath();
+      ctx.arc(574, 266 + animDy, 16, 0, Math.PI * 2);
+      ctx.arc(706, 266 + animDy, 16, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   private renderTowerMode(ctx: CanvasRenderingContext2D): void {
@@ -743,10 +969,48 @@ export class LogicBuilderScene implements Scene {
       ctx.beginPath();
       ctx.arc(-10, -10, 9, 0, Math.PI * 2);
       ctx.fill();
+      // Expressive silly face on the wrecking ball!
+      const fast = this.wreckingBall.speed > 5;
+      ctx.strokeStyle = INK;
+      ctx.fillStyle = INK;
+      ctx.lineWidth = 2.6;
+      if (fast) {
+        // Excited >o< face when swinging fast!
+        ctx.beginPath();
+        ctx.moveTo(-16, -9);
+        ctx.lineTo(-7, -3);
+        ctx.lineTo(-16, 3);
+        ctx.moveTo(16, -9);
+        ctx.lineTo(7, -3);
+        ctx.lineTo(16, 3);
+        ctx.stroke();
+        ctx.fillStyle = '#FFFDF7';
+        ctx.beginPath();
+        ctx.ellipse(0, 12, 9, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        // Cheeky grin at rest
+        ctx.fillStyle = '#FFFDF7';
+        ctx.beginPath();
+        ctx.arc(-10, -4, 6, 0, Math.PI * 2);
+        ctx.arc(10, -4, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = INK;
+        ctx.beginPath();
+        ctx.arc(-9, -3, 2.8, 0, Math.PI * 2);
+        ctx.arc(11, -3, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(0, 6, 10, 0.1 * Math.PI, 0.9 * Math.PI);
+        ctx.stroke();
+      }
       ctx.restore();
     }
 
-    for (const b of this.towerBodies) {
+    for (let i = 0; i < this.towerBodies.length; i++) {
+      const b = this.towerBodies[i];
       const meta = getBodyMeta(b);
       const shape = meta?.data?.shape as string;
       ctx.save();
@@ -754,10 +1018,41 @@ export class LogicBuilderScene implements Scene {
       ctx.rotate(b.angle);
       if (shape === 'plank') {
         drawWoodBlock(ctx, 165, 26, meta?.color ?? '#D9A76A', undefined, 8);
+        // Cute wooden rivet/brick dashes
+        ctx.fillStyle = 'rgba(255,255,255,0.42)';
+        for (const rx of [-58, 0, 58]) {
+          ctx.beginPath();
+          ctx.arc(rx, 0, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
       } else if (shape === 'triangle') {
         this.drawShape(ctx, 'triangle', 68, 56, meta?.color ?? '#FFB703', false);
+        ctx.fillStyle = 'rgba(255,255,255,0.55)';
+        ctx.beginPath();
+        ctx.arc(0, 10, 5, 0, Math.PI * 2);
+        ctx.fill();
       } else {
         drawWoodBlock(ctx, 60, 60, meta?.color ?? '#4ECDC4', undefined, 10);
+        // Cute window or star motif on each cube block
+        if (i % 2 === 0) {
+          ctx.fillStyle = 'rgba(255,253,247,0.75)';
+          roundRectPath(ctx, -12, -12, 24, 24, 5);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(59,49,43,0.4)';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(0, -12);
+          ctx.lineTo(0, 12);
+          ctx.moveTo(-12, 0);
+          ctx.lineTo(12, 0);
+          ctx.stroke();
+        } else {
+          ctx.save();
+          ctx.fillStyle = 'rgba(255,253,247,0.72)';
+          drawStarPath(ctx, 12);
+          ctx.fill();
+          ctx.restore();
+        }
       }
       ctx.restore();
     }
@@ -1136,6 +1431,7 @@ export class LogicBuilderScene implements Scene {
           return;
         }
         if (ev.x >= 812 && ev.x <= 1004) {
+          soundEngine.playBoing();
           soundEngine.playTrainWhistle();
           this.shakeTimer = 1;
           this.sandbox?.wakeAll();
@@ -1175,7 +1471,9 @@ export class LogicBuilderScene implements Scene {
         if (ev.x >= bx && ev.x <= bx + 140 && ev.y >= 476 && ev.y <= 601) {
           if (opt.shape === this.patternTask.answer.shape && opt.color === this.patternTask.answer.color) {
             this.trainDriving = true;
+            soundEngine.playPartyHorn();
             soundEngine.playTrainWhistle();
+            this.app.particles.emitFloatingText(420, 232, '♪ ♫ TU TU!', '#E63946');
             store.addStars('logic', 1);
             this.app.particles.burstConfetti(640, 260, 24);
             void narration.celebrate('Đúng rồi! Đoàn tàu lăn bánh nào!');

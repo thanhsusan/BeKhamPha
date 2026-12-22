@@ -28,8 +28,10 @@ import {
   drawCrispText,
   drawCrocodile,
   drawDumpTruck,
+  drawFunnyHat,
   drawModeTab,
   drawRoundedCard,
+  drawRubberDuck,
   drawTRex,
   drawWoodBlock,
   radialShade,
@@ -50,6 +52,8 @@ export class MathWorkshopScene implements Scene {
   private countTask!: CountTask;
   private countItems: Array<{ x: number; y: number; order: number; bounce: number }> = [];
   private countedSoFar = 0;
+  private wrongShakeIdx = -1;
+  private wrongShakeTimer = 0;
 
   private balanceTask!: BalanceTask;
   private plankBody!: Matter.Body;
@@ -61,12 +65,15 @@ export class MathWorkshopScene implements Scene {
 
   private addSubTask!: AddSubTask;
   private poppedBalloons = new Set<number>();
+  private balloonSurpriseTimer = 0;
   private addCounted = new Map<number, number>();
   private addCountCursor = 0;
 
   private compareTask!: CompareTask;
   private crocFacing: 'left' | 'right' | 'center' = 'center';
   private crocChomp = 0;
+  private crocEqualCrown = false;
+  private crocTickleTimer = 0;
   private level: DifficultyLevel = 1;
 
   enter(app: GameApp): void {
@@ -247,6 +254,8 @@ export class MathWorkshopScene implements Scene {
     this.compareTask = generateCompareTask(store.getState().ageGroup, this.level);
     this.crocFacing = 'center';
     this.crocChomp = 0;
+    this.crocEqualCrown = false;
+    this.crocTickleTimer = 0;
     if (speakIntro) {
       narration.speak('Bên nào nhiều sao hơn nè?', {
         clipId: 'math_compare_intro',
@@ -259,6 +268,9 @@ export class MathWorkshopScene implements Scene {
     for (const item of this.countItems) {
       if (item.bounce > 0) item.bounce = Math.max(0, item.bounce - dt * 3);
     }
+    if (this.wrongShakeTimer > 0) this.wrongShakeTimer = Math.max(0, this.wrongShakeTimer - dt * 2.5);
+    if (this.balloonSurpriseTimer > 0) this.balloonSurpriseTimer = Math.max(0, this.balloonSurpriseTimer - dt);
+    if (this.crocTickleTimer > 0) this.crocTickleTimer = Math.max(0, this.crocTickleTimer - dt * 2);
     if (this.crocChomp > 0) {
       this.crocChomp = Math.max(0, this.crocChomp - dt * 1.4);
     }
@@ -292,6 +304,7 @@ export class MathWorkshopScene implements Scene {
           this.balanceSolved = true;
           Matter.Body.setAngle(this.plankBody, 0);
           store.addStars('math', 1);
+          soundEngine.playPartyHorn();
           this.app.particles.burstConfetti(640, 260, 26);
           void narration.celebrate('Tuyệt vời! Hai bên cân đã thăng bằng rồi!', 'praise', 'math_balance_done');
           window.setTimeout(() => {
@@ -368,6 +381,10 @@ export class MathWorkshopScene implements Scene {
     }
     ctx.restore();
 
+    // Creative Toy Switcher button in top-right of tray!
+    drawRoundedCard(ctx, 972, 138, 114, 36, 14, '#7BDFF2', INK, 2.5);
+    drawCrispText(ctx, 'Đổi đồ', 1029, 157, { size: 14.5, font: FONT_DISPLAY, color: INK });
+
     this.countItems.forEach((it) => {
       const hop = -Math.sin(it.bounce * Math.PI) * 26;
       const y = it.y + hop;
@@ -403,16 +420,18 @@ export class MathWorkshopScene implements Scene {
       }
 
       if (it.order > 0) {
+        // Golden mini crown on every counted toy!
+        drawFunnyHat(ctx, 'crown', it.x, y - 34, 0.56, time);
         ctx.save();
         ctx.fillStyle = '#E63946';
         ctx.strokeStyle = '#FFF9EE';
         ctx.lineWidth = 3;
         ctx.beginPath();
-        ctx.arc(it.x, y - 48, 16, 0, Math.PI * 2);
+        ctx.arc(it.x, y - 62, 15, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
-        drawCrispText(ctx, String(it.order), it.x, y - 47, {
-          size: 18,
+        drawCrispText(ctx, String(it.order), it.x, y - 61, {
+          size: 17,
           font: FONT_DISPLAY,
           color: '#FFF9EE',
         });
@@ -424,7 +443,11 @@ export class MathWorkshopScene implements Scene {
     const countSpan = countOpts.length >= 4 ? 156 : 170;
     const startX = LOGICAL_W / 2 - ((countOpts.length - 1) * countSpan + 128) / 2;
     countOpts.forEach((opt, i) => {
-      const bx = startX + i * countSpan;
+      const wiggleX =
+        this.wrongShakeIdx === i && this.wrongShakeTimer > 0
+          ? Math.sin(time * 42) * 8 * this.wrongShakeTimer
+          : 0;
+      const bx = startX + i * countSpan + wiggleX;
       drawRoundedCard(ctx, bx, 502, 128, 108, 26, '#FFE599', INK, 6);
       drawCrispText(ctx, String(opt), bx + 64, 556, {
         size: 52,
@@ -484,7 +507,7 @@ export class MathWorkshopScene implements Scene {
     ctx.stroke();
     ctx.restore();
 
-    // Balance pointer needle
+    // Balance pointer needle + Balancing Rubber Duck mascot at tip!
     ctx.save();
     ctx.translate(640, 395);
     ctx.rotate(this.plankBody.angle * 1.4);
@@ -502,6 +525,14 @@ export class MathWorkshopScene implements Scene {
     ctx.arc(0, 0, 12, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
+    // Little duck tries hard to balance on top of the dial needle!
+    const tiltPanic = Math.abs(this.plankBody.angle) > 0.1;
+    drawRubberDuck(ctx, 0, -90, 0.72, tiltPanic ? 0.3 : 0);
+    if (isLevel) {
+      drawFunnyHat(ctx, 'crown', 6, -110, 0.56, 0);
+    } else if (tiltPanic) {
+      drawCrispText(ctx, 'ỐI!', 26, -108, { size: 15, font: FONT_DISPLAY, color: '#E63946' });
+    }
     ctx.restore();
 
     // Left Target Goal Pill ("Cần: X") cleanly above left pan
@@ -583,10 +614,19 @@ export class MathWorkshopScene implements Scene {
           ctx.restore();
         } else if (meta?.kind === 'weight') {
           const val = Number(meta.data?.value ?? 1);
+          const onRightPan = b.position.x > 650 && b.position.x < 940 && b.position.y < 465;
           ctx.save();
           ctx.translate(b.position.x, b.position.y);
           ctx.rotate(b.angle);
           drawWoodBlock(ctx, 74, 74, meta.color ?? '#FFD166', undefined, 14);
+          if (onRightPan) {
+            // Happy eyes when resting on the balance beam!
+            ctx.fillStyle = INK;
+            ctx.beginPath();
+            ctx.arc(-20, -20, 2.8, 0, Math.PI * 2);
+            ctx.arc(20, -20, 2.8, 0, Math.PI * 2);
+            ctx.fill();
+          }
           drawCrispText(ctx, String(val), 0, -9, {
             size: 32,
             weight: 800,
@@ -705,6 +745,29 @@ export class MathWorkshopScene implements Scene {
           ctx.beginPath();
           ctx.ellipse(-7, -10, 5, 9, -0.3, 0, Math.PI * 2);
           ctx.fill();
+          // Silly cartoon face on every balloon (surprised O_O when neighbor pops!)
+          ctx.fillStyle = INK;
+          if (this.balloonSurpriseTimer > 0) {
+            ctx.beginPath();
+            ctx.arc(-7, 2, 3.2, 0, Math.PI * 2);
+            ctx.arc(7, 2, 3.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = INK;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(0, 12, 4, 0, Math.PI * 2);
+            ctx.stroke();
+          } else {
+            ctx.beginPath();
+            ctx.arc(-7, 2, 2.4, 0, Math.PI * 2);
+            ctx.arc(7, 2, 2.4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = INK;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(0, 6, 6, 0.1 * Math.PI, 0.9 * Math.PI);
+            ctx.stroke();
+          }
           ctx.beginPath();
           ctx.moveTo(0, 29);
           ctx.quadraticCurveTo(5, 44, 0, 56);
@@ -820,8 +883,13 @@ export class MathWorkshopScene implements Scene {
       color: INK,
     });
 
-    // Animated full-body Baby Crocodile in center pond!
-    drawCrocodile(ctx, 640, 304, 1.15, this.crocFacing, this.crocChomp, time);
+    // Animated full-body Baby Crocodile in center pond (ticklish + lunges slightly!)
+    const lungeX = this.crocFacing === 'left' ? -18 : this.crocFacing === 'right' ? 18 : 0;
+    const tickleWobble = this.crocTickleTimer > 0 ? Math.sin(time * 36) * 8 : 0;
+    drawCrocodile(ctx, 640 + lungeX + tickleWobble, 304, 1.15, this.crocFacing, this.crocChomp, time);
+    if (this.crocEqualCrown) {
+      drawFunnyHat(ctx, 'crown', 640, 250, 0.85, time);
+    }
 
     const ops: Array<{ op: '>' | '<' | '='; hint: string }> = [
       { op: '>', hint: 'Trái nhiều' },
@@ -899,6 +967,22 @@ export class MathWorkshopScene implements Scene {
     }
 
     if (this.mode === 'count') {
+      // Switch toy kind button ("Đổi đồ")
+      if (ev.x >= 972 && ev.x <= 1086 && ev.y >= 138 && ev.y <= 174) {
+        const order: CountTask['itemKind'][] = ['car', 'dino', 'star', 'ball'];
+        const nextIdx = (order.indexOf(this.countTask.itemKind) + 1) % order.length;
+        const labels: Record<CountTask['itemKind'], string> = {
+          car: 'chiếc ô tô',
+          dino: 'bạn khủng long',
+          star: 'ngôi sao',
+          ball: 'quả bóng',
+        };
+        this.countTask.itemKind = order[nextIdx];
+        this.countTask.itemLabel = labels[order[nextIdx]];
+        soundEngine.playPop(1.3);
+        this.app.particles.burstStars(1029, 156, 8);
+        return;
+      }
       for (const it of this.countItems) {
         if (Math.hypot(ev.x - it.x, ev.y - it.y) <= 52) {
           if (it.order === 0) {
@@ -931,6 +1015,9 @@ export class MathWorkshopScene implements Scene {
               }
             }, 1900);
           } else {
+            this.wrongShakeIdx = i;
+            this.wrongShakeTimer = 1;
+            soundEngine.playBoing();
             void narration.encourage('Gần đúng rồi, thử lại nha con!');
           }
         }
@@ -956,6 +1043,7 @@ export class MathWorkshopScene implements Scene {
               this.addCountCursor += 1;
               this.addCounted.set(i, this.addCountCursor);
               soundEngine.playCarHorn();
+              this.app.particles.burstStars(x, y - 22, 5);
               narration.speak(numberToVi(this.addCountCursor), {
                 clipId: `num_${this.addCountCursor}`,
                 priority: 'chatter',
@@ -974,9 +1062,10 @@ export class MathWorkshopScene implements Scene {
           if (Math.hypot(ev.x - x, ev.y - y) <= 36) {
             if (this.poppedBalloons.size < this.addSubTask.b) {
               this.poppedBalloons.add(i);
-              soundEngine.playPop(1.35);
+              this.balloonSurpriseTimer = 1.6;
+              soundEngine.playBoing();
               this.app.particles.puffDust(x, y, 10);
-              this.app.particles.burstStars(x, y, 5);
+              this.app.particles.burstStars(x, y, 6);
               narration.speak(numberToVi(this.poppedBalloons.size), {
                 clipId: `num_${this.poppedBalloons.size}`,
                 priority: 'chatter',
@@ -1010,6 +1099,15 @@ export class MathWorkshopScene implements Scene {
       return;
     }
 
+    // Tickle the Baby Crocodile directly!
+    if (Math.hypot(ev.x - 640, ev.y - 304) <= 68) {
+      this.crocTickleTimer = 1;
+      soundEngine.playGiggle();
+      this.app.particles.burstStars(640, 270, 8);
+      this.app.particles.emitFloatingText(640, 240, 'HIHI!', '#FFD166');
+      return;
+    }
+
     const ops: Array<'>' | '=' | '<'> = ['>', '=', '<'];
     ops.forEach((op, idx) => {
       const bx = 425 + idx * 150;
@@ -1017,7 +1115,9 @@ export class MathWorkshopScene implements Scene {
         if (op === this.compareTask.answer) {
           this.crocFacing = op === '>' ? 'left' : op === '<' ? 'right' : 'center';
           this.crocChomp = 1;
+          this.crocEqualCrown = op === '=';
           soundEngine.playCrunch();
+          if (op === '=') soundEngine.playPartyHorn();
           store.addStars('math', 1);
           this.app.particles.burstConfetti(640, 290, 24);
           this.app.particles.burstHearts(640, 250, 8);
@@ -1028,6 +1128,7 @@ export class MathWorkshopScene implements Scene {
             }
           }, 2100);
         } else {
+          soundEngine.playBoing();
           void narration.encourage('Thử lại nha con!');
         }
       }

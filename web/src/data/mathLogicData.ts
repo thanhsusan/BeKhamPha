@@ -342,6 +342,30 @@ export const PUZZLE_BLUEPRINTS: PuzzleBlueprint[] = [
       { id: 'tail', shape: 'triangle', x: 525, y: 348, w: 72, h: 48, angle: -1.5, color: '#FFD166' },
     ],
   },
+  {
+    id: 'castle',
+    title: 'Lâu Đài Cổ Tích',
+    spokenIntro: 'Cùng xây lâu đài cổ tích thật lộng lẫy nào!',
+    slots: [
+      { id: 'keep', shape: 'rect', x: 640, y: 344, w: 150, h: 120, angle: 0, color: '#FFF0C2' },
+      { id: 'towerL', shape: 'rect', x: 536, y: 324, w: 52, h: 160, angle: 0, color: '#D0BFFF' },
+      { id: 'towerR', shape: 'rect', x: 744, y: 324, w: 52, h: 160, angle: 0, color: '#D0BFFF' },
+      { id: 'roofL', shape: 'triangle', x: 536, y: 214, w: 66, h: 62, angle: 0, color: '#F26B5B' },
+      { id: 'roofR', shape: 'triangle', x: 744, y: 214, w: 66, h: 62, angle: 0, color: '#F26B5B' },
+    ],
+  },
+  {
+    id: 'butterfly',
+    title: 'Bướm Cầu Vồng',
+    spokenIntro: 'Ghép bạn bướm cầu vồng xinh đẹp tung bay nào!',
+    slots: [
+      { id: 'body', shape: 'rect', x: 640, y: 316, w: 36, h: 136, angle: 0, color: '#8D5B32' },
+      { id: 'topL', shape: 'circle', x: 574, y: 266, w: 94, h: 94, angle: 0, color: '#FF9EBB' },
+      { id: 'topR', shape: 'circle', x: 706, y: 266, w: 94, h: 94, angle: 0, color: '#FF9EBB' },
+      { id: 'botL', shape: 'circle', x: 586, y: 354, w: 68, h: 68, angle: 0, color: '#FFD166' },
+      { id: 'botR', shape: 'circle', x: 694, y: 354, w: 68, h: 68, angle: 0, color: '#FFD166' },
+    ],
+  },
 ];
 
 export interface MemoryCardSpec {

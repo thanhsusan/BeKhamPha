@@ -14,6 +14,8 @@ import {
   drawDumpTruck,
   drawFamilyMember,
   drawRoundedCard,
+  drawRubberDuck,
+  drawSillyShades,
   drawSmoothCloud,
   drawTRex,
   radialShade,
@@ -108,6 +110,8 @@ export class HomeHubScene implements Scene {
   title = 'Đảo Khám Phá';
   private app!: GameApp;
   private sunScale = 1;
+  private sunCoolTimer = 0;
+  private lighthouseFlash = 0;
   private balloonBounce = 0;
   private windmillBoost = 0;
   private boatHop = 0;
@@ -141,6 +145,8 @@ export class HomeHubScene implements Scene {
 
   update(dt: number): void {
     if (this.sunScale > 1) this.sunScale = Math.max(1, this.sunScale - dt * 2.2);
+    if (this.sunCoolTimer > 0) this.sunCoolTimer = Math.max(0, this.sunCoolTimer - dt);
+    if (this.lighthouseFlash > 0) this.lighthouseFlash = Math.max(0, this.lighthouseFlash - dt * 1.4);
     if (this.balloonBounce > 0) this.balloonBounce = Math.max(0, this.balloonBounce - dt * 2.4);
     if (this.windmillBoost > 0) this.windmillBoost = Math.max(0, this.windmillBoost - dt * 1.4);
     if (this.boatHop > 0) this.boatHop = Math.max(0, this.boatHop - dt * 2.4);
@@ -280,6 +286,15 @@ export class HomeHubScene implements Scene {
     ctx.fill();
     ctx.stroke();
     ctx.restore();
+    if (this.boatHop > 0.05) {
+      drawRubberDuck(
+        ctx,
+        boatX + 36,
+        boatY - 8 - Math.sin(this.boatHop * Math.PI) * 26,
+        0.72,
+        Math.abs(Math.sin(this.boatHop * Math.PI * 2)) * 0.4
+      );
+    }
 
     // Shimmering layered Ocean waves (visible bounds, 56px wave step)
     ctx.save();
@@ -625,13 +640,13 @@ export class HomeHubScene implements Scene {
   private drawLighthouse(ctx: CanvasRenderingContext2D, x: number, y: number, time: number): void {
     ctx.save();
     ctx.translate(x, y);
-    // Sweeping light beam
-    const beam = 0.25 + Math.abs(Math.sin(time * 1.4)) * 0.28;
-    ctx.fillStyle = `rgba(255, 243, 176, ${beam})`;
+    // Sweeping light beam (bright golden burst when tapped!)
+    const beam = 0.25 + Math.abs(Math.sin(time * 1.4)) * 0.28 + this.lighthouseFlash * 0.42;
+    ctx.fillStyle = `rgba(255, 243, 176, ${Math.min(0.95, beam)})`;
     ctx.beginPath();
     ctx.moveTo(0, -10);
-    ctx.lineTo(-110, -34);
-    ctx.lineTo(-110, 12);
+    ctx.lineTo(-110 - this.lighthouseFlash * 55, -34 - this.lighthouseFlash * 16);
+    ctx.lineTo(-110 - this.lighthouseFlash * 55, 12 + this.lighthouseFlash * 16);
     ctx.closePath();
     ctx.fill();
     ctx.strokeStyle = INK;
@@ -793,11 +808,15 @@ export class HomeHubScene implements Scene {
     ctx.arc(14, 4, 4.5, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = INK;
-    ctx.beginPath();
-    ctx.arc(-9, -4, 3.2, 0, Math.PI * 2);
-    ctx.arc(9, -4, 3.2, 0, Math.PI * 2);
-    ctx.fill();
+    if (this.sunCoolTimer > 0) {
+      drawSillyShades(ctx, 0, -4, 0.96);
+    } else {
+      ctx.fillStyle = INK;
+      ctx.beginPath();
+      ctx.arc(-9, -4, 3.2, 0, Math.PI * 2);
+      ctx.arc(9, -4, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     ctx.beginPath();
     ctx.arc(0, 3, 9.5, 0.15 * Math.PI, 0.85 * Math.PI);
@@ -808,13 +827,23 @@ export class HomeHubScene implements Scene {
   onPointerDown(ev: PointerEventData): void {
     if (Math.hypot(ev.x - 106, ev.y - 78) <= 50) {
       this.sunScale = 1.28;
-      soundEngine.playMarimba(6, 0.25);
-      this.app.particles.burstStars(106, 78, 8);
+      this.sunCoolTimer = 4.0;
+      soundEngine.playGiggle();
+      this.app.particles.burstStars(106, 78, 10);
+      this.app.particles.emitFloatingText(120, 44, 'COOL!', '#FFD166');
       narration.speak('Ông mặt trời chào con nè!', {
         clipId: 'home_sun',
         interrupt: true,
         priority: 'chatter',
       });
+      return;
+    }
+
+    if (Math.hypot(ev.x - 1236, ev.y - (LOGICAL_H - 120)) <= 56) {
+      this.lighthouseFlash = 1;
+      soundEngine.playPartyHorn();
+      this.app.particles.burstStars(1230, LOGICAL_H - 135, 16);
+      this.app.particles.emitFloatingText(1180, LOGICAL_H - 178, 'TÒ TE!', '#FFB703');
       return;
     }
 
@@ -835,8 +864,9 @@ export class HomeHubScene implements Scene {
 
     if (ev.y >= LOGICAL_H - 96 && ev.y <= LOGICAL_H - 36) {
       this.boatHop = 1;
-      soundEngine.playSplash();
+      soundEngine.playSqueakDuck();
       this.app.particles.emitWater(ev.x, LOGICAL_H - 58, 0, -90);
+      this.app.particles.emitFloatingText(ev.x, LOGICAL_H - 96, 'CHÍT!', '#FFD166');
       return;
     }
 

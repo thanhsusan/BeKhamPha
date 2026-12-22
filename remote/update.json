@@ -1,16 +1,16 @@
 {
-    "appVersionCode":  5,
-    "appVersionName":  "2.1.0",
-    "minAppVersionCode":  5,
-    "webPatchVersion":  5,
+    "appVersionCode":  6,
+    "appVersionName":  "2.2.0",
+    "minAppVersionCode":  6,
+    "webPatchVersion":  6,
     "webPatchUrl":  "https://raw.githubusercontent.com/thanhsusan/BeKhamPha/main/remote/BeKhamPha-Web.html",
-    "webPatchSha256":  "fab33840f32a56cbde5f0970a057760243f18c205129543924c56381c9165bc8",
-    "webPatchNotes":  "v2.1.0: Vật lý chắc chắn thực tế không bay bổng, tối ưu mượt 60 FPS, bổ sung hình minh họa cho mọi mục mini-game cho bé chưa biết đọc, sắp xếp lại bố cục thoáng gọn và nâng cấp cả 6 trò chơi.",
-    "apkUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/download/v2.1.0/BeKhamPha-v2.1.0.apk",
-    "apkSha256":  "caf618562e10e91b55d9c7d9919a01d28914716fc073159e0aee36b19598f73e",
-    "apkNotes":  "v2.1.0: Vật lý chắc chắn thực tế không bay bổng, tối ưu mượt 60 FPS, bổ sung hình minh họa cho mọi mục mini-game cho bé chưa biết đọc, sắp xếp lại bố cục thoáng gọn và nâng cấp cả 6 trò chơi.",
-    "latestTag":  "v2.1.0",
-    "releasePageUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/tag/v2.1.0",
+    "webPatchSha256":  "8187240733801bb6694536cb7f0c2c18386142198cf6b5ecab279849d9e6e2ee",
+    "webPatchNotes":  "v2.2.0: Nâng cấp sáng tạo \u0026 hài hước toàn diện cả 6 trò chơi (Trạm rửa xe bong bóng \u0026 vịt cao su, Tủ mũ hóa trang \u0026 cù lét khủng long hắt xì, 4 cọ vẽ phép thuật \u0026 bong bóng vịt, Cá sấu ham ăn \u0026 vịt giữ cân, 8 mẫu ghép hình sống dậy diễn xiếc, Lọ gia vị cầu vồng \u0026 ốc sên vườn hoa), đồ họa đẹp hơn và bố trí gọn thoáng.",
+    "apkUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/download/v2.2.0/BeKhamPha-v2.2.0.apk",
+    "apkSha256":  "646ae9f47810af139296565750a8391e3b29f5dd64d54b3df69bd867087fbb2d",
+    "apkNotes":  "v2.2.0: Nâng cấp sáng tạo \u0026 hài hước toàn diện cả 6 trò chơi (Trạm rửa xe bong bóng \u0026 vịt cao su, Tủ mũ hóa trang \u0026 cù lét khủng long hắt xì, 4 cọ vẽ phép thuật \u0026 bong bóng vịt, Cá sấu ham ăn \u0026 vịt giữ cân, 8 mẫu ghép hình sống dậy diễn xiếc, Lọ gia vị cầu vồng \u0026 ốc sên vườn hoa), đồ họa đẹp hơn và bố trí gọn thoáng.",
+    "latestTag":  "v2.2.0",
+    "releasePageUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/tag/v2.2.0",
     "forceMajorUpdate":  false,
-    "updatedAt":  "2026-12-21T03:12:14Z"
+    "updatedAt":  "2026-12-22T11:57:06Z"
 }

@@ -14,6 +14,7 @@ import { BONDING_CARDS, EMOTION_CARDS } from '../data/familyData';
 import { VOICE_CATALOG } from '../audio/voiceCatalog';
 import { VOICE_CLIPS } from '../audio/voiceClips.generated';
 import { store } from '../state/store';
+import { soundEngine } from '../audio/soundEngine';
 import Matter from 'matter-js';
 import { PhysicsSandbox } from '../engine/physics';
 import { computeRenderDpr } from '../engine/appShell';
@@ -93,7 +94,15 @@ describe('Math & Logic Generators', () => {
     expect(generateSortTask(1).length).toBe(3);
     expect(generateSortTask(2).length).toBe(4);
     expect(generateSortTask(3).length).toBe(6);
-    expect(PUZZLE_BLUEPRINTS.length).toBe(6);
+    expect(PUZZLE_BLUEPRINTS.length).toBe(8);
+    for (const bp of PUZZLE_BLUEPRINTS) {
+      for (const s of bp.slots) {
+        expect(s.x - s.w * 0.5).toBeGreaterThanOrEqual(340);
+        expect(s.x + s.w * 0.5).toBeLessThanOrEqual(940);
+        expect(s.y - s.h * 0.5).toBeGreaterThanOrEqual(160);
+        expect(s.y + s.h * 0.5).toBeLessThanOrEqual(440);
+      }
+    }
 
     for (const [level, expectedLen] of [
       [1, 6],
@@ -232,5 +241,14 @@ describe('Physics Realism & Render Performance', () => {
 
     const hugeCssDpr = computeRenderDpr(2560, 1600, 2.5);
     expect(hugeCssDpr).toBe(1.0);
+  });
+
+  it('exposes all 6 new playful cartoon soundEngine SFX safely in Node', () => {
+    expect(() => soundEngine.playBoing()).not.toThrow();
+    expect(() => soundEngine.playSneeze()).not.toThrow();
+    expect(() => soundEngine.playSqueakDuck()).not.toThrow();
+    expect(() => soundEngine.playGiggle()).not.toThrow();
+    expect(() => soundEngine.playPartyHorn()).not.toThrow();
+    expect(() => soundEngine.playWashFoam()).not.toThrow();
   });
 });
