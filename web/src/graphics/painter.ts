@@ -2868,7 +2868,8 @@ export type MiniIconKey =
   | 'heart_icon'
   | 'blanket_icon'
   | 'music_note'
-  | 'ice_cream';
+  | 'ice_cream'
+  | 'fossil_card';
 
 export function drawMiniIcon(
   ctx: CanvasRenderingContext2D,
@@ -3567,6 +3568,33 @@ export function drawMiniIcon(
       ctx.arc(0, -s * 0.78, s * 0.15, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+      break;
+    }
+    case 'fossil_card': {
+      // Sand-colored stone card with flipped amber corner + 3-toe dino footprint!
+      ctx.fillStyle = '#EBD3A2';
+      roundRectPath(ctx, -s * 0.68, -s * 0.78, s * 1.36, s * 1.56, s * 0.24);
+      ctx.fill();
+      ctx.stroke();
+      // Flipped amber corner fold
+      ctx.fillStyle = '#FFB703';
+      ctx.beginPath();
+      ctx.moveTo(s * 0.24, -s * 0.78);
+      ctx.lineTo(s * 0.68, -s * 0.34);
+      ctx.lineTo(s * 0.24, -s * 0.34);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Dino 3-toe footprint carved in center
+      ctx.fillStyle = '#7D5A38';
+      ctx.beginPath();
+      ctx.ellipse(-s * 0.04, s * 0.22, s * 0.28, s * 0.24, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(-s * 0.34, -s * 0.14, s * 0.11, s * 0.18, -0.35, 0, Math.PI * 2);
+      ctx.ellipse(-s * 0.02, -s * 0.24, s * 0.11, s * 0.2, 0, 0, Math.PI * 2);
+      ctx.ellipse(s * 0.3, -s * 0.12, s * 0.11, s * 0.18, 0.35, 0, Math.PI * 2);
+      ctx.fill();
       break;
     }
   }
@@ -4282,6 +4310,236 @@ export function drawPterodactyl(
   ctx.beginPath();
   ctx.arc(18, -6, 1.8, 0, Math.PI * 2);
   ctx.fill();
+
+  ctx.restore();
+}
+
+export function drawSurpriseMole(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  scale = 1,
+  time = 0,
+  sneezing = false
+): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.6;
+
+  // Cozy mound of dug earth
+  ctx.fillStyle = '#8D5B32';
+  ctx.beginPath();
+  ctx.ellipse(0, 22, 34, 12, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Plump popping mole head & body
+  const bob = Math.sin(time * 6) * 2.5;
+  ctx.save();
+  ctx.translate(0, bob);
+  ctx.fillStyle = radialShade(ctx, -6, -6, 26, '#7C5A46', 22, -20);
+  ctx.beginPath();
+  ctx.ellipse(0, 4, 21, 22, 0, Math.PI, Math.PI * 2);
+  ctx.lineTo(21, 20);
+  ctx.lineTo(-21, 20);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Cute rosy snout & nose
+  ctx.fillStyle = '#F2C6B4';
+  ctx.beginPath();
+  ctx.ellipse(0, 6, 11, 7.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#E07A5F';
+  ctx.beginPath();
+  ctx.ellipse(0, 3, 5, 3.6, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Eyes: cheeky round eyes or squinting > < when sneezing!
+  if (sneezing) {
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(-12, -8);
+    ctx.lineTo(-6, -5);
+    ctx.lineTo(-12, -2);
+    ctx.moveTo(12, -8);
+    ctx.lineTo(6, -5);
+    ctx.lineTo(12, -2);
+    ctx.stroke();
+  } else {
+    ctx.fillStyle = INK;
+    ctx.beginPath();
+    ctx.arc(-8, -6, 3.2, 0, Math.PI * 2);
+    ctx.arc(8, -6, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.arc(-9, -7, 1.2, 0, Math.PI * 2);
+    ctx.arc(7, -7, 1.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Little whiskers & paws gripping dirt rim
+  ctx.strokeStyle = '#3B312B';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(-10, 6);
+  ctx.lineTo(-19, 4);
+  ctx.moveTo(10, 6);
+  ctx.lineTo(19, 4);
+  ctx.stroke();
+
+  // Miner hard hat with glowing headlamp
+  ctx.fillStyle = '#FFD166';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.arc(0, -14, 17, Math.PI, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#FFB703';
+  roundRectPath(ctx, -20, -15, 40, 5, 2.5);
+  ctx.fill();
+  ctx.stroke();
+  // Headlamp glow
+  ctx.fillStyle = '#FFF9C4';
+  ctx.beginPath();
+  ctx.arc(0, -21, 5.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(255, 245, 157, 0.45)';
+  ctx.beginPath();
+  ctx.arc(0, -21, 10 + Math.sin(time * 9) * 2, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+  ctx.restore();
+}
+
+export function drawAmberXray(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  scale = 1,
+  time = 0
+): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.4;
+
+  // Soft amber aura pulse
+  const pulse = 32 + Math.sin(time * 6) * 4;
+  ctx.fillStyle = 'rgba(255, 183, 3, 0.25)';
+  ctx.beginPath();
+  ctx.arc(0, 0, pulse, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Faceted golden amber gemstone
+  ctx.fillStyle = verticalGrad(ctx, -28, 28, '#FFB703', 30, -22);
+  ctx.beginPath();
+  ctx.moveTo(0, -29);
+  ctx.lineTo(22, -13);
+  ctx.lineTo(18, 17);
+  ctx.lineTo(0, 29);
+  ctx.lineTo(-18, 17);
+  ctx.lineTo(-22, -13);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Inner trapped sparkling spiral / star fossil
+  ctx.fillStyle = '#FFF3B0';
+  ctx.beginPath();
+  ctx.ellipse(0, -1, 13, 16, 0.12, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#E07A22';
+  ctx.beginPath();
+  for (let i = 0; i < 5; i++) {
+    const a = (i * Math.PI * 2) / 5 - Math.PI / 2 + time * 1.2;
+    const ox = Math.cos(a) * 9;
+    const oy = Math.sin(a) * 9;
+    const ia = a + Math.PI / 5;
+    const ix = Math.cos(ia) * 4;
+    const iy = Math.sin(ia) * 4;
+    if (i === 0) ctx.moveTo(ox, oy);
+    else ctx.lineTo(ox, oy);
+    ctx.lineTo(ix, iy);
+  }
+  ctx.closePath();
+  ctx.fill();
+
+  // Sweeping X-ray glint line
+  const scanY = -18 + ((time * 36) % 36);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(-14, scanY);
+  ctx.lineTo(14, scanY);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+export function drawMagicBroom(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  scale = 1,
+  time = 0
+): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  ctx.rotate(Math.sin(time * 8) * 0.18 - 0.35);
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.6;
+
+  // Rainbow wind swirl streaks behind bristles
+  const cols = ['#7BDFF2', '#FFD166', '#FF9EBB'];
+  cols.forEach((col, i) => {
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.arc(4, 18 + i * 3, 18 + i * 5, 0.2 * Math.PI + time * 4, 0.9 * Math.PI + time * 4);
+    ctx.stroke();
+  });
+
+  // Wooden handle
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.4;
+  ctx.fillStyle = '#B57D40';
+  roundRectPath(ctx, -4, -34, 8, 42, 4);
+  ctx.fill();
+  ctx.stroke();
+
+  // Golden bristles flared wide
+  ctx.fillStyle = verticalGrad(ctx, 2, 28, '#FFD166', 20, -24);
+  ctx.beginPath();
+  ctx.moveTo(-8, 4);
+  ctx.lineTo(8, 4);
+  ctx.lineTo(19, 28);
+  ctx.lineTo(-19, 28);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Red binding ribbon
+  ctx.fillStyle = '#F25444';
+  roundRectPath(ctx, -10, 3, 20, 7, 3);
+  ctx.fill();
+  ctx.stroke();
 
   ctx.restore();
 }

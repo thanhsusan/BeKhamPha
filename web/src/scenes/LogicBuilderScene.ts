@@ -10,15 +10,14 @@ import { LOGICAL_H, LOGICAL_W, PhysicsSandbox, getBodyMeta } from '../engine/phy
 import { soundEngine } from '../audio/soundEngine';
 import { narration } from '../audio/narration';
 import { DifficultyLevel, store } from '../state/store';
+import { FossilMemoryGame } from './FossilMemoryGame';
 import {
-  MemoryCardSpec,
   PUZZLE_BLUEPRINTS,
   PatternItem,
   PatternTask,
   PuzzleBlueprint,
   PuzzleSlot,
   SortItem,
-  generateMemoryDeck,
   generatePatternTask,
   generateSortTask,
 } from '../data/mathLogicData';
@@ -39,13 +38,6 @@ import { drawLetterArt } from '../graphics/letterArt';
 import { drawHeartPath, drawStarPath } from '../engine/particles';
 
 type LogicMode = 'puzzle' | 'tower' | 'pattern' | 'memory';
-
-interface MemoryCardState {
-  spec: MemoryCardSpec;
-  flipped: boolean;
-  matched: boolean;
-  flipAnim: number; // 0 = face down, 1 = face up
-}
 
 export class LogicBuilderScene implements Scene {
   id = 'logic' as const;
@@ -72,23 +64,21 @@ export class LogicBuilderScene implements Scene {
   private sortItems: SortItem[] = [];
   private sortBodies: Matter.Body[] = [];
 
-  // Memory Flip Cards mini-game!
-  private memoryCards: MemoryCardState[] = [];
-  private memoryOpenIndices: number[] = [];
-  private memoryLock = false;
-  private memoryPairsFound = 0;
-  private memoryTotalPairs = 3;
+  // Unified Fossil Dig & Memory Flip Game!
+  private fossilGame = new FossilMemoryGame('logic');
 
   private level: DifficultyLevel = 1;
 
   enter(app: GameApp): void {
     this.app = app;
+    this.fossilGame.attach(app);
     this.level = store.getWorldLevel('logic');
     this.switchMode('puzzle', true);
   }
 
   onLevelChange(level: DifficultyLevel): void {
     this.level = level;
+    this.fossilGame.setWorldDifficulty(level);
     this.switchMode(this.mode, false);
   }
 
@@ -97,13 +87,14 @@ export class LogicBuilderScene implements Scene {
   }
 
   exit(): void {
+    this.fossilGame.exit();
     this.sandbox?.dispose();
     this.sandbox = null;
   }
 
   getRepeatInstruction(): string {
     if (this.mode === 'memory') {
-      return 'Chạm lật hai thẻ giống nhau để ghép đôi nha!';
+      return this.fossilGame.getRepeatInstruction();
     }
     if (this.mode === 'puzzle') {
       return 'Hãy ghép các khối gỗ vào khung hình để tạo thành đồ chơi nhé!';
@@ -131,22 +122,8 @@ export class LogicBuilderScene implements Scene {
 
     if (next === 'puzzle') this.setupPuzzle(this.puzzleIdx, isInitial);
     else if (next === 'tower') this.setupTower(isInitial);
-    else if (next === 'memory') this.setupMemoryDeck();
+    else if (next === 'memory') this.fossilGame.enterStage(this.fossilGame.getCurrentStage(), true);
     else this.setupPatternOrSort('pattern', isInitial);
-  }
-
-  private setupMemoryDeck(): void {
-    const deck = generateMemoryDeck(this.level);
-    this.memoryCards = deck.map((spec) => ({
-      spec,
-      flipped: false,
-      matched: false,
-      flipAnim: 0,
-    }));
-    this.memoryOpenIndices = [];
-    this.memoryLock = false;
-    this.memoryPairsFound = 0;
-    this.memoryTotalPairs = deck.length / 2;
   }
 
   private setupPuzzle(idx: number, speakIntro = false): void {
@@ -363,11 +340,7 @@ export class LogicBuilderScene implements Scene {
     if (this.shakeTimer > 0) this.shakeTimer = Math.max(0, this.shakeTimer - dt * 2.8);
 
     if (this.mode === 'memory') {
-      for (const c of this.memoryCards) {
-        const target = c.flipped || c.matched ? 1 : 0;
-        if (Math.abs(c.flipAnim - target) < 0.02) c.flipAnim = target;
-        else c.flipAnim += (target - c.flipAnim) * Math.min(1, dt * 11);
-      }
+      this.fossilGame.update(dt);
       return;
     }
 
@@ -476,6 +449,12 @@ export class LogicBuilderScene implements Scene {
   }
 
   render(ctx: CanvasRenderingContext2D, time: number): void {
+    if (this.mode === 'memory') {
+      this.fossilGame.render(ctx, time);
+      this.renderModeBar(ctx);
+      return;
+    }
+
     ctx.save();
     if (this.shakeTimer > 0) {
       ctx.translate(
@@ -489,18 +468,17 @@ export class LogicBuilderScene implements Scene {
 
     if (this.mode === 'puzzle') this.renderPuzzleMode(ctx, time);
     else if (this.mode === 'tower') this.renderTowerMode(ctx);
-    else if (this.mode === 'memory') this.renderMemoryMode(ctx, time);
     else this.renderPatternSortMode(ctx, time);
 
     ctx.restore();
   }
 
   private renderModeBar(ctx: CanvasRenderingContext2D): void {
-    const tabs: Array<{ id: LogicMode; label: string; icon: 'tangram' | 'tower' | 'pattern_train' | 'memory_cards' }> = [
+    const tabs: Array<{ id: LogicMode; label: string; icon: 'tangram' | 'tower' | 'pattern_train' | 'fossil_card' }> = [
       { id: 'puzzle', label: 'Ghép Hình', icon: 'tangram' },
       { id: 'tower', label: 'Tháp Gỗ', icon: 'tower' },
       { id: 'pattern', label: 'Quy Luật', icon: 'pattern_train' },
-      { id: 'memory', label: 'Lật Thẻ', icon: 'memory_cards' },
+      { id: 'memory', label: 'Đào Lật Thẻ', icon: 'fossil_card' },
     ];
     tabs.forEach((t, i) => {
       const x = 104 + i * 218;
@@ -1077,99 +1055,6 @@ export class LogicBuilderScene implements Scene {
     });
   }
 
-  private getMemoryGridLayout(): { cols: number; rows: number; cw: number; ch: number; gapX: number; gapY: number; startX: number; startY: number } {
-    const count = this.memoryCards.length;
-    const cols = count <= 6 ? 3 : 4;
-    const rows = Math.ceil(count / cols);
-    const cw = rows >= 3 ? 168 : 186;
-    const ch = rows >= 3 ? 132 : 168;
-    const gapX = 24;
-    const gapY = rows >= 3 ? 18 : 26;
-    const totalW = cols * cw + (cols - 1) * gapX;
-    const totalH = rows * ch + (rows - 1) * gapY;
-    return {
-      cols,
-      rows,
-      cw,
-      ch,
-      gapX,
-      gapY,
-      startX: (LOGICAL_W - totalW) / 2,
-      startY: rows >= 3 ? 174 : 206,
-    };
-  }
-
-  private renderMemoryMode(ctx: CanvasRenderingContext2D, time: number): void {
-    fillFullGround(ctx, 626, '#E8C594', INK);
-
-    // Progress pill safely below subtitle
-    drawRoundedCard(ctx, 430, 122, 420, 42, 18, 'rgba(255,253,247,0.95)', INK, 3);
-    drawCrispText(
-      ctx,
-      this.memoryPairsFound >= this.memoryTotalPairs
-        ? 'Xuất sắc! Con ghép đủ đôi rồi! ★'
-        : `Tìm cặp giống nhau: ${this.memoryPairsFound}/${this.memoryTotalPairs} đôi`,
-      640,
-      144,
-      { size: 17, weight: 800, font: FONT_DISPLAY, color: this.memoryPairsFound >= this.memoryTotalPairs ? '#2A9D8F' : INK }
-    );
-
-    const layout = this.getMemoryGridLayout();
-    this.memoryCards.forEach((card, i) => {
-      const col = i % layout.cols;
-      const row = Math.floor(i / layout.cols);
-      const cx = layout.startX + col * (layout.cw + layout.gapX) + layout.cw / 2;
-      const cy = layout.startY + row * (layout.ch + layout.gapY) + layout.ch / 2;
-      const scaleX = Math.max(0.06, Math.abs(Math.cos(card.flipAnim * Math.PI)));
-      const showFront = card.flipAnim >= 0.5;
-
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.scale(scaleX, 1);
-
-      if (showFront) {
-        drawRoundedCard(
-          ctx,
-          -layout.cw / 2,
-          -layout.ch / 2,
-          layout.cw,
-          layout.ch,
-          24,
-          card.spec.color,
-          card.matched ? '#2A9D8F' : INK,
-          card.matched ? 3 : 5
-        );
-        drawLetterArt(ctx, card.spec.artKey, 0, -14, layout.ch * 0.56, time);
-        drawCrispText(ctx, card.spec.label, 0, layout.ch * 0.32, {
-          size: 16,
-          weight: 800,
-          font: FONT_DISPLAY,
-          color: INK,
-        });
-      } else {
-        drawRoundedCard(ctx, -layout.cw / 2, -layout.ch / 2, layout.cw, layout.ch, 24, '#FFB703', INK, 6);
-        ctx.save();
-        ctx.translate(0, 0);
-        drawStarPath(ctx, 28);
-        ctx.fillStyle = '#FFF9EE';
-        ctx.fill();
-        ctx.lineWidth = 2.4;
-        ctx.strokeStyle = INK;
-        ctx.stroke();
-        ctx.restore();
-      }
-      ctx.restore();
-    });
-
-    drawRoundedCard(ctx, LOGICAL_W - 210, 640, 165, 50, 18, '#6BCB77', INK, 4);
-    drawCrispText(ctx, 'Ván mới', LOGICAL_W - 127, 666, {
-      size: 18,
-      weight: 800,
-      font: FONT_DISPLAY,
-      color: '#16301B',
-    });
-  }
-
   private renderPatternSortMode(ctx: CanvasRenderingContext2D, time: number): void {
     drawModeTab(ctx, 408, 108, 222, 50, {
       icon: 'pattern_train',
@@ -1350,56 +1235,7 @@ export class LogicBuilderScene implements Scene {
     }
 
     if (this.mode === 'memory') {
-      if (ev.x >= LOGICAL_W - 210 && ev.x <= LOGICAL_W - 45 && ev.y >= 640 && ev.y <= 690) {
-        this.setupMemoryDeck();
-        soundEngine.playCardFlip();
-        return;
-      }
-      if (this.memoryLock) return;
-      const layout = this.getMemoryGridLayout();
-      for (let i = 0; i < this.memoryCards.length; i++) {
-        const card = this.memoryCards[i];
-        if (card.matched || card.flipped) continue;
-        const col = i % layout.cols;
-        const row = Math.floor(i / layout.cols);
-        const x = layout.startX + col * (layout.cw + layout.gapX);
-        const y = layout.startY + row * (layout.ch + layout.gapY);
-        if (ev.x >= x && ev.x <= x + layout.cw && ev.y >= y && ev.y <= y + layout.ch) {
-          card.flipped = true;
-          soundEngine.playCardFlip();
-          this.memoryOpenIndices.push(i);
-          if (this.memoryOpenIndices.length === 2) {
-            const [i1, i2] = this.memoryOpenIndices;
-            const c1 = this.memoryCards[i1];
-            const c2 = this.memoryCards[i2];
-            if (c1.spec.pairId === c2.spec.pairId) {
-              c1.matched = true;
-              c2.matched = true;
-              this.memoryOpenIndices = [];
-              this.memoryPairsFound += 1;
-              soundEngine.playSnap();
-              this.app.particles.burstStars(x + layout.cw / 2, y + layout.ch / 2, 12);
-              if (this.memoryPairsFound >= this.memoryTotalPairs) {
-                store.addStars('logic', 1);
-                this.app.particles.burstConfetti(640, 260, 28);
-                void narration.celebrate('Xuất sắc! Con ghép đủ đôi rồi!', 'praise');
-              } else {
-                narration.speak(c1.spec.label, { priority: 'chatter' });
-              }
-            } else {
-              this.memoryLock = true;
-              soundEngine.playGentleTryAgain();
-              window.setTimeout(() => {
-                c1.flipped = false;
-                c2.flipped = false;
-                this.memoryOpenIndices = [];
-                this.memoryLock = false;
-              }, 750);
-            }
-          }
-          return;
-        }
-      }
+      this.fossilGame.onPointerDown(ev);
       return;
     }
 
@@ -1494,10 +1330,18 @@ export class LogicBuilderScene implements Scene {
   }
 
   onPointerMove(ev: PointerEventData): void {
+    if (this.mode === 'memory') {
+      this.fossilGame.onPointerMove(ev);
+      return;
+    }
     this.sandbox?.moveDrag(ev.id, ev.x, ev.y);
   }
 
   onPointerUp(ev: PointerEventData): void {
+    if (this.mode === 'memory') {
+      this.fossilGame.onPointerUp(ev);
+      return;
+    }
     this.sandbox?.endDrag(ev.id);
   }
 }

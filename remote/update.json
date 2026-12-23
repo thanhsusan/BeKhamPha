@@ -1,16 +1,16 @@
 {
-    "appVersionCode":  7,
-    "appVersionName":  "2.3.0",
-    "minAppVersionCode":  7,
-    "webPatchVersion":  7,
+    "appVersionCode":  8,
+    "appVersionName":  "2.4.0",
+    "minAppVersionCode":  8,
+    "webPatchVersion":  8,
     "webPatchUrl":  "https://raw.githubusercontent.com/thanhsusan/BeKhamPha/main/remote/BeKhamPha-Web.html",
-    "webPatchSha256":  "5ec39eb304c020f3cf376f016e2f06b963d19e638e81b8c5376a5adc10c3c8db",
-    "webPatchNotes":  "v2.3.0: Fix triệt để lỗi âm thanh nhảy lặp (1 AudioContext chung, chống lặp WebAudio \u0026 nấm nhún), nâng cấp mạnh Thành Phố Xe Cộ (Xe Kem vui nhộn, vũng bùn -\u003e rửa xe, đồ họa xe chân thật) và Thung Lũng Khủng Long (Thằn Lằn Bay, ớt cay phun lửa cầu vồng, khủng long ợ no, đồ họa tiền sử thật hơn).",
-    "apkUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/download/v2.3.0/BeKhamPha-v2.3.0.apk",
-    "apkSha256":  "6fb5f1f1d0056519551af0f132bb83c06ce99bf948c5cf46b29e9fbef7f649a0",
-    "apkNotes":  "v2.3.0: Fix triệt để lỗi âm thanh nhảy lặp (1 AudioContext chung, chống lặp WebAudio \u0026 nấm nhún), nâng cấp mạnh Thành Phố Xe Cộ (Xe Kem vui nhộn, vũng bùn -\u003e rửa xe, đồ họa xe chân thật) và Thung Lũng Khủng Long (Thằn Lằn Bay, ớt cay phun lửa cầu vồng, khủng long ợ no, đồ họa tiền sử thật hơn).",
-    "latestTag":  "v2.3.0",
-    "releasePageUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/tag/v2.3.0",
+    "webPatchSha256":  "5c1f10ebf72c2012bfe7e56562437ea1c85d099810c7bbb19652a16b3f570458",
+    "webPatchNotes":  "v2.4.0: Kết hợp Đào Hóa Thạch \u0026 Lật Thẻ thành 1 trò chơi Đào Lật Thẻ Hóa Thạch với 6 cấp độ (6 bối cảnh từ Bãi Cát Nhỏ đến Kho Báu Huyền Thoại), thêm 5 yếu tố bất ngờ hài hước (Vịt Cổ Đại, Chuột Chũi Ú Òa, Hổ Phách X-Quang, Chổi Lốc Xoáy, Ớt Khủng Long), nâng cấp đồ họa sắc nét mượt 60 FPS.",
+    "apkUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/download/v2.4.0/BeKhamPha-v2.4.0.apk",
+    "apkSha256":  "db12bd21d968ec2afb469d2f5d22e935b4bbd48095aa44f23868d5340ee36e10",
+    "apkNotes":  "v2.4.0: Kết hợp Đào Hóa Thạch \u0026 Lật Thẻ thành 1 trò chơi Đào Lật Thẻ Hóa Thạch với 6 cấp độ (6 bối cảnh từ Bãi Cát Nhỏ đến Kho Báu Huyền Thoại), thêm 5 yếu tố bất ngờ hài hước (Vịt Cổ Đại, Chuột Chũi Ú Òa, Hổ Phách X-Quang, Chổi Lốc Xoáy, Ớt Khủng Long), nâng cấp đồ họa sắc nét mượt 60 FPS.",
+    "latestTag":  "v2.4.0",
+    "releasePageUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/tag/v2.4.0",
     "forceMajorUpdate":  false,
-    "updatedAt":  "2026-12-22T12:32:32Z"
+    "updatedAt":  "2026-12-23T13:46:34Z"
 }

@@ -15,6 +15,7 @@ import { VOICE_CATALOG } from '../audio/voiceCatalog';
 import { VOICE_CLIPS } from '../audio/voiceClips.generated';
 import { store } from '../state/store';
 import { soundEngine } from '../audio/soundEngine';
+import { FOSSIL_STAGES, generateFossilMemoryDeck } from '../data/fossilMemoryData';
 import Matter from 'matter-js';
 import { PhysicsSandbox } from '../engine/physics';
 import { computeRenderDpr } from '../engine/appShell';
@@ -263,5 +264,34 @@ describe('Physics Realism & Render Performance', () => {
     expect(soundEngine.allowSfx('test_other', 200, 1050)).toBe(true);
     expect(soundEngine.allowSfx('test_beep', 200, 1200)).toBe(true);
     soundEngine.resetCooldowns();
+  });
+
+  it('generates valid 6-stage combined Fossil Memory decks with exact pair counts and surprises', () => {
+    expect(FOSSIL_STAGES.length).toBe(6);
+    let prevTotal = 0;
+    for (const stage of FOSSIL_STAGES) {
+      const expectedTotal = stage.cols * stage.rows;
+      expect(stage.pairCount * 2 + stage.surprises.length).toBe(expectedTotal);
+      expect(expectedTotal).toBeGreaterThanOrEqual(prevTotal);
+      prevTotal = expectedTotal;
+
+      const deck = generateFossilMemoryDeck(stage.id);
+      expect(deck.length).toBe(expectedTotal);
+
+      const pairCounts = new Map<string, number>();
+      let surpriseCount = 0;
+      for (const card of deck) {
+        if (card.kind === 'pair') {
+          pairCounts.set(card.pairId, (pairCounts.get(card.pairId) ?? 0) + 1);
+        } else {
+          surpriseCount += 1;
+        }
+      }
+      expect(pairCounts.size).toBe(stage.pairCount);
+      for (const cnt of pairCounts.values()) {
+        expect(cnt).toBe(2);
+      }
+      expect(surpriseCount).toBe(stage.surprises.length);
+    }
   });
 });

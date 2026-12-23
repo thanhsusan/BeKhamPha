@@ -51,7 +51,7 @@ const WORLD_CARDS: WorldCardDef[] = [
   {
     id: 'dino',
     title: 'Thung Lũng Khủng Long',
-    subtitle: 'Ấp trứng, đào hóa thạch & nhạc đá',
+    subtitle: 'Ấp trứng, đào lật thẻ & nhạc đá',
     x: 466,
     y: 168,
     w: 348,
@@ -84,7 +84,7 @@ const WORLD_CARDS: WorldCardDef[] = [
   {
     id: 'logic',
     title: 'Xưởng Tư Duy',
-    subtitle: 'Xếp hình, tháp gỗ & lật thẻ',
+    subtitle: 'Xếp hình, tháp gỗ & đào lật thẻ',
     x: 466,
     y: 416,
     w: 348,
