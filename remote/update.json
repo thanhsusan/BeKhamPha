@@ -1,16 +1,16 @@
 {
-    "appVersionCode":  8,
-    "appVersionName":  "2.4.0",
-    "minAppVersionCode":  8,
-    "webPatchVersion":  8,
+    "appVersionCode":  9,
+    "appVersionName":  "2.5.0",
+    "minAppVersionCode":  9,
+    "webPatchVersion":  9,
     "webPatchUrl":  "https://raw.githubusercontent.com/thanhsusan/BeKhamPha/main/remote/BeKhamPha-Web.html",
-    "webPatchSha256":  "5c1f10ebf72c2012bfe7e56562437ea1c85d099810c7bbb19652a16b3f570458",
-    "webPatchNotes":  "v2.4.0: Kết hợp Đào Hóa Thạch \u0026 Lật Thẻ thành 1 trò chơi Đào Lật Thẻ Hóa Thạch với 6 cấp độ (6 bối cảnh từ Bãi Cát Nhỏ đến Kho Báu Huyền Thoại), thêm 5 yếu tố bất ngờ hài hước (Vịt Cổ Đại, Chuột Chũi Ú Òa, Hổ Phách X-Quang, Chổi Lốc Xoáy, Ớt Khủng Long), nâng cấp đồ họa sắc nét mượt 60 FPS.",
-    "apkUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/download/v2.4.0/BeKhamPha-v2.4.0.apk",
-    "apkSha256":  "db12bd21d968ec2afb469d2f5d22e935b4bbd48095aa44f23868d5340ee36e10",
-    "apkNotes":  "v2.4.0: Kết hợp Đào Hóa Thạch \u0026 Lật Thẻ thành 1 trò chơi Đào Lật Thẻ Hóa Thạch với 6 cấp độ (6 bối cảnh từ Bãi Cát Nhỏ đến Kho Báu Huyền Thoại), thêm 5 yếu tố bất ngờ hài hước (Vịt Cổ Đại, Chuột Chũi Ú Òa, Hổ Phách X-Quang, Chổi Lốc Xoáy, Ớt Khủng Long), nâng cấp đồ họa sắc nét mượt 60 FPS.",
-    "latestTag":  "v2.4.0",
-    "releasePageUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/tag/v2.4.0",
+    "webPatchSha256":  "a7b7a32e9af8f3632aeadd5264bb50413bbcf7261600ca536cf9e2aae6561c3a",
+    "webPatchNotes":  "v2.5.0: Làm mới hoàn toàn Game số 1 Thành Phố Xe Cộ thành 4 trò chơi riêng biệt: Lái Xe Đua địa hình 4 vùng đất, Xưởng Độ Xe sáng tạo (lái thẳng ra đường!), Biệt Đội Cứu Hộ 3 nhiệm vụ (dập lửa, trực thăng cẩu, spa rửa bùn), và Đường Ray Kỳ Diệu gạt ghi giao hàng 4 nhà ga.",
+    "apkUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/download/v2.5.0/BeKhamPha-v2.5.0.apk",
+    "apkSha256":  "70bfe0b4e664d40e50942d6540d4f540165951414d53cc357e1f03ef9f665173",
+    "apkNotes":  "v2.5.0: Làm mới hoàn toàn Game số 1 Thành Phố Xe Cộ thành 4 trò chơi riêng biệt: Lái Xe Đua địa hình 4 vùng đất, Xưởng Độ Xe sáng tạo (lái thẳng ra đường!), Biệt Đội Cứu Hộ 3 nhiệm vụ (dập lửa, trực thăng cẩu, spa rửa bùn), và Đường Ray Kỳ Diệu gạt ghi giao hàng 4 nhà ga.",
+    "latestTag":  "v2.5.0",
+    "releasePageUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/tag/v2.5.0",
     "forceMajorUpdate":  false,
-    "updatedAt":  "2026-12-23T13:46:34Z"
+    "updatedAt":  "2026-12-23T14:05:00Z"
 }

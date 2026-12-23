@@ -16,6 +16,15 @@ import { VOICE_CLIPS } from '../audio/voiceClips.generated';
 import { store } from '../state/store';
 import { soundEngine } from '../audio/soundEngine';
 import { FOSSIL_STAGES, generateFossilMemoryDeck } from '../data/fossilMemoryData';
+import {
+  DEFAULT_CUSTOM_VEHICLE,
+  DRIVE_BIOMES,
+  RAIL_STATIONS,
+  generateTrackObjects,
+  getTrackLength,
+  randomFunnyVehicle,
+  sampleTerrainY,
+} from '../data/vehicleWorldData';
 import Matter from 'matter-js';
 import { PhysicsSandbox } from '../engine/physics';
 import { computeRenderDpr } from '../engine/appShell';
@@ -292,6 +301,35 @@ describe('Physics Realism & Render Performance', () => {
         expect(cnt).toBe(2);
       }
       expect(surpriseCount).toBe(stage.surprises.length);
+    }
+  });
+
+  it('validates rebuilt Vehicle World data, terrain bounds, and track objects', () => {
+    expect(DRIVE_BIOMES.length).toBe(4);
+    expect(RAIL_STATIONS.length).toBe(4);
+    expect(DEFAULT_CUSTOM_VEHICLE.body).toBe('racer');
+    const silly = randomFunnyVehicle();
+    expect(['racer', 'dump', 'fire', 'ice_cream', 'police']).toContain(silly.body);
+
+    for (let b = 0; b < DRIVE_BIOMES.length; b++) {
+      for (let x = 0; x <= 4600; x += 200) {
+        const y = sampleTerrainY(x, b);
+        expect(y).toBeGreaterThanOrEqual(430);
+        expect(y).toBeLessThanOrEqual(580);
+      }
+    }
+
+    for (const lv of [1, 2, 3] as const) {
+      const len = getTrackLength(lv);
+      const objs = generateTrackObjects(len, lv);
+      expect(objs.some((o) => o.kind === 'ramp')).toBe(true);
+      expect(objs.some((o) => o.kind === 'star')).toBe(true);
+      expect(objs.some((o) => o.kind === 'mud')).toBe(true);
+      expect(objs.some((o) => o.kind === 'carwash')).toBe(true);
+      for (const o of objs) {
+        expect(o.x).toBeGreaterThan(200);
+        expect(o.x).toBeLessThan(len);
+      }
     }
   });
 });

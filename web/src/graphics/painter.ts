@@ -2869,7 +2869,10 @@ export type MiniIconKey =
   | 'blanket_icon'
   | 'music_note'
   | 'ice_cream'
-  | 'fossil_card';
+  | 'fossil_card'
+  | 'drive_car'
+  | 'wrench_paint'
+  | 'rail_switch';
 
 export function drawMiniIcon(
   ctx: CanvasRenderingContext2D,
@@ -3595,6 +3598,79 @@ export function drawMiniIcon(
       ctx.ellipse(-s * 0.02, -s * 0.24, s * 0.11, s * 0.2, 0, 0, Math.PI * 2);
       ctx.ellipse(s * 0.3, -s * 0.12, s * 0.11, s * 0.18, 0.35, 0, Math.PI * 2);
       ctx.fill();
+      break;
+    }
+    case 'drive_car': {
+      // Sleek red racer with spoiler & wheels
+      ctx.fillStyle = '#F25444';
+      roundRectPath(ctx, -s * 0.78, -s * 0.05, s * 1.56, s * 0.48, s * 0.2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#FFD166';
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.45, -s * 0.05);
+      ctx.lineTo(-s * 0.2, -s * 0.48);
+      ctx.lineTo(s * 0.32, -s * 0.48);
+      ctx.lineTo(s * 0.56, -s * 0.05);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#3B312B';
+      ctx.fillRect(-s * 0.82, -s * 0.42, s * 0.16, s * 0.38);
+      ctx.fillStyle = '#3B312B';
+      ctx.beginPath();
+      ctx.arc(-s * 0.42, s * 0.44, s * 0.24, 0, Math.PI * 2);
+      ctx.arc(s * 0.44, s * 0.44, s * 0.24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#FFE599';
+      ctx.beginPath();
+      ctx.arc(-s * 0.42, s * 0.44, s * 0.1, 0, Math.PI * 2);
+      ctx.arc(s * 0.44, s * 0.44, s * 0.1, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+    case 'wrench_paint': {
+      // Silver wrench crossed with bright rainbow paint drop
+      ctx.save();
+      ctx.rotate(-0.65);
+      ctx.fillStyle = '#DCE3EA';
+      roundRectPath(ctx, -s * 0.16, -s * 0.65, s * 0.32, s * 1.3, s * 0.14);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#94A3B8';
+      ctx.beginPath();
+      ctx.arc(0, -s * 0.62, s * 0.32, 0.25 * Math.PI, 2.15 * Math.PI);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = '#FF595E';
+      ctx.beginPath();
+      ctx.arc(s * 0.32, s * 0.28, s * 0.28, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#FFD166';
+      ctx.beginPath();
+      ctx.arc(s * 0.42, s * 0.16, s * 0.12, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+    case 'rail_switch': {
+      // Y-shaped railway junction with green signal dot
+      ctx.strokeStyle = '#7D5A38';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.72, s * 0.25);
+      ctx.lineTo(s * 0.72, s * 0.25);
+      ctx.moveTo(-s * 0.1, s * 0.25);
+      ctx.quadraticCurveTo(s * 0.22, -s * 0.1, s * 0.68, -s * 0.46);
+      ctx.stroke();
+      ctx.fillStyle = '#6BCB77';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(-s * 0.42, -s * 0.34, s * 0.24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
       break;
     }
   }
@@ -4540,6 +4616,383 @@ export function drawMagicBroom(
   roundRectPath(ctx, -10, 3, 20, 7, 3);
   ctx.fill();
   ctx.stroke();
+
+  ctx.restore();
+}
+
+export interface CustomVehicleDrawOpts {
+  wheelSpin?: number;
+  headlights?: boolean;
+  turbo?: boolean;
+  muddy?: boolean;
+}
+
+export function drawCustomVehicle(
+  ctx: CanvasRenderingContext2D,
+  cfg: {
+    body: 'racer' | 'dump' | 'fire' | 'ice_cream' | 'police';
+    paint: string;
+    wheel: 'normal' | 'monster' | 'candy' | 'gold';
+    roof: 'none' | 'crown' | 'propeller' | 'siren' | 'ice_cream' | 'rocket';
+    decal: 'none' | 'star' | 'bolt' | 'heart' | 'shades';
+  },
+  x: number,
+  y: number,
+  scale = 1,
+  time = 0,
+  opts?: CustomVehicleDrawOpts
+): void {
+  const spin = opts?.wheelSpin ?? time * 4;
+  const isMonster = cfg.wheel === 'monster';
+  const wheelY = isMonster ? 24 : 20;
+  const wheelR = isMonster ? 19 : cfg.wheel === 'candy' ? 15 : 14.5;
+
+  const resolvePaint = (y0: number, y1: number): string | CanvasGradient => {
+    if (cfg.paint === 'rainbow') {
+      const g = ctx.createLinearGradient(-56, y0, 56, y1);
+      g.addColorStop(0, '#FF595E');
+      g.addColorStop(0.25, '#FFD166');
+      g.addColorStop(0.5, '#6BCB77');
+      g.addColorStop(0.75, '#5AA9E6');
+      g.addColorStop(1, '#9B7EDE');
+      return g;
+    }
+    return verticalGrad(ctx, y0, y1, cfg.paint, 26, -24);
+  };
+
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+
+  // Headlight glow beam
+  if (opts?.headlights) {
+    const hg = ctx.createLinearGradient(54, 4, 185, 16);
+    hg.addColorStop(0, 'rgba(255, 240, 145, 0.72)');
+    hg.addColorStop(1, 'rgba(255, 240, 145, 0)');
+    ctx.fillStyle = hg;
+    ctx.beginPath();
+    ctx.moveTo(52, -4);
+    ctx.lineTo(192, -32);
+    ctx.lineTo(192, 34);
+    ctx.lineTo(52, 12);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Turbo exhaust flame behind rear bumper
+  if (opts?.turbo || cfg.roof === 'rocket') {
+    const active = Boolean(opts?.turbo);
+    if (active) {
+      const fl = 30 + Math.sin(time * 42) * 10;
+      const fg = ctx.createLinearGradient(-56, 8, -56 - fl - 18, 8);
+      fg.addColorStop(0, '#FFFFFF');
+      fg.addColorStop(0.35, '#FFD166');
+      fg.addColorStop(0.8, '#FF595E');
+      fg.addColorStop(1, 'rgba(255,89,94,0)');
+      ctx.fillStyle = fg;
+      ctx.beginPath();
+      ctx.moveTo(-54, 2);
+      ctx.quadraticCurveTo(-56 - fl - 22, 10, -54, 18);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  drawContactShadow(ctx, 0, wheelY + wheelR - 1, isMonster ? 58 : 54, 8, 0.24);
+
+  // Lift body slightly higher on monster truck springs!
+  const liftY = isMonster ? -10 : 0;
+  ctx.save();
+  ctx.translate(0, liftY);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 3;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+
+  // Suspension struts for monster wheels
+  if (isMonster) {
+    ctx.strokeStyle = '#64748B';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(-30, 12);
+    ctx.lineTo(-30, wheelY + 8);
+    ctx.moveTo(30, 12);
+    ctx.lineTo(30, wheelY + 8);
+    ctx.stroke();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+  }
+
+  // 5 Distinct Body Silhouettes!
+  if (cfg.body === 'racer') {
+    // Rear aero spoiler wing
+    ctx.fillStyle = '#3B312B';
+    ctx.fillRect(-52, -26, 6, 22);
+    ctx.fillStyle = '#FFD166';
+    roundRectPath(ctx, -60, -30, 22, 7, 3);
+    ctx.fill();
+    ctx.stroke();
+
+    // Sleek low-slung racing chassis
+    ctx.fillStyle = resolvePaint(-18, 16);
+    ctx.beginPath();
+    ctx.moveTo(-56, 12);
+    ctx.lineTo(-54, -8);
+    ctx.quadraticCurveTo(-30, -28, 6, -26);
+    ctx.quadraticCurveTo(28, -24, 38, -8);
+    ctx.lineTo(58, -1);
+    ctx.quadraticCurveTo(62, 4, 58, 14);
+    ctx.lineTo(-52, 16);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Racing white stripe & glass canopy
+    ctx.fillStyle = 'rgba(255,255,255,0.45)';
+    ctx.fillRect(-46, 5, 96, 5);
+    ctx.fillStyle = verticalGrad(ctx, -23, -6, '#B8E8FC', 22, -16);
+    ctx.beginPath();
+    ctx.moveTo(-18, -8);
+    ctx.quadraticCurveTo(-4, -23, 18, -20);
+    ctx.lineTo(30, -8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  } else if (cfg.body === 'dump') {
+    // Dump truck bed + metallic cab
+    ctx.fillStyle = '#FFD166';
+    ctx.beginPath();
+    ctx.moveTo(-56, -28);
+    ctx.lineTo(6, -28);
+    ctx.lineTo(6, 10);
+    ctx.lineTo(-48, 10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(139,90,20,0.45)';
+    ctx.lineWidth = 2.4;
+    for (const rx of [-36, -18, -2]) {
+      ctx.beginPath();
+      ctx.moveTo(rx, -25);
+      ctx.lineTo(rx, 7);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    ctx.fillStyle = resolvePaint(-22, 14);
+    roundRectPath(ctx, 8, -24, 46, 36, 9);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = verticalGrad(ctx, -18, -2, '#B8E8FC', 22, -16);
+    roundRectPath(ctx, 16, -18, 28, 15, 4);
+    ctx.fill();
+    ctx.stroke();
+  } else if (cfg.body === 'fire') {
+    ctx.fillStyle = resolvePaint(-24, 14);
+    roundRectPath(ctx, -56, -24, 112, 38, 10);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#FFF9EE';
+    ctx.fillRect(-54, -1, 108, 6);
+    // Silver ladder
+    ctx.fillStyle = '#DCE3EA';
+    roundRectPath(ctx, -50, -32, 62, 8, 3);
+    ctx.fill();
+    ctx.stroke();
+    // Cab window
+    ctx.fillStyle = verticalGrad(ctx, -18, -2, '#B8E8FC', 22, -16);
+    roundRectPath(ctx, 20, -18, 26, 15, 4);
+    ctx.fill();
+    ctx.stroke();
+  } else if (cfg.body === 'ice_cream') {
+    ctx.fillStyle = '#FFF9EE';
+    roundRectPath(ctx, -54, -26, 108, 40, 12);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = resolvePaint(-1, 14);
+    roundRectPath(ctx, -53, -1, 106, 15, 6);
+    ctx.fill();
+    ctx.stroke();
+    // Striped serving awning
+    for (let i = 0; i < 6; i++) {
+      ctx.fillStyle = i % 2 === 0 ? '#FF758F' : '#FFFDF7';
+      roundRectPath(ctx, -46 + i * 9, -24, 9, 10, 3);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#CFEFFF';
+    roundRectPath(ctx, 20, -18, 26, 15, 4);
+    ctx.fill();
+    ctx.stroke();
+  } else {
+    // Police cruiser!
+    ctx.fillStyle = resolvePaint(-16, 14);
+    roundRectPath(ctx, -54, -8, 108, 23, 8);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#FFFDF7';
+    roundRectPath(ctx, -30, -26, 62, 20, 8);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#B8E8FC';
+    roundRectPath(ctx, -22, -21, 20, 13, 4);
+    ctx.fill();
+    ctx.stroke();
+    roundRectPath(ctx, 4, -21, 22, 13, 4);
+    ctx.fill();
+    ctx.stroke();
+    // Gold badge star
+    ctx.fillStyle = '#FFD166';
+    ctx.beginPath();
+    ctx.arc(-8, 4, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // Headlight bulb
+  ctx.fillStyle = opts?.headlights ? '#FFF8B8' : '#FFE082';
+  ctx.beginPath();
+  ctx.arc(54, 4, 4.8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Decal or Silly Shades on windshield/door!
+  if (cfg.decal === 'star') {
+    ctx.fillStyle = '#FFD166';
+    ctx.beginPath();
+    ctx.arc(-18, 3, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  } else if (cfg.decal === 'bolt') {
+    ctx.fillStyle = '#FFE066';
+    ctx.beginPath();
+    ctx.moveTo(-14, -6);
+    ctx.lineTo(-22, 4);
+    ctx.lineTo(-16, 4);
+    ctx.lineTo(-20, 13);
+    ctx.lineTo(-8, 2);
+    ctx.lineTo(-15, 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  } else if (cfg.decal === 'heart') {
+    ctx.fillStyle = '#FF5D8F';
+    ctx.beginPath();
+    ctx.arc(-22, 1, 4.5, 0, Math.PI * 2);
+    ctx.arc(-14, 1, 4.5, 0, Math.PI * 2);
+    ctx.moveTo(-26, 3);
+    ctx.lineTo(-18, 12);
+    ctx.lineTo(-10, 3);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  } else if (cfg.decal === 'shades') {
+    drawSillyShades(ctx, 20, -11, 0.72);
+  }
+
+  // Mud splatters when dirty!
+  if (opts?.muddy) {
+    ctx.fillStyle = 'rgba(115, 72, 42, 0.85)';
+    ctx.beginPath();
+    ctx.arc(-28, 6, 7, 0, Math.PI * 2);
+    ctx.arc(-6, 9, 5.5, 0, Math.PI * 2);
+    ctx.arc(26, 6, 6, 0, Math.PI * 2);
+    ctx.arc(4, -4, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Roof Accessories!
+  const roofY = cfg.body === 'racer' ? -27 : -29;
+  if (cfg.roof === 'crown') {
+    drawFunnyHat(ctx, 'crown', 4, roofY, 0.82, time);
+  } else if (cfg.roof === 'propeller') {
+    drawFunnyHat(ctx, 'propeller', 4, roofY, 0.85, time);
+  } else if (cfg.roof === 'siren') {
+    const flash = Math.sin(time * 16) > 0;
+    ctx.fillStyle = flash ? '#5AA9E6' : '#FF595E';
+    roundRectPath(ctx, -6, roofY - 10, 12, 10, 4);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = flash ? '#FF595E' : '#5AA9E6';
+    roundRectPath(ctx, 6, roofY - 10, 12, 10, 4);
+    ctx.fill();
+    ctx.stroke();
+  } else if (cfg.roof === 'ice_cream') {
+    ctx.save();
+    ctx.translate(2, roofY - 6);
+    ctx.rotate(Math.sin(time * 6) * 0.12);
+    ctx.fillStyle = '#E0A458';
+    ctx.beginPath();
+    ctx.moveTo(-8, 0);
+    ctx.lineTo(8, 0);
+    ctx.lineTo(0, 12);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#FF9EBB';
+    ctx.beginPath();
+    ctx.arc(0, -5, 8.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#7BDFF2';
+    ctx.beginPath();
+    ctx.arc(0, -14, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#F25444';
+    ctx.beginPath();
+    ctx.arc(0, -21, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  } else if (cfg.roof === 'rocket') {
+    ctx.save();
+    ctx.translate(-8, roofY - 6);
+    ctx.fillStyle = '#FFFDF7';
+    roundRectPath(ctx, -18, -7, 36, 14, 6);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#F25444';
+    ctx.beginPath();
+    ctx.moveTo(16, -7);
+    ctx.lineTo(28, 0);
+    ctx.lineTo(16, 7);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  ctx.restore(); // end body liftY
+
+  // 4 Distinct Wheel Styles!
+  for (const wx of [-31, 31]) {
+    if (cfg.wheel === 'candy') {
+      ctx.save();
+      ctx.translate(wx, wheelY);
+      ctx.rotate(spin);
+      ctx.fillStyle = '#FF9EBB';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(0, 0, wheelR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#FFFDF7';
+      for (let i = 0; i < 4; i++) {
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, wheelR - 2, i * Math.PI * 0.5, i * Math.PI * 0.5 + 0.55);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    } else if (cfg.wheel === 'gold') {
+      drawTreadWheel(ctx, wx, wheelY, wheelR, '#FFD166', spin);
+    } else {
+      drawTreadWheel(ctx, wx, wheelY, wheelR, isMonster ? '#F26B5B' : '#E6D8C3', spin);
+    }
+  }
 
   ctx.restore();
 }

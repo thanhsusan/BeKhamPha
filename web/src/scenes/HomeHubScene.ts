@@ -40,7 +40,7 @@ const WORLD_CARDS: WorldCardDef[] = [
   {
     id: 'town',
     title: 'Thành Phố Xe Cộ',
-    subtitle: 'Trực thăng, cứu hỏa & tên lửa',
+    subtitle: 'Lái xe đua, độ xe, cứu hộ & đường ray',
     x: 84,
     y: 168,
     w: 348,
