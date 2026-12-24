@@ -1,5 +1,4 @@
 import { GameApp, PointerEventData, fillFullBackdrop, fillFullGround } from '../engine/appShell';
-import { LOGICAL_W } from '../engine/physics';
 import { soundEngine } from '../audio/soundEngine';
 import { narration } from '../audio/narration';
 import { store } from '../state/store';
@@ -17,8 +16,11 @@ import {
   INK,
   drawCrispText,
   drawCustomVehicle,
+  drawGarageOptionIcon,
   drawRoundedCard,
   drawRubberDuck,
+  drawSmoothCloud,
+  drawTownActionIcon,
   roundRectPath,
   verticalGrad,
 } from '../graphics/painter';
@@ -31,6 +33,8 @@ export class TownGarageMode {
 
   private liftTarget = 0;
   private liftPos = 0;
+  private suspY = 0;
+  private suspVy = 0;
   private testDriving = false;
   private testX = 0;
   private sprayTimer = 0;
@@ -52,6 +56,8 @@ export class TownGarageMode {
     this.testX = 0;
     this.sprayTimer = 0;
     this.duckPop = 0;
+    this.suspY = -6;
+    this.suspVy = 90;
     if (speakIntro) {
       narration.speak('Xưởng độ xe siêu ngầu nè! Chạm chọn đồ rồi lái thử nha!', { priority: 'intro' });
     }
@@ -66,92 +72,142 @@ export class TownGarageMode {
     return 'Chọn kiểu xe, màu sơn, bánh khổng lồ và nóc xe rồi bấm Lái ra đường nha!';
   }
 
+  private bounceCar(impulse = 190): void {
+    this.suspVy += impulse;
+  }
+
   update(dt: number): void {
     this.liftPos += (this.liftTarget - this.liftPos) * Math.min(1, dt * 6);
+    const acc = -190 * this.suspY - 12 * this.suspVy;
+    this.suspVy += acc * dt;
+    this.suspY = Math.max(-14, Math.min(14, this.suspY + this.suspVy * dt));
+
     if (this.sprayTimer > 0) this.sprayTimer = Math.max(0, this.sprayTimer - dt);
     if (this.duckPop > 0) this.duckPop = Math.max(0, this.duckPop - dt * 2.2);
 
     if (this.testDriving) {
-      this.testX += 760 * dt;
+      this.testX += 780 * dt;
       if (this.testX > 920) {
         this.testDriving = false;
         this.testX = 0;
+        this.bounceCar(160);
       }
     }
   }
 
   render(ctx: CanvasRenderingContext2D, time: number): void {
-    fillFullBackdrop(ctx, '#E2EEF8', '#FAF3E3', '#EEF5FB');
+    fillFullBackdrop(ctx, '#DCEBF8', '#FAF2E1', '#EAF3FC');
 
-    // Subtle garage wall pegboard panels & sunny bay window
-    drawRoundedCard(ctx, 450, 108, 380, 126, 20, '#CFEFFF', INK, 3);
+    // Sunlit workshop bay window with drifting cloud outside
+    drawRoundedCard(ctx, 430, 102, 420, 146, 22, '#BAE6FD', INK, 4);
+    drawSmoothCloud(ctx, 560 + Math.sin(time * 0.35) * 40, 166, 0.56);
     ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.6;
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.moveTo(640, 108);
-    ctx.lineTo(640, 234);
-    ctx.moveTo(450, 171);
-    ctx.lineTo(830, 171);
+    ctx.moveTo(640, 102);
+    ctx.lineTo(640, 248);
+    ctx.moveTo(430, 175);
+    ctx.lineTo(850, 175);
     ctx.stroke();
 
-    // Checkered workshop floor
-    fillFullGround(ctx, 520, '#E8DFD1', INK);
+    // Decorative red rolling toolbox & hanging tool pegboard silhouettes
+    drawRoundedCard(ctx, 372, 444, 68, 76, 10, '#EF476F', INK, 3);
+    ctx.fillStyle = '#FFFDF7';
+    ctx.fillRect(382, 458, 48, 8);
+    ctx.fillRect(382, 476, 48, 8);
+    ctx.fillRect(382, 494, 48, 8);
+
+    // Checkered tiled workshop floor
+    fillFullGround(ctx, 518, '#E6DCCC', INK);
     for (let row = 0; row < 2; row++) {
       for (let col = 0; col < 16; col++) {
         if ((row + col) % 2 === 0) {
-          ctx.fillStyle = 'rgba(130, 120, 110, 0.14)';
-          ctx.fillRect(col * 84, 520 + row * 48, 84, 48);
+          ctx.fillStyle = 'rgba(130, 118, 106, 0.16)';
+          ctx.fillRect(col * 84, 518 + row * 48, 84, 48);
         }
       }
     }
 
-    // Center Hydraulic Car Lift
-    const liftY = 442 - this.liftPos * 74;
-    ctx.fillStyle = verticalGrad(ctx, liftY, 560, '#94A3B8', 18, -24);
+    // Hydraulic car lift with hazard stripes
+    const liftY = 446 - this.liftPos * 74;
+    ctx.fillStyle = verticalGrad(ctx, liftY, 558, '#94A3B8', 18, -24);
     ctx.strokeStyle = INK;
     ctx.lineWidth = 2.6;
-    roundRectPath(ctx, 616, liftY + 20, 48, 560 - liftY, 6);
+    roundRectPath(ctx, 616, liftY + 20, 48, 558 - liftY, 6);
     ctx.fill();
     ctx.stroke();
-    roundRectPath(ctx, 470, liftY + 12, 340, 20, 8);
+    roundRectPath(ctx, 466, liftY + 10, 348, 22, 8);
     ctx.fillStyle = '#FFB703';
     ctx.fill();
     ctx.stroke();
-
-    // Giant Live Custom Vehicle Preview!
-    const cfg = this.getVehicle();
-    const carDrawX = this.testDriving ? (this.testX < 460 ? 640 + this.testX * 1.5 : -240 + (this.testX - 460) * 1.9) : 640;
-    const carDrawY = this.testDriving ? 464 : liftY - 58;
-    drawCustomVehicle(ctx, cfg, carDrawX, carDrawY, 1.9, time, {
-      wheelSpin: this.testDriving ? time * 18 : time * 1.4,
-      headlights: cfg.body === 'police' || cfg.roof === 'siren',
-      turbo: this.testDriving,
-    });
-
-    if (this.duckPop > 0.05) {
-      drawRubberDuck(ctx, 640, liftY - 178 - Math.sin(this.duckPop * Math.PI) * 34, 1.05, 0.3);
+    ctx.fillStyle = '#3B312B';
+    for (let hx = 480; hx < 792; hx += 42) {
+      ctx.fillRect(hx, liftY + 12, 16, 18);
     }
 
-    // Left Column: Body (5) + Paint (6)
-    drawRoundedCard(ctx, 100, 102, 246, 502, 24, 'rgba(255,253,247,0.95)', INK, 4);
-    drawCrispText(ctx, 'KIỂU XE', 223, 128, { size: 17, font: FONT_DISPLAY, color: '#6D5D52' });
-    VEHICLE_BODIES.forEach((b, i) => {
-      const y = 148 + i * 44;
-      const active = cfg.body === b.id;
-      drawRoundedCard(ctx, 118, y, 210, 38, 12, active ? '#FFD166' : '#FFFDF9', INK, active ? 4 : 2);
-      drawCrispText(ctx, b.label, 223, y + 20, { size: 15, font: FONT_DISPLAY, color: INK });
+    // Giant Live Custom Vehicle Preview with spring bounce!
+    const cfg = this.getVehicle();
+    const carDrawX = this.testDriving
+      ? this.testX < 460
+        ? 640 + this.testX * 1.5
+        : -240 + (this.testX - 460) * 1.9
+      : 640;
+    const carDrawY = this.testDriving ? 464 : liftY - 56;
+    drawCustomVehicle(ctx, cfg, carDrawX, carDrawY, 1.96, time, {
+      wheelSpin: this.testDriving ? time * 18 : time * 1.2,
+      headlights: cfg.body === 'police' || cfg.roof === 'siren',
+      turbo: this.testDriving,
+      suspY: this.suspY,
+      chassisPitch: this.testDriving ? -0.1 : 0,
     });
 
-    drawCrispText(ctx, 'MÀU SƠN', 223, 392, { size: 17, font: FONT_DISPLAY, color: '#6D5D52' });
+    // Repaint spray mist glow
+    if (this.sprayTimer > 0) {
+      ctx.save();
+      ctx.globalAlpha = this.sprayTimer * 0.55;
+      ctx.fillStyle = cfg.paint === 'rainbow' ? '#FF9EBB' : cfg.paint;
+      for (let i = 0; i < 6; i++) {
+        ctx.beginPath();
+        ctx.arc(
+          640 + Math.sin(time * 16 + i * 1.4) * 90,
+          carDrawY + Math.cos(time * 14 + i) * 38,
+          24,
+          0,
+          Math.PI * 2
+        );
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    if (this.duckPop > 0.05) {
+      drawRubberDuck(ctx, 640, liftY - 182 - Math.sin(this.duckPop * Math.PI) * 38, 1.08, 0.3);
+    }
+
+    // LEFT PANEL: Body (5 illustrated cards) + Paint (6 glossy swatches)
+    drawRoundedCard(ctx, 18, 92, 330, 506, 24, 'rgba(255,253,247,0.96)', INK, 4);
+    drawCrispText(ctx, 'KIỂU XE', 183, 118, { size: 17, font: FONT_DISPLAY, color: '#6D5D52' });
+    VEHICLE_BODIES.forEach((b, i) => {
+      const col = i % 2;
+      const row = Math.floor(i / 2);
+      const bx = i === 4 ? 109 : 34 + col * 154;
+      const by = 136 + row * 72;
+      const active = cfg.body === b.id;
+      drawRoundedCard(ctx, bx, by, 146, 64, 16, active ? '#FFD166' : '#FFFDF9', active ? '#E07A22' : INK, active ? 4 : 2);
+      drawGarageOptionIcon(ctx, 'body', b.id, bx + 73, by + 26, 1.02, time);
+      drawCrispText(ctx, b.label, bx + 73, by + 51, { size: 12.5, font: FONT_DISPLAY, color: INK });
+    });
+
+    drawCrispText(ctx, 'MÀU SƠN', 183, 374, { size: 17, font: FONT_DISPLAY, color: '#6D5D52' });
     VEHICLE_PAINTS.forEach((p, i) => {
       const col = i % 3;
       const row = Math.floor(i / 3);
-      const px = 122 + col * 70;
-      const py = 414 + row * 78;
+      const px = 34 + col * 102;
+      const py = 396 + row * 88;
       const active = cfg.paint === p.id;
-      drawRoundedCard(ctx, px, py, 60, 62, 16, active ? '#FFE599' : '#FFFDF9', active ? '#E63946' : INK, active ? 4 : 2);
+      drawRoundedCard(ctx, px, py, 94, 78, 18, active ? '#FFE599' : '#FFFDF9', active ? '#E63946' : INK, active ? 4 : 2);
       if (p.id === 'rainbow') {
-        const rg = ctx.createLinearGradient(px + 10, py + 12, px + 50, py + 44);
+        const rg = ctx.createLinearGradient(px + 24, py + 12, px + 70, py + 52);
         rg.addColorStop(0, '#FF595E');
         rg.addColorStop(0.5, '#FFD166');
         rg.addColorStop(1, '#5AA9E6');
@@ -160,166 +216,186 @@ export class TownGarageMode {
         ctx.fillStyle = p.swatch;
       }
       ctx.strokeStyle = INK;
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
-      ctx.arc(px + 30, py + 28, 17, 0, Math.PI * 2);
+      ctx.arc(px + 47, py + 32, 20, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-      drawCrispText(ctx, p.label, px + 30, py + 53, { size: 10.5, font: FONT_DISPLAY, color: INK });
+      ctx.fillStyle = 'rgba(255,255,255,0.55)';
+      ctx.beginPath();
+      ctx.arc(px + 41, py + 26, 6, 0, Math.PI * 2);
+      ctx.fill();
+      drawCrispText(ctx, p.label, px + 47, py + 64, { size: 11.5, font: FONT_DISPLAY, color: INK });
     });
 
-    // Right Column: Wheels (4) + Roof (6) + Decal (5)
-    drawRoundedCard(ctx, 934, 118, 246, 486, 24, 'rgba(255,253,247,0.95)', INK, 4);
-    drawCrispText(ctx, 'BÁNH XE', 1057, 142, { size: 16, font: FONT_DISPLAY, color: '#6D5D52' });
+    // RIGHT PANEL: Wheels (4) + Roof (6) + Decal (5) — ALL illustrated!
+    drawRoundedCard(ctx, 932, 122, 330, 476, 24, 'rgba(255,253,247,0.96)', INK, 4);
+    drawCrispText(ctx, 'BÁNH XE', 1097, 144, { size: 16, font: FONT_DISPLAY, color: '#6D5D52' });
     VEHICLE_WHEELS.forEach((w, i) => {
       const col = i % 2;
       const row = Math.floor(i / 2);
-      const bx = 950 + col * 110;
-      const by = 160 + row * 42;
+      const bx = 948 + col * 154;
+      const by = 160 + row * 64;
       const active = cfg.wheel === w.id;
-      drawRoundedCard(ctx, bx, by, 102, 36, 11, active ? '#7BDFF2' : '#FFFDF9', INK, active ? 3 : 2);
-      drawCrispText(ctx, w.label, bx + 51, by + 19, { size: 13.5, font: FONT_DISPLAY, color: INK });
+      drawRoundedCard(ctx, bx, by, 146, 56, 15, active ? '#7BDFF2' : '#FFFDF9', INK, active ? 4 : 2);
+      drawGarageOptionIcon(ctx, 'wheel', w.id, bx + 36, by + 28, 1.0, time);
+      drawCrispText(ctx, w.label, bx + 96, by + 29, { size: 13.5, font: FONT_DISPLAY, color: INK });
     });
 
-    drawCrispText(ctx, 'PHỤ KIỆN NÓC', 1057, 264, { size: 16, font: FONT_DISPLAY, color: '#6D5D52' });
+    drawCrispText(ctx, 'PHỤ KIỆN NÓC', 1097, 304, { size: 16, font: FONT_DISPLAY, color: '#6D5D52' });
     VEHICLE_ROOFS.forEach((r, i) => {
-      const col = i % 2;
-      const row = Math.floor(i / 2);
-      const bx = 950 + col * 110;
-      const by = 282 + row * 42;
+      const col = i % 3;
+      const row = Math.floor(i / 3);
+      const bx = 948 + col * 102;
+      const by = 320 + row * 68;
       const active = cfg.roof === r.id;
-      drawRoundedCard(ctx, bx, by, 102, 36, 11, active ? '#FFCCE1' : '#FFFDF9', INK, active ? 3 : 2);
-      drawCrispText(ctx, r.label, bx + 51, by + 19, { size: 13, font: FONT_DISPLAY, color: INK });
+      drawRoundedCard(ctx, bx, by, 94, 60, 15, active ? '#FFCCE1' : '#FFFDF9', INK, active ? 4 : 2);
+      drawGarageOptionIcon(ctx, 'roof', r.id, bx + 47, by + 22, 0.95, time);
+      drawCrispText(ctx, r.label, bx + 47, by + 48, { size: 10.5, font: FONT_DISPLAY, color: INK });
     });
 
-    drawCrispText(ctx, 'TRANG TRÍ', 1057, 428, { size: 16, font: FONT_DISPLAY, color: '#6D5D52' });
+    drawCrispText(ctx, 'TRANG TRÍ', 1097, 468, { size: 16, font: FONT_DISPLAY, color: '#6D5D52' });
     VEHICLE_DECALS.forEach((d, i) => {
-      const col = i % 2;
-      const row = Math.floor(i / 2);
-      const bx = 950 + col * 110;
-      const by = 446 + row * 42;
+      const col = i % 3;
+      const row = Math.floor(i / 3);
+      const bx = i < 3 ? 948 + col * 102 : 998 + (i - 3) * 106;
+      const by = 482 + row * 56;
       const active = cfg.decal === d.id;
-      drawRoundedCard(ctx, bx, by, 102, 36, 11, active ? '#D8F3DC' : '#FFFDF9', INK, active ? 3 : 2);
-      drawCrispText(ctx, d.label, bx + 51, by + 19, { size: 13.5, font: FONT_DISPLAY, color: INK });
+      drawRoundedCard(ctx, bx, by, 94, 50, 14, active ? '#D8F3DC' : '#FFFDF9', INK, active ? 4 : 2);
+      drawGarageOptionIcon(ctx, 'decal', d.id, bx + 47, by + 18, 0.88, time);
+      drawCrispText(ctx, d.label, bx + 47, by + 39, { size: 10.5, font: FONT_DISPLAY, color: INK });
     });
 
-    // Bottom Workshop Action Bar (clear of Bibo on left!)
+    // Bottom Workshop Illustrated Action Bar (clear of Bibo on left!)
     const barBtns = [
-      { x: 140, w: 146, label: this.liftTarget > 0.5 ? 'Hạ cầu' : 'Nâng cầu', bg: '#FFE599' },
-      { x: 300, w: 146, label: 'Bấm còi', bg: '#8ECAE6' },
-      { x: 460, w: 168, label: 'Độ Hài 🎲', bg: '#FFCCE1' },
-      { x: 642, w: 168, label: 'Chạy thử!', bg: '#7BDFF2' },
-      { x: 824, w: 230, label: 'Lái ra đường! >', bg: '#6BCB77' },
+      { x: 122, w: 196, label: this.liftTarget > 0.5 ? 'Hạ cầu' : 'Nâng cầu', bg: '#FFE599', icon: (this.liftTarget > 0.5 ? 'lift_down' : 'lift_up') as 'lift_up' | 'lift_down' },
+      { x: 332, w: 184, label: 'Bấm còi', bg: '#8ECAE6', icon: 'horn' as const },
+      { x: 530, w: 204, label: 'Độ ngẫu nhiên', bg: '#FFCCE1', icon: 'dice' as const },
+      { x: 748, w: 194, label: 'Chạy thử!', bg: '#7BDFF2', icon: 'flag' as const },
+      { x: 956, w: 292, label: 'Lái ra đường!', bg: '#6BCB77', icon: 'drive_go' as const },
     ];
     for (const b of barBtns) {
-      drawRoundedCard(ctx, b.x, 628, b.w, 58, 18, b.bg, INK, 5);
-      drawCrispText(ctx, b.label, b.x + b.w * 0.5, 658, { size: 17.5, font: FONT_DISPLAY, color: INK });
+      drawRoundedCard(ctx, b.x, 616, b.w, 72, 20, b.bg, INK, 5);
+      drawTownActionIcon(ctx, b.icon, b.x + 34, 652, 30, time);
+      drawCrispText(ctx, b.label, b.x + 58 + (b.w - 66) * 0.5, 653, {
+        size: 18.5,
+        font: FONT_DISPLAY,
+        color: INK,
+      });
     }
-    void LOGICAL_W;
   }
 
   onPointerDown(ev: PointerEventData): void {
     const cfg = { ...this.getVehicle() };
 
-    // Left column: Body buttons
-    if (ev.x >= 118 && ev.x <= 328) {
-      for (let i = 0; i < VEHICLE_BODIES.length; i++) {
-        const y = 148 + i * 44;
-        if (ev.y >= y && ev.y <= y + 38) {
-          cfg.body = VEHICLE_BODIES[i].id;
-          this.setVehicle(cfg);
-          soundEngine.playSnap();
-          this.app.particles.burstStars(640, 360, 8);
-          return;
-        }
+    // Left panel: Body cards
+    for (let i = 0; i < VEHICLE_BODIES.length; i++) {
+      const col = i % 2;
+      const row = Math.floor(i / 2);
+      const bx = i === 4 ? 109 : 34 + col * 154;
+      const by = 136 + row * 72;
+      if (ev.x >= bx && ev.x <= bx + 146 && ev.y >= by && ev.y <= by + 64) {
+        cfg.body = VEHICLE_BODIES[i].id;
+        this.setVehicle(cfg);
+        this.bounceCar(220);
+        soundEngine.playSnap();
+        this.app.particles.burstStars(640, 360, 8);
+        return;
       }
     }
 
-    // Left column: Paint swatches
+    // Left panel: Paint swatches
     for (let i = 0; i < VEHICLE_PAINTS.length; i++) {
       const col = i % 3;
       const row = Math.floor(i / 3);
-      const px = 122 + col * 70;
-      const py = 414 + row * 78;
-      if (ev.x >= px && ev.x <= px + 60 && ev.y >= py && ev.y <= py + 62) {
+      const px = 34 + col * 102;
+      const py = 396 + row * 88;
+      if (ev.x >= px && ev.x <= px + 94 && ev.y >= py && ev.y <= py + 78) {
         cfg.paint = VEHICLE_PAINTS[i].id;
         this.setVehicle(cfg);
-        this.sprayTimer = 0.7;
+        this.sprayTimer = 0.75;
+        this.bounceCar(140);
         soundEngine.playWashFoam();
         this.app.particles.burstConfetti(640, 360, 12);
         return;
       }
     }
 
-    // Right column: Wheels
+    // Right panel: Wheels
     for (let i = 0; i < VEHICLE_WHEELS.length; i++) {
       const col = i % 2;
       const row = Math.floor(i / 2);
-      const bx = 950 + col * 110;
-      const by = 160 + row * 42;
-      if (ev.x >= bx && ev.x <= bx + 102 && ev.y >= by && ev.y <= by + 36) {
+      const bx = 948 + col * 154;
+      const by = 160 + row * 64;
+      if (ev.x >= bx && ev.x <= bx + 146 && ev.y >= by && ev.y <= by + 56) {
         cfg.wheel = VEHICLE_WHEELS[i].id;
         this.setVehicle(cfg);
+        this.bounceCar(250);
         soundEngine.playPop(1.2);
         this.app.particles.burstStars(640, 410, 6);
         return;
       }
     }
 
-    // Right column: Roof accessories
+    // Right panel: Roofs
     for (let i = 0; i < VEHICLE_ROOFS.length; i++) {
-      const col = i % 2;
-      const row = Math.floor(i / 2);
-      const bx = 950 + col * 110;
-      const by = 282 + row * 42;
-      if (ev.x >= bx && ev.x <= bx + 102 && ev.y >= by && ev.y <= by + 36) {
+      const col = i % 3;
+      const row = Math.floor(i / 3);
+      const bx = 948 + col * 102;
+      const by = 320 + row * 68;
+      if (ev.x >= bx && ev.x <= bx + 94 && ev.y >= by && ev.y <= by + 60) {
         cfg.roof = VEHICLE_ROOFS[i].id;
         this.setVehicle(cfg);
+        this.bounceCar(180);
         soundEngine.playPop(1.3);
         this.app.particles.burstStars(640, 290, 8);
         return;
       }
     }
 
-    // Right column: Decals
+    // Right panel: Decals
     for (let i = 0; i < VEHICLE_DECALS.length; i++) {
-      const col = i % 2;
-      const row = Math.floor(i / 2);
-      const bx = 950 + col * 110;
-      const by = 446 + row * 42;
-      if (ev.x >= bx && ev.x <= bx + 102 && ev.y >= by && ev.y <= by + 36) {
+      const col = i % 3;
+      const row = Math.floor(i / 3);
+      const bx = i < 3 ? 948 + col * 102 : 998 + (i - 3) * 106;
+      const by = 482 + row * 56;
+      if (ev.x >= bx && ev.x <= bx + 94 && ev.y >= by && ev.y <= by + 50) {
         cfg.decal = VEHICLE_DECALS[i].id;
         this.setVehicle(cfg);
+        this.bounceCar(140);
         soundEngine.playGiggle();
         return;
       }
     }
 
     // Bottom Workshop Buttons
-    if (ev.y >= 624 && ev.y <= 692) {
-      if (ev.x >= 140 && ev.x <= 286) {
+    if (ev.y >= 612 && ev.y <= 694) {
+      if (ev.x >= 122 && ev.x <= 318) {
         this.liftTarget = this.liftTarget > 0.5 ? 0 : 1;
+        this.bounceCar(120);
         soundEngine.playBoing();
         return;
       }
-      if (ev.x >= 300 && ev.x <= 446) {
+      if (ev.x >= 332 && ev.x <= 516) {
         if (cfg.body === 'fire' || cfg.roof === 'siren') soundEngine.playFireSiren();
         else if (cfg.body === 'ice_cream') soundEngine.playIceCreamJingle();
         else soundEngine.playCarHorn();
         this.duckPop = 1;
+        this.bounceCar(175);
         this.app.particles.emitFloatingText(640, 240, 'BÍP BÍP!', '#FFD166');
         return;
       }
-      if (ev.x >= 460 && ev.x <= 628) {
+      if (ev.x >= 530 && ev.x <= 734) {
         this.setVehicle(randomFunnyVehicle());
         this.duckPop = 1;
+        this.bounceCar(260);
         soundEngine.playGiggle();
         soundEngine.playPartyHorn();
         this.app.particles.burstConfetti(640, 320, 20);
         this.app.particles.emitFloatingText(640, 230, 'XE SIÊU BỰA!', '#FF758F');
         return;
       }
-      if (ev.x >= 642 && ev.x <= 810) {
+      if (ev.x >= 748 && ev.x <= 942) {
         this.testDriving = true;
         this.testX = 0;
         soundEngine.playRocketLaunch();
@@ -327,11 +403,17 @@ export class TownGarageMode {
         this.app.particles.burstStars(640, 400, 12);
         return;
       }
-      if (ev.x >= 824 && ev.x <= 1054) {
+      if (ev.x >= 956 && ev.x <= 1248) {
         soundEngine.playPartyHorn();
         this.onDriveOut();
         return;
       }
+    }
+
+    // Tap the car on lift to bounce & honk!
+    if (Math.hypot(ev.x - 640, ev.y - (446 - this.liftPos * 74 - 56)) < 120) {
+      this.bounceCar(210);
+      soundEngine.playBoing();
     }
   }
 

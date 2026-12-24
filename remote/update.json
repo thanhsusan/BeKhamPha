@@ -1,16 +1,16 @@
 {
-    "appVersionCode":  11,
-    "appVersionName":  "2.7.0",
-    "minAppVersionCode":  11,
-    "webPatchVersion":  11,
+    "appVersionCode":  12,
+    "appVersionName":  "2.8.0",
+    "minAppVersionCode":  12,
+    "webPatchVersion":  12,
     "webPatchUrl":  "https://raw.githubusercontent.com/thanhsusan/BeKhamPha/main/remote/BeKhamPha-Web.html",
-    "webPatchSha256":  "62e0b1a4a60e5da1c81be9e0ac77ca3cf09653c57aeda9bcf5c0c0372fc454ab",
-    "webPatchNotes":  "Lột xác hoàn toàn game số 3 Vườn Chữ Cái Việt: 4 trò chơi mới hoàn toàn (Quái Vật Ăn Chữ phân biệt dấu tiếng Việt, Đường Đua Nét Chữ 4 nhân vật \u0026 sticker, Khinh Khí Cầu bắt âm đầu, Tàu Hỏa Ghép Từ 24 từ minh hoạ).",
-    "apkUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/download/v2.7.0/BeKhamPha-v2.7.0.apk",
-    "apkSha256":  "ac9c548744aa2c87bd1fa7730aa3c7af3bf61690611f96ac7cf934bc839e40ce",
-    "apkNotes":  "Lột xác hoàn toàn game số 3 Vườn Chữ Cái Việt: 4 trò chơi mới hoàn toàn (Quái Vật Ăn Chữ phân biệt dấu tiếng Việt, Đường Đua Nét Chữ 4 nhân vật \u0026 sticker, Khinh Khí Cầu bắt âm đầu, Tàu Hỏa Ghép Từ 24 từ minh hoạ).",
-    "latestTag":  "v2.7.0",
-    "releasePageUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/tag/v2.7.0",
+    "webPatchSha256":  "e6a55ec123c4f311f8829a4475786b3cf7679f60818a4e78c93c0436ea67e512",
+    "webPatchNotes":  "Nâng cấp toàn diện game số 1 Thành Phố Xe Cộ: thêm hình ảnh minh hoạ cho mọi nút và tuỳ chọn độ xe/bản đồ/cứu hộ/nhà ga, nâng cấp đồ hoạ 3 lớp parallax \u0026 xưởng xe sinh động, nâng cấp vật lý giảm xóc 2 bánh, tia nước parabol, trực thăng con lắc và đường ray cong mượt.",
+    "apkUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/download/v2.8.0/BeKhamPha-v2.8.0.apk",
+    "apkSha256":  "bd1f89020f8988f7d08f758631fd2b15752ae4bfddf454048de7bd3238515df7",
+    "apkNotes":  "Nâng cấp toàn diện game số 1 Thành Phố Xe Cộ: thêm hình ảnh minh hoạ cho mọi nút và tuỳ chọn độ xe/bản đồ/cứu hộ/nhà ga, nâng cấp đồ hoạ 3 lớp parallax \u0026 xưởng xe sinh động, nâng cấp vật lý giảm xóc 2 bánh, tia nước parabol, trực thăng con lắc và đường ray cong mượt.",
+    "latestTag":  "v2.8.0",
+    "releasePageUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/tag/v2.8.0",
     "forceMajorUpdate":  false,
-    "updatedAt":  "2026-12-24T11:43:35Z"
+    "updatedAt":  "2026-12-24T11:50:58Z"
 }

@@ -22,8 +22,11 @@ import {
   RAIL_STATIONS,
   generateTrackObjects,
   getTrackLength,
+  getVehiclePhysicsStats,
   randomFunnyVehicle,
+  sampleRailCurve,
   sampleTerrainY,
+  sampleTwoWheelPose,
 } from '../data/vehicleWorldData';
 import {
   ADVENTURE_BIOMES,
@@ -357,6 +360,50 @@ describe('Physics Realism & Render Performance', () => {
         expect(o.x).toBeLessThan(len);
       }
     }
+
+    const monsterStats = getVehiclePhysicsStats({
+      ...DEFAULT_CUSTOM_VEHICLE,
+      wheel: 'monster',
+    });
+    const normalStats = getVehiclePhysicsStats({
+      ...DEFAULT_CUSTOM_VEHICLE,
+      wheel: 'normal',
+    });
+    expect(monsterStats.mudGrip).toBeGreaterThan(normalStats.mudGrip);
+    expect(monsterStats.jumpVel).toBeGreaterThan(normalStats.jumpVel);
+
+    const racerRocket = getVehiclePhysicsStats({
+      ...DEFAULT_CUSTOM_VEHICLE,
+      body: 'racer',
+      roof: 'rocket',
+    });
+    const dumpStock = getVehiclePhysicsStats({
+      ...DEFAULT_CUSTOM_VEHICLE,
+      body: 'dump',
+      roof: 'none',
+    });
+    expect(racerRocket.maxSpeed).toBeGreaterThan(dumpStock.maxSpeed);
+
+    for (let b = 0; b < DRIVE_BIOMES.length; b++) {
+      for (let x = 0; x <= 4600; x += 200) {
+        const pose = sampleTwoWheelPose(x, b);
+        expect(pose.groundY).toBeGreaterThanOrEqual(430);
+        expect(pose.groundY).toBeLessThanOrEqual(580);
+        expect(Number.isFinite(pose.pitch)).toBe(true);
+        expect(Math.abs(pose.pitch)).toBeLessThan(0.6);
+      }
+    }
+
+    const p0 = sampleRailCurve(0, [640, 384], [640, 248], [245, 248]);
+    const pMid = sampleRailCurve(0.5, [640, 384], [640, 248], [245, 248]);
+    const p1 = sampleRailCurve(1, [640, 384], [640, 248], [245, 248]);
+    expect(p0.x).toBeCloseTo(640);
+    expect(p0.y).toBeCloseTo(384);
+    expect(p1.x).toBeCloseTo(245);
+    expect(p1.y).toBeCloseTo(248);
+    expect(pMid.x).toBeLessThan(640);
+    expect(pMid.x).toBeGreaterThan(245);
+    expect(Number.isFinite(pMid.angle)).toBe(true);
   });
 
   it('validates rebuilt Dino Valley data, terrain bounds, adventure items, and clinic cases', () => {

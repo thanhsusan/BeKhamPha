@@ -4826,6 +4826,9 @@ export interface CustomVehicleDrawOpts {
   headlights?: boolean;
   turbo?: boolean;
   muddy?: boolean;
+  suspY?: number;
+  chassisPitch?: number;
+  shadowScale?: number;
 }
 
 export function drawCustomVehicle(
@@ -4899,15 +4902,52 @@ export function drawCustomVehicle(
     }
   }
 
-  drawContactShadow(ctx, 0, wheelY + wheelR - 1, isMonster ? 58 : 54, 8, 0.24);
+  const shScale = Math.max(0.28, Math.min(1, opts?.shadowScale ?? 1));
+  drawContactShadow(ctx, 0, wheelY + wheelR - 1, (isMonster ? 58 : 54) * shScale, 8 * shScale, 0.24 * shScale);
 
-  // Lift body slightly higher on monster truck springs!
-  const liftY = isMonster ? -10 : 0;
+  // Realistic coil shock-absorber suspension struts connecting chassis to wheels
+  const suspOffset = Math.max(-14, Math.min(14, opts?.suspY ?? 0));
+  const liftY = (isMonster ? -10 : 0) + suspOffset;
+  ctx.save();
+  ctx.strokeStyle = isMonster ? '#FFD166' : '#94A3B8';
+  ctx.lineWidth = isMonster ? 5.5 : 4;
+  ctx.lineCap = 'round';
+  for (const wx of [-31, 31]) {
+    const topY = liftY + 8;
+    const botY = wheelY;
+    ctx.beginPath();
+    ctx.moveTo(wx, topY);
+    ctx.lineTo(wx, botY);
+    ctx.stroke();
+    ctx.strokeStyle = isMonster ? '#EF476F' : '#CBD5E1';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    const coils = 3;
+    for (let c = 0; c <= coils; c++) {
+      const cy = topY + ((botY - topY) * c) / coils;
+      const cx = wx + (c % 2 === 0 ? -5 : 5);
+      if (c === 0) ctx.moveTo(wx, cy);
+      else ctx.lineTo(cx, cy);
+    }
+    ctx.stroke();
+    ctx.strokeStyle = isMonster ? '#FFD166' : '#94A3B8';
+    ctx.lineWidth = isMonster ? 5.5 : 4;
+  }
+  ctx.restore();
+
+  // Lift & pitch body independently of planted wheels!
   ctx.save();
   ctx.translate(0, liftY);
+  if (opts?.chassisPitch) ctx.rotate(opts.chassisPitch);
   ctx.strokeStyle = INK;
   ctx.lineWidth = 3;
   ctx.lineJoin = 'round';
+
+  // Rear metallic exhaust pipe
+  ctx.fillStyle = '#94A3B8';
+  roundRectPath(ctx, -64, 5, 16, 7, 3);
+  ctx.fill();
+  ctx.stroke();
   ctx.lineCap = 'round';
 
   // Suspension struts for monster wheels
@@ -5050,12 +5090,33 @@ export function drawCustomVehicle(
     ctx.stroke();
   }
 
+  // Front chrome bumper, headlight lens & rear ruby taillight
+  ctx.fillStyle = '#E2E8F0';
+  roundRectPath(ctx, 48, 8, 13, 8, 3);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#EF476F';
+  roundRectPath(ctx, -58, 0, 7, 10, 2);
+  ctx.fill();
+  ctx.stroke();
+
   // Headlight bulb
   ctx.fillStyle = opts?.headlights ? '#FFF8B8' : '#FFE082';
   ctx.beginPath();
-  ctx.arc(54, 4, 4.8, 0, Math.PI * 2);
+  ctx.arc(54, 3, 5, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
+
+  // Glossy specular reflection gleam along upper panel
+  ctx.strokeStyle = 'rgba(255,255,255,0.48)';
+  ctx.lineWidth = 3.2;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-40, -10);
+  ctx.lineTo(14, -10);
+  ctx.stroke();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 3;
 
   // Decal or Silly Shades on windshield/door!
   if (cfg.decal === 'star') {
@@ -6422,6 +6483,507 @@ export function drawWordTrainCar(
   // Spinning wheels
   drawTreadWheel(ctx, 28, 28, 15, '#FFD166', wheelSpin);
   drawTreadWheel(ctx, w - 28, 28, 15, '#FFD166', wheelSpin);
+
+  ctx.restore();
+}
+
+export function drawGarageOptionIcon(
+  ctx: CanvasRenderingContext2D,
+  kind: 'body' | 'wheel' | 'roof' | 'decal',
+  id: string,
+  x: number,
+  y: number,
+  scale = 1,
+  time = 0
+): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+
+  if (kind === 'body') {
+    const paintMap: Record<string, string> = {
+      racer: '#FF595E',
+      dump: '#FFB703',
+      fire: '#EF476F',
+      ice_cream: '#FF9EBB',
+      police: '#5AA9E6',
+    };
+    drawCustomVehicle(
+      ctx,
+      {
+        body: id as 'racer' | 'dump' | 'fire' | 'ice_cream' | 'police',
+        paint: paintMap[id] ?? '#FF595E',
+        wheel: 'normal',
+        roof: 'none',
+        decal: 'none',
+      },
+      0,
+      2,
+      0.38,
+      time,
+      { wheelSpin: 0, shadowScale: 0.45 }
+    );
+  } else if (kind === 'wheel') {
+    if (id === 'candy') {
+      ctx.fillStyle = '#FF9EBB';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#FFFDF7';
+      for (let i = 0; i < 4; i++) {
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, 12, i * Math.PI * 0.5, i * Math.PI * 0.5 + 0.6);
+        ctx.closePath();
+        ctx.fill();
+      }
+    } else if (id === 'gold') {
+      drawTreadWheel(ctx, 0, 0, 14, '#FFD166', time * 1.4);
+    } else if (id === 'monster') {
+      drawTreadWheel(ctx, 0, 0, 17, '#F25444', time * 1.1);
+    } else {
+      drawTreadWheel(ctx, 0, 0, 13, '#E6D8C3', time * 1.2);
+    }
+  } else if (kind === 'roof') {
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.2;
+    ctx.lineJoin = 'round';
+    if (id === 'none') {
+      ctx.strokeStyle = '#B8AFA5';
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.arc(0, 0, 11, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else if (id === 'crown') {
+      drawFunnyHat(ctx, 'crown', 0, 6, 0.72, time);
+    } else if (id === 'propeller') {
+      drawFunnyHat(ctx, 'propeller', 0, 7, 0.68, time);
+    } else if (id === 'siren') {
+      ctx.fillStyle = '#5AA9E6';
+      roundRectPath(ctx, -12, -8, 12, 14, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#FF595E';
+      roundRectPath(ctx, 0, -8, 12, 14, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#E2E8F0';
+      roundRectPath(ctx, -15, 5, 30, 5, 2);
+      ctx.fill();
+      ctx.stroke();
+    } else if (id === 'ice_cream') {
+      ctx.fillStyle = '#E0A458';
+      ctx.beginPath();
+      ctx.moveTo(-8, -1);
+      ctx.lineTo(8, -1);
+      ctx.lineTo(0, 14);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#FF9EBB';
+      ctx.beginPath();
+      ctx.arc(0, -6, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#FFFDF7';
+      ctx.beginPath();
+      ctx.arc(0, -13, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      // Mini rocket
+      ctx.rotate(Math.PI * 0.5);
+      ctx.fillStyle = '#FFFDF7';
+      roundRectPath(ctx, -6, -12, 12, 22, 5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#F25444';
+      ctx.beginPath();
+      ctx.moveTo(-6, -8);
+      ctx.lineTo(0, -18);
+      ctx.lineTo(6, -8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  } else {
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.1;
+    if (id === 'none') {
+      ctx.strokeStyle = '#B8AFA5';
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.arc(0, 0, 10, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else if (id === 'star') {
+      ctx.fillStyle = '#FFD166';
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const rad = i % 2 === 0 ? 12 : 5.5;
+        const a = (Math.PI / 5) * i - Math.PI / 2;
+        if (i === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+        else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (id === 'bolt') {
+      ctx.fillStyle = '#FFE066';
+      ctx.beginPath();
+      ctx.moveTo(2, -13);
+      ctx.lineTo(-8, 1);
+      ctx.lineTo(-1, 1);
+      ctx.lineTo(-4, 13);
+      ctx.lineTo(8, -2);
+      ctx.lineTo(1, -2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (id === 'heart') {
+      ctx.fillStyle = '#FF5D8F';
+      ctx.beginPath();
+      ctx.arc(-5, -3, 6, 0, Math.PI * 2);
+      ctx.arc(5, -3, 6, 0, Math.PI * 2);
+      ctx.moveTo(-10.5, -1);
+      ctx.lineTo(0, 11);
+      ctx.lineTo(10.5, -1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      drawSillyShades(ctx, 0, 0, 0.56);
+    }
+  }
+
+  ctx.restore();
+}
+
+export type TownActionIconKey =
+  | 'lift_up'
+  | 'lift_down'
+  | 'horn'
+  | 'dice'
+  | 'flag'
+  | 'drive_go'
+  | 'reverse'
+  | 'gas'
+  | 'jump_boost'
+  | 'biome_sunny'
+  | 'biome_beach'
+  | 'biome_candy'
+  | 'biome_night'
+  | 'sponge'
+  | 'gate_open'
+  | 'gate_closed'
+  | 'turbo_train'
+  | 'station_dino'
+  | 'station_space'
+  | 'station_ice'
+  | 'station_beach'
+  | 'arrow_left'
+  | 'arrow_right';
+
+export function drawTownActionIcon(
+  ctx: CanvasRenderingContext2D,
+  icon: TownActionIconKey,
+  x: number,
+  y: number,
+  size = 32,
+  time = 0
+): void {
+  const s = size * 0.5;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.2;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+
+  switch (icon) {
+    case 'lift_up':
+    case 'lift_down': {
+      const dir = icon === 'lift_up' ? -1 : 1;
+      ctx.fillStyle = '#FFB703';
+      roundRectPath(ctx, -s * 0.72, dir < 0 ? s * 0.25 : -s * 0.55, s * 1.44, s * 0.3, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#5AA9E6';
+      ctx.beginPath();
+      ctx.moveTo(0, dir * s * 0.72);
+      ctx.lineTo(-s * 0.44, 0);
+      ctx.lineTo(s * 0.44, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      break;
+    }
+    case 'horn': {
+      ctx.fillStyle = '#FFD166';
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.65, -s * 0.22);
+      ctx.lineTo(s * 0.28, -s * 0.58);
+      ctx.lineTo(s * 0.28, s * 0.58);
+      ctx.lineTo(-s * 0.65, s * 0.22);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#FF595E';
+      ctx.beginPath();
+      ctx.arc(-s * 0.72, 0, s * 0.22, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = '#FF9F1C';
+      ctx.beginPath();
+      ctx.arc(s * 0.45, 0, s * 0.28, -0.7, 0.7);
+      ctx.stroke();
+      break;
+    }
+    case 'dice': {
+      ctx.rotate(-0.18);
+      ctx.fillStyle = '#FFFDF7';
+      roundRectPath(ctx, -s * 0.68, -s * 0.68, s * 1.36, s * 1.36, s * 0.28);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#FF595E';
+      for (const [px, py] of [
+        [-s * 0.3, -s * 0.3],
+        [s * 0.3, s * 0.3],
+        [0, 0],
+        [-s * 0.3, s * 0.3],
+        [s * 0.3, -s * 0.3],
+      ]) {
+        ctx.beginPath();
+        ctx.arc(px, py, s * 0.12, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      break;
+    }
+    case 'flag': {
+      ctx.fillStyle = '#5C544E';
+      ctx.fillRect(-s * 0.55, -s * 0.72, s * 0.18, s * 1.44);
+      ctx.strokeRect(-s * 0.55, -s * 0.72, s * 0.18, s * 1.44);
+      for (let r = 0; r < 2; r++) {
+        for (let c = 0; c < 3; c++) {
+          ctx.fillStyle = (r + c) % 2 === 0 ? '#FFFDF7' : INK;
+          ctx.fillRect(-s * 0.37 + c * s * 0.36, -s * 0.72 + r * s * 0.36, s * 0.36, s * 0.36);
+        }
+      }
+      ctx.strokeRect(-s * 0.37, -s * 0.72, s * 1.08, s * 0.72);
+      break;
+    }
+    case 'drive_go':
+    case 'gas':
+    case 'arrow_right': {
+      ctx.fillStyle = icon === 'gas' ? '#FFFDF7' : '#FFD166';
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.55, -s * 0.6);
+      ctx.lineTo(s * 0.68, 0);
+      ctx.lineTo(-s * 0.55, s * 0.6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      break;
+    }
+    case 'reverse':
+    case 'arrow_left': {
+      ctx.fillStyle = icon === 'reverse' ? '#FFFDF7' : '#FFD166';
+      ctx.beginPath();
+      ctx.moveTo(s * 0.55, -s * 0.6);
+      ctx.lineTo(-s * 0.68, 0);
+      ctx.lineTo(s * 0.55, s * 0.6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      break;
+    }
+    case 'jump_boost': {
+      ctx.fillStyle = '#FF595E';
+      ctx.beginPath();
+      ctx.moveTo(0, -s * 0.78);
+      ctx.lineTo(s * 0.58, -s * 0.08);
+      ctx.lineTo(s * 0.22, -s * 0.08);
+      ctx.lineTo(s * 0.22, s * 0.68);
+      ctx.lineTo(-s * 0.22, s * 0.68);
+      ctx.lineTo(-s * 0.22, -s * 0.08);
+      ctx.lineTo(-s * 0.58, -s * 0.08);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      break;
+    }
+    case 'biome_sunny': {
+      ctx.fillStyle = '#FFD166';
+      ctx.beginPath();
+      ctx.arc(0, 0, s * 0.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = '#FF9F1C';
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3 + time * 0.8;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * s * 0.64, Math.sin(a) * s * 0.64);
+        ctx.lineTo(Math.cos(a) * s * 0.86, Math.sin(a) * s * 0.86);
+        ctx.stroke();
+      }
+      break;
+    }
+    case 'biome_beach': {
+      ctx.fillStyle = '#FFD166';
+      ctx.beginPath();
+      ctx.arc(0, -s * 0.22, s * 0.34, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#4ECDC4';
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.78, s * 0.28);
+      ctx.quadraticCurveTo(-s * 0.35, -s * 0.02, 0, s * 0.28);
+      ctx.quadraticCurveTo(s * 0.35, s * 0.56, s * 0.78, s * 0.22);
+      ctx.lineTo(s * 0.78, s * 0.72);
+      ctx.lineTo(-s * 0.78, s * 0.72);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      break;
+    }
+    case 'biome_candy': {
+      ctx.fillStyle = '#FF9EBB';
+      ctx.beginPath();
+      ctx.arc(0, -s * 0.14, s * 0.52, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = '#FFFDF7';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(0, -s * 0.14, s * 0.28, 0, Math.PI * 1.4);
+      ctx.stroke();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(0, s * 0.38);
+      ctx.lineTo(0, s * 0.82);
+      ctx.stroke();
+      break;
+    }
+    case 'biome_night': {
+      ctx.fillStyle = '#FFE066';
+      ctx.beginPath();
+      ctx.arc(-s * 0.08, 0, s * 0.58, 0.4, Math.PI * 1.82);
+      ctx.quadraticCurveTo(s * 0.06, -s * 0.08, -s * 0.08 + Math.cos(0.4) * s * 0.58, Math.sin(0.4) * s * 0.58);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      break;
+    }
+    case 'sponge': {
+      ctx.fillStyle = '#FFD166';
+      roundRectPath(ctx, -s * 0.7, -s * 0.44, s * 1.4, s * 0.88, s * 0.24);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#E09F3E';
+      for (const [px, py] of [
+        [-s * 0.3, -s * 0.12],
+        [s * 0.24, s * 0.12],
+        [s * 0.04, -s * 0.18],
+      ]) {
+        ctx.beginPath();
+        ctx.arc(px, py, s * 0.12, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#90E0EF';
+      ctx.beginPath();
+      ctx.arc(s * 0.52, -s * 0.48, s * 0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      break;
+    }
+    case 'gate_open':
+    case 'gate_closed': {
+      ctx.fillStyle = '#5C544E';
+      ctx.fillRect(-s * 0.72, -s * 0.25, s * 0.22, s * 0.9);
+      ctx.strokeRect(-s * 0.72, -s * 0.25, s * 0.22, s * 0.9);
+      ctx.save();
+      ctx.translate(-s * 0.58, -s * 0.08);
+      ctx.rotate(icon === 'gate_open' ? -0.82 : 0);
+      ctx.fillStyle = '#FF595E';
+      roundRectPath(ctx, 0, -s * 0.14, s * 1.32, s * 0.28, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#FFFDF7';
+      ctx.fillRect(s * 0.3, -s * 0.11, s * 0.26, s * 0.22);
+      ctx.fillRect(s * 0.84, -s * 0.11, s * 0.26, s * 0.22);
+      ctx.restore();
+      break;
+    }
+    case 'turbo_train': {
+      ctx.fillStyle = '#FF595E';
+      ctx.beginPath();
+      ctx.moveTo(s * 0.15, -s * 0.74);
+      ctx.lineTo(-s * 0.48, s * 0.08);
+      ctx.lineTo(0, s * 0.08);
+      ctx.lineTo(-s * 0.18, s * 0.74);
+      ctx.lineTo(s * 0.52, -s * 0.1);
+      ctx.lineTo(0, -s * 0.1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      break;
+    }
+    case 'station_dino': {
+      drawDinoEgg(ctx, 0, s * 0.04, size / 72, 1, '#D8F3DC');
+      break;
+    }
+    case 'station_space': {
+      ctx.rotate(-0.45);
+      ctx.fillStyle = '#FFFDF7';
+      roundRectPath(ctx, -s * 0.28, -s * 0.48, s * 0.56, s * 0.9, s * 0.24);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#FF595E';
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.28, -s * 0.26);
+      ctx.lineTo(0, -s * 0.78);
+      ctx.lineTo(s * 0.28, -s * 0.26);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#5AA9E6';
+      ctx.beginPath();
+      ctx.arc(0, 0, s * 0.16, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      break;
+    }
+    case 'station_ice': {
+      ctx.fillStyle = '#E0A458';
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.36, 0);
+      ctx.lineTo(s * 0.36, 0);
+      ctx.lineTo(0, s * 0.78);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#FF9EBB';
+      ctx.beginPath();
+      ctx.arc(0, -s * 0.2, s * 0.38, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#72EFDD';
+      ctx.beginPath();
+      ctx.arc(0, -s * 0.52, s * 0.26, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      break;
+    }
+    case 'station_beach': {
+      drawRubberDuck(ctx, 0, s * 0.08, size / 56, 0);
+      break;
+    }
+  }
 
   ctx.restore();
 }

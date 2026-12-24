@@ -225,3 +225,99 @@ export const RAIL_STATIONS: RailStation[] = [
   { id: 'ice', label: 'Ga Kem Ngọt', cargo: 'Kem Cầu Vồng', x: 245, y: 520, color: '#FF9EBB' },
   { id: 'beach', label: 'Ga Bãi Biển', cargo: 'Vịt Cao Su', x: 1035, y: 520, color: '#FFD166' },
 ];
+
+export interface VehiclePhysicsStats {
+  maxSpeed: number;
+  accel: number;
+  jumpVel: number;
+  mudGrip: number;
+  springStiffness: number;
+  springDamping: number;
+}
+
+export function getVehiclePhysicsStats(cfg: CustomVehicleConfig): VehiclePhysicsStats {
+  let maxSpeed = 355;
+  let accel = 420;
+  let jumpVel = 435;
+  let mudGrip = 0.72;
+  let springStiffness = 185;
+  let springDamping = 14.5;
+
+  if (cfg.body === 'racer') {
+    maxSpeed += 45;
+    accel += 75;
+    springStiffness = 225;
+    springDamping = 16.5;
+  } else if (cfg.body === 'dump') {
+    maxSpeed -= 10;
+    mudGrip += 0.08;
+    springStiffness = 165;
+  } else if (cfg.body === 'police') {
+    maxSpeed += 25;
+    accel += 40;
+  } else if (cfg.body === 'fire') {
+    accel += 20;
+    springStiffness = 175;
+  }
+
+  if (cfg.wheel === 'monster') {
+    mudGrip = 0.92;
+    jumpVel += 45;
+    springStiffness = 155;
+    springDamping = 12;
+  } else if (cfg.wheel === 'gold') {
+    accel += 40;
+    maxSpeed += 15;
+    springStiffness = 210;
+  } else if (cfg.wheel === 'candy') {
+    jumpVel += 22;
+    springDamping = 11.5;
+  }
+
+  if (cfg.roof === 'rocket') {
+    maxSpeed += 25;
+    jumpVel += 35;
+  } else if (cfg.roof === 'propeller') {
+    jumpVel += 18;
+  }
+
+  return { maxSpeed, accel, jumpVel, mudGrip, springStiffness, springDamping };
+}
+
+export interface TwoWheelPose {
+  groundY: number;
+  pitch: number;
+  rearY: number;
+  frontY: number;
+}
+
+export function sampleTwoWheelPose(
+  worldX: number,
+  biomeIdx: number,
+  wheelbase = 66
+): TwoWheelPose {
+  const half = wheelbase * 0.5;
+  const rearY = sampleTerrainY(worldX - half, biomeIdx);
+  const frontY = sampleTerrainY(worldX + half, biomeIdx);
+  return {
+    groundY: (rearY + frontY) * 0.5,
+    pitch: Math.atan2(frontY - rearY, wheelbase),
+    rearY,
+    frontY,
+  };
+}
+
+export function sampleRailCurve(
+  t: number,
+  p0: [number, number],
+  p1: [number, number],
+  p2: [number, number]
+): { x: number; y: number; angle: number } {
+  const c = Math.max(0, Math.min(1, t));
+  const u = 1 - c;
+  const x = u * u * p0[0] + 2 * u * c * p1[0] + c * c * p2[0];
+  const y = u * u * p0[1] + 2 * u * c * p1[1] + c * c * p2[1];
+  const dx = 2 * u * (p1[0] - p0[0]) + 2 * c * (p2[0] - p1[0]);
+  const dy = 2 * u * (p1[1] - p0[1]) + 2 * c * (p2[1] - p1[1]);
+  return { x, y, angle: Math.atan2(dy, dx) };
+}

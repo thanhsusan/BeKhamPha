@@ -2,38 +2,50 @@ import { GameApp, PointerEventData, fillFullBackdrop } from '../engine/appShell'
 import { soundEngine } from '../audio/soundEngine';
 import { narration } from '../audio/narration';
 import { DifficultyLevel, store } from '../state/store';
-import { RAIL_STATIONS, RailStation } from '../data/vehicleWorldData';
+import { RAIL_STATIONS, RailStation, sampleRailCurve } from '../data/vehicleWorldData';
 import {
   FONT_DISPLAY,
   FunnyHatId,
   INK,
+  TownActionIconKey,
   drawCrispText,
+  drawCustomVehicle,
   drawFunnyHat,
   drawRoundedCard,
+  drawTownActionIcon,
   drawTrain,
   roundRectPath,
 } from '../graphics/painter';
+import { drawStarPath } from '../engine/particles';
 
 const TRAIN_HATS: FunnyHatId[] = ['none', 'crown', 'party', 'cowboy', 'propeller', 'chef'];
+
+function stationIcon(id: RailStation['id']): TownActionIconKey {
+  if (id === 'dino') return 'station_dino';
+  if (id === 'space') return 'station_space';
+  if (id === 'ice') return 'station_ice';
+  return 'station_beach';
+}
 
 export class TownRailMode {
   private app!: GameApp;
   private level: DifficultyLevel = 1;
-  private switchTop: 'dino' | 'space' = 'dino'; // left-side junction -> upper left or upper right
-  private switchBot: 'ice' | 'beach' = 'beach'; // bottom junction -> lower left or lower right
+  private switchTop: 'dino' | 'space' = 'dino';
+  private switchBot: 'ice' | 'beach' = 'beach';
   private targetIdx = 1;
   private deliveredCount = 0;
 
-  // Train smoothly moves along track graph: top bar <-> center stem <-> bottom bar
-  private trainPhase: 'toCenter' | 'branch' | 'returning' = 'toCenter';
-  private trainProgress = 0; // 0..1 along current leg
+  private lastBranchTop = true;
+  private trainProgress = 0; // 0 (center depot) -> 1 (station)
+  private returning = false;
+  private currentSpeed = 0;
   private trainX = 640;
   private trainY = 384;
-  private trainDir = 1;
+  private trainAngle = 0;
   private trainHat: FunnyHatId = 'none';
   private turboTimer = 0;
   private gateClosed = false;
-  private miniCarX = 640;
+  private roadCarY = 620;
   private activeStation: RailStation = RAIL_STATIONS[1];
   private celebrateStationId: RailStation['id'] | null = null;
   private celebrateTimer = 0;
@@ -47,6 +59,7 @@ export class TownRailMode {
     this.gateClosed = false;
     this.trainHat = 'none';
     this.turboTimer = 0;
+    this.currentSpeed = 0;
     this.pickNextTarget();
     this.resetTrainLeg();
     if (speakIntro) {
@@ -72,21 +85,24 @@ export class TownRailMode {
   }
 
   private resetTrainLeg(): void {
-    this.trainPhase = 'toCenter';
+    this.returning = false;
     this.trainProgress = 0;
     this.trainX = 640;
     this.trainY = 384;
+    this.trainAngle = 0;
   }
 
-  private getCurrentDestination(): RailStation {
-    // Upper junction (switchTop) & Lower junction (switchBot) controlled cleanly by 2 big levers!
+  private getActiveDestination(): RailStation {
     if (this.lastBranchTop) {
       return RAIL_STATIONS.find((s) => s.id === this.switchTop) ?? RAIL_STATIONS[0];
     }
     return RAIL_STATIONS.find((s) => s.id === this.switchBot) ?? RAIL_STATIONS[3];
   }
 
-  private lastBranchTop = true;
+  private sampleActiveTrack(t: number): { x: number; y: number; angle: number } {
+    const dest = this.getActiveDestination();
+    return sampleRailCurve(t, [640, 384], [640, dest.y], [dest.x, dest.y]);
+  }
 
   update(dt: number): void {
     if (this.turboTimer > 0) this.turboTimer = Math.max(0, this.turboTimer - dt);
@@ -95,69 +111,52 @@ export class TownRailMode {
       if (this.celebrateTimer === 0) this.celebrateStationId = null;
     }
 
-    const baseSpeed = this.level === 1 ? 0.55 : this.level === 2 ? 0.72 : 0.92;
-    const spd = baseSpeed * (this.turboTimer > 0 ? 1.8 : 1);
+    // Smooth momentum & gentle braking near stations or closed crossing gate!
+    const baseMax = this.level === 1 ? 0.34 : this.level === 2 ? 0.44 : 0.56;
+    const maxSpd = baseMax * (this.turboTimer > 0 ? 1.75 : 1);
+    const gateHold = this.gateClosed && !this.lastBranchTop && this.trainProgress > 0.25 && this.trainProgress < 0.55;
+    const endDist = this.returning ? this.trainProgress : 1 - this.trainProgress;
+    const approachSlow = Math.max(0.28, Math.min(1, endDist * 3.5));
+    const targetSpd = gateHold ? 0 : maxSpd * approachSlow;
 
-    // Pause briefly if crossing gate is closed while approaching bottom branch!
-    const gateHold = this.gateClosed && this.trainPhase === 'branch' && !this.lastBranchTop && this.trainProgress < 0.45;
-    if (!gateHold) {
-      this.trainProgress += spd * dt;
-    }
-
-    const dest = this.getCurrentDestination();
+    this.currentSpeed += (targetSpd - this.currentSpeed) * Math.min(1, dt * 4.5);
     const prevX = this.trainX;
 
-    if (this.trainPhase === 'toCenter') {
-      const t = Math.min(1, this.trainProgress);
-      const midY = this.lastBranchTop ? 248 : 520;
-      this.trainX = 640;
-      this.trainY = 384 + (midY - 384) * t;
+    if (!this.returning) {
+      this.trainProgress += this.currentSpeed * dt;
       if (this.trainProgress >= 1) {
-        this.trainPhase = 'branch';
-        this.trainProgress = 0;
-      }
-    } else if (this.trainPhase === 'branch') {
-      const t = Math.min(1, this.trainProgress);
-      this.trainX = 640 + (dest.x - 640) * t;
-      this.trainY = dest.y;
-      if (this.trainProgress >= 1) {
-        this.onArriveStation(dest);
-        this.trainPhase = 'returning';
-        this.trainProgress = 0;
+        this.trainProgress = 1;
+        this.onArriveStation(this.getActiveDestination());
+        this.returning = true;
       }
     } else {
-      const t = Math.min(1, this.trainProgress);
-      if (t < 0.55) {
-        const sub = t / 0.55;
-        this.trainX = dest.x + (640 - dest.x) * sub;
-        this.trainY = dest.y;
-      } else {
-        const sub = (t - 0.55) / 0.45;
-        this.trainX = 640;
-        this.trainY = dest.y + (384 - dest.y) * sub;
-      }
-      if (this.trainProgress >= 1) {
-        this.lastBranchTop = !this.lastBranchTop;
-        this.trainPhase = 'toCenter';
+      this.trainProgress -= this.currentSpeed * dt;
+      if (this.trainProgress <= 0) {
         this.trainProgress = 0;
+        this.lastBranchTop = !this.lastBranchTop;
+        this.returning = false;
       }
     }
 
-    if (Math.abs(this.trainX - prevX) > 0.2) {
-      this.trainDir = this.trainX >= prevX ? 1 : -1;
-    }
+    const pt = this.sampleActiveTrack(this.trainProgress);
+    this.trainX = pt.x;
+    this.trainY = pt.y;
+    const targetAng = this.returning ? pt.angle + Math.PI : pt.angle;
+    this.trainAngle = Math.max(-0.55, Math.min(0.55, Math.sin(targetAng) * 0.42));
 
-    if (Math.random() < (this.turboTimer > 0 ? 0.35 : 0.1)) {
+    if (Math.random() < (this.turboTimer > 0 ? 0.35 : 0.08) && this.currentSpeed > 0.06) {
+      const dir = this.trainX >= prevX ? 1 : -1;
       if (this.trainHat !== 'none' && Math.random() < 0.4) {
-        this.app.particles.burstHearts(this.trainX + 10 * this.trainDir, this.trainY - 38, 1);
+        this.app.particles.burstHearts(this.trainX + 10 * dir, this.trainY - 38, 1);
       } else {
-        this.app.particles.emitSmoke(this.trainX + 10 * this.trainDir, this.trainY - 34);
+        this.app.particles.emitSmoke(this.trainX + 10 * dir, this.trainY - 34);
       }
     }
 
-    // Little road car stops politely when crossing gate is closed!
+    // Little road car smoothly drives along side cross-road unless gate drops!
     if (!this.gateClosed) {
-      this.miniCarX = 640 + Math.sin(performance.now() * 0.0012) * 18;
+      this.roadCarY -= dt * 36;
+      if (this.roadCarY < 470) this.roadCarY = 610;
     }
   }
 
@@ -179,106 +178,163 @@ export class TownRailMode {
   }
 
   render(ctx: CanvasRenderingContext2D, time: number): void {
-    fillFullBackdrop(ctx, '#BDEEDB', '#E7F6D5', '#D6F5D6');
+    fillFullBackdrop(ctx, '#BCEEDB', '#E9F7D8', '#D7F5D8');
 
-    // Objective Header Pill (safe left of Level pill!)
-    drawRoundedCard(ctx, 104, 96, 620, 48, 18, 'rgba(255,253,247,0.96)', this.activeStation.color, 4);
+    // Objective Header Pill with BIG Target Station Icon (clear of Level pill!)
+    drawRoundedCard(ctx, 104, 92, 624, 54, 19, 'rgba(255,253,247,0.96)', this.activeStation.color, 4);
+    drawTownActionIcon(ctx, stationIcon(this.activeStation.id), 140, 119, 36, time);
     drawCrispText(
       ctx,
-      `Đưa tàu tới: ${this.activeStation.label} (${this.activeStation.cargo})`,
-      414,
-      121,
-      { size: 17.5, font: FONT_DISPLAY, color: INK }
+      `Đưa tàu tới: ${this.activeStation.label}`,
+      366,
+      112,
+      { size: 18, font: FONT_DISPLAY, color: INK }
     );
-    drawRoundedCard(ctx, 742, 96, 200, 48, 18, 'rgba(255,253,247,0.95)', INK, 3);
-    drawCrispText(ctx, `★ Giao: ${this.deliveredCount}`, 842, 121, { size: 17, font: FONT_DISPLAY, color: '#2A9D8F' });
+    drawCrispText(ctx, `Chở: ${this.activeStation.cargo}`, 366, 134, {
+      size: 13,
+      font: FONT_DISPLAY,
+      color: '#6D5D52',
+    });
 
-    // Railway wooden sleepers & twin steel rails
-    const drawRailSeg = (x1: number, y1: number, x2: number, y2: number, lit: boolean) => {
+    drawRoundedCard(ctx, 742, 92, 200, 54, 19, 'rgba(255,253,247,0.95)', INK, 3);
+    ctx.save();
+    ctx.translate(776, 119);
+    ctx.fillStyle = '#FFD166';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2;
+    drawStarPath(ctx, 14);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+    drawCrispText(ctx, `Giao: ${this.deliveredCount}`, 862, 120, {
+      size: 18,
+      font: FONT_DISPLAY,
+      color: '#2A9D8F',
+    });
+
+    // Helper for smooth quadratic Bezier track beds & steel rails
+    const drawCurvedRail = (st: RailStation, lit: boolean) => {
       ctx.save();
-      ctx.strokeStyle = lit ? '#FFB703' : '#8D5B32';
-      ctx.lineWidth = lit ? 24 : 20;
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(x1, y1);
-      ctx.lineTo(x2, y2);
+      ctx.moveTo(640, 384);
+      ctx.quadraticCurveTo(640, st.y, st.x, st.y);
+      ctx.strokeStyle = lit ? '#FFB703' : '#8D5B32';
+      ctx.lineWidth = lit ? 26 : 20;
       ctx.stroke();
       ctx.strokeStyle = '#E2E8F0';
       ctx.lineWidth = 6;
-      ctx.beginPath();
-      ctx.moveTo(x1, y1);
-      ctx.lineTo(x2, y2);
       ctx.stroke();
+
+      // Animated route guide dots pulsing along active branch!
+      if (lit) {
+        const pulseT = (time * 0.45) % 1;
+        for (let k = 0; k < 3; k++) {
+          const dtPt = sampleRailCurve((pulseT + k / 3) % 1, [640, 384], [640, st.y], [st.x, st.y]);
+          ctx.fillStyle = '#FFF8B8';
+          ctx.beginPath();
+          ctx.arc(dtPt.x, dtPt.y, 5.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
       ctx.restore();
     };
 
-    // Vertical center trunk + 4 station branches
-    drawRailSeg(640, 248, 640, 520, true);
-    drawRailSeg(640, 248, 245, 248, this.switchTop === 'dino');
-    drawRailSeg(640, 248, 1035, 248, this.switchTop === 'space');
-    drawRailSeg(640, 520, 245, 520, this.switchBot === 'ice');
-    drawRailSeg(640, 520, 1035, 520, this.switchBot === 'beach');
+    for (const st of RAIL_STATIONS) {
+      const lit = (st.y < 384 && this.switchTop === st.id) || (st.y > 384 && this.switchBot === st.id);
+      drawCurvedRail(st, lit);
+    }
 
-    // 4 Themed Stations
+    // Scenic mini road crossing the lower branch + cute road car
+    ctx.fillStyle = '#6F655E';
+    ctx.fillRect(420, 480, 42, 130);
+    if (this.gateClosed) {
+      ctx.fillStyle = '#FF595E';
+      roundRectPath(ctx, 412, 514, 58, 12, 4);
+      ctx.fill();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(422, 514, 10, 12);
+      ctx.fillRect(444, 514, 10, 12);
+    }
+    ctx.save();
+    ctx.translate(441, this.roadCarY);
+    ctx.rotate(-Math.PI * 0.5);
+    drawCustomVehicle(
+      ctx,
+      { body: 'racer', paint: '#5AA9E6', wheel: 'normal', roof: 'none', decal: 'star' },
+      0,
+      0,
+      0.34,
+      time,
+      { wheelSpin: this.gateClosed ? 0 : time * 4, shadowScale: 0.35 }
+    );
+    ctx.restore();
+
+    // 4 Rich Illustrated Stations
     for (const st of RAIL_STATIONS) {
       const isGoal = st.id === this.activeStation.id;
       const bounce = this.celebrateStationId === st.id ? Math.sin(time * 18) * 8 : isGoal ? Math.sin(time * 5) * 4 : 0;
       ctx.save();
       ctx.translate(st.x, st.y + bounce);
-      drawRoundedCard(ctx, -110, -76, 220, 62, 18, st.color, isGoal ? '#E63946' : INK, isGoal ? 6 : 4);
-      drawCrispText(ctx, isGoal ? `★ ${st.label}` : st.label, 0, -52, { size: 17, font: FONT_DISPLAY, color: INK });
-      drawCrispText(ctx, st.cargo, 0, -29, { size: 12.5, font: FONT_DISPLAY, color: '#3B312B' });
+      drawRoundedCard(ctx, -124, -84, 248, 72, 20, st.color, isGoal ? '#E63946' : INK, isGoal ? 6 : 4);
+      drawTownActionIcon(ctx, stationIcon(st.id), -86, -48, 42, time);
+      drawCrispText(ctx, st.label, 22, -56, { size: 17, font: FONT_DISPLAY, color: INK });
+      drawCrispText(ctx, st.cargo, 22, -32, { size: 12.5, font: FONT_DISPLAY, color: '#3B312B' });
+      if (isGoal) {
+        ctx.save();
+        ctx.translate(110, -76);
+        ctx.fillStyle = '#FFD166';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2;
+        drawStarPath(ctx, 14);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
       ctx.restore();
     }
 
-    // 2 Big Interactive Switch Levers (Top & Bottom!)
-    drawRoundedCard(ctx, 562, 182, 156, 44, 16, this.switchTop === 'dino' ? '#6BCB77' : '#5AA9E6', INK, 4);
-    drawCrispText(ctx, this.switchTop === 'dino' ? '⬅ Rẽ TRÁI' : 'Rẽ PHẢI ➡', 640, 205, {
-      size: 16,
+    // Illustrated Junction Switch Levers (Top & Bottom)
+    drawRoundedCard(ctx, 548, 176, 184, 48, 16, this.switchTop === 'dino' ? '#6BCB77' : '#5AA9E6', INK, 4);
+    drawTownActionIcon(ctx, this.switchTop === 'dino' ? 'arrow_left' : 'arrow_right', this.switchTop === 'dino' ? 578 : 702, 200, 24, time);
+    drawCrispText(ctx, this.switchTop === 'dino' ? 'Rẽ TRÁI' : 'Rẽ PHẢI', this.switchTop === 'dino' ? 654 : 626, 201, {
+      size: 16.5,
       font: FONT_DISPLAY,
       color: '#FFFDF7',
     });
 
-    drawRoundedCard(ctx, 562, 550, 156, 44, 16, this.switchBot === 'ice' ? '#FF9EBB' : '#FFD166', INK, 4);
-    drawCrispText(ctx, this.switchBot === 'ice' ? '⬅ Rẽ TRÁI' : 'Rẽ PHẢI ➡', 640, 573, {
-      size: 16,
+    drawRoundedCard(ctx, 548, 548, 184, 48, 16, this.switchBot === 'ice' ? '#FF9EBB' : '#FFD166', INK, 4);
+    drawTownActionIcon(ctx, this.switchBot === 'ice' ? 'arrow_left' : 'arrow_right', this.switchBot === 'ice' ? 578 : 702, 572, 24, time);
+    drawCrispText(ctx, this.switchBot === 'ice' ? 'Rẽ TRÁI' : 'Rẽ PHẢI', this.switchBot === 'ice' ? 654 : 626, 573, {
+      size: 16.5,
       font: FONT_DISPLAY,
       color: INK,
     });
 
-    // Crossing Gate toggle button near bottom right
-    drawRoundedCard(ctx, 540, 626, 200, 54, 18, this.gateClosed ? '#FF595E' : '#6BCB77', INK, 5);
-    drawCrispText(ctx, this.gateClosed ? 'Mở rào chắn' : 'Đóng rào chắn', 640, 654, {
+    // Bottom Illustrated Controls (clear of Bibo!)
+    drawRoundedCard(ctx, 514, 622, 224, 64, 20, this.gateClosed ? '#FF595E' : '#6BCB77', INK, 5);
+    drawTownActionIcon(ctx, this.gateClosed ? 'gate_closed' : 'gate_open', 554, 654, 34, time);
+    drawCrispText(ctx, this.gateClosed ? 'Mở rào chắn' : 'Đóng rào chắn', 648, 655, {
       size: 17,
       font: FONT_DISPLAY,
       color: '#FFFDF7',
     });
 
-    // Express Train Speed & Hat button
-    drawRoundedCard(ctx, 764, 626, 186, 54, 18, '#FFD166', INK, 5);
-    drawCrispText(ctx, 'Tốc hành! 🚂', 857, 654, { size: 17.5, font: FONT_DISPLAY, color: INK });
-
-    // Little road crossing bar visual at (640, 520)
-    if (this.gateClosed) {
-      ctx.fillStyle = '#FF595E';
-      roundRectPath(ctx, 594, 514, 92, 12, 4);
-      ctx.fill();
-      ctx.fillStyle = '#FFFFFF';
-      for (let gx = 602; gx < 680; gx += 22) {
-        ctx.fillRect(gx, 514, 10, 12);
-      }
-      void this.miniCarX;
-    }
+    drawRoundedCard(ctx, 760, 622, 212, 64, 20, '#FFD166', INK, 5);
+    drawTownActionIcon(ctx, 'turbo_train', 798, 654, 30, time);
+    drawCrispText(ctx, 'Tốc hành!', 886, 655, { size: 18, font: FONT_DISPLAY, color: INK });
 
     // Center Depot Hub Badge
-    drawRoundedCard(ctx, 590, 356, 100, 56, 18, '#FFFDF9', INK, 3);
+    drawRoundedCard(ctx, 588, 356, 104, 56, 18, '#FFFDF9', INK, 3);
     drawCrispText(ctx, 'TRẠM', 640, 385, { size: 15, font: FONT_DISPLAY, color: '#6D5D52' });
 
-    // Locomotive gliding smoothly along tracks!
+    // Locomotive gliding smoothly along curved rails with real rotation!
+    const movingLeft = this.trainX < 640 ? !this.returning : this.returning;
     ctx.save();
     ctx.translate(this.trainX, this.trainY);
-    if (this.trainDir < 0) ctx.scale(-1, 1);
-    drawTrain(ctx, 0, -4, 0.92, time);
+    ctx.rotate(this.trainAngle);
+    if (movingLeft) ctx.scale(-1, 1);
+    drawTrain(ctx, 0, -4, 0.94, time);
     if (this.trainHat !== 'none') {
       drawFunnyHat(ctx, this.trainHat, 14, -44, 0.78, time);
     }
@@ -286,33 +342,29 @@ export class TownRailMode {
   }
 
   onPointerDown(ev: PointerEventData): void {
-    // Top junction switch
-    if (ev.x >= 554 && ev.x <= 726 && ev.y >= 176 && ev.y <= 232) {
+    if (ev.x >= 540 && ev.x <= 740 && ev.y >= 170 && ev.y <= 232) {
       this.switchTop = this.switchTop === 'dino' ? 'space' : 'dino';
       soundEngine.playWoodClack(0.85, 1.15);
-      this.app.particles.burstStars(640, 204, 6);
+      this.app.particles.burstStars(640, 200, 6);
       return;
     }
 
-    // Bottom junction switch
-    if (ev.x >= 554 && ev.x <= 726 && ev.y >= 544 && ev.y <= 600) {
+    if (ev.x >= 540 && ev.x <= 740 && ev.y >= 542 && ev.y <= 604) {
       this.switchBot = this.switchBot === 'ice' ? 'beach' : 'ice';
       soundEngine.playWoodClack(0.85, 1.0);
       this.app.particles.burstStars(640, 572, 6);
       return;
     }
 
-    // Crossing Gate toggle
-    if (ev.x >= 540 && ev.x <= 740 && ev.y >= 624 && ev.y <= 684) {
+    if (ev.x >= 514 && ev.x <= 738 && ev.y >= 620 && ev.y <= 690) {
       this.gateClosed = !this.gateClosed;
       soundEngine.playPop(this.gateClosed ? 0.85 : 1.25);
       return;
     }
 
-    // Express Train button OR tap train directly!
     if (
-      (ev.x >= 764 && ev.x <= 950 && ev.y >= 624 && ev.y <= 684) ||
-      Math.hypot(ev.x - this.trainX, ev.y - this.trainY) <= 68
+      (ev.x >= 760 && ev.x <= 972 && ev.y >= 620 && ev.y <= 690) ||
+      Math.hypot(ev.x - this.trainX, ev.y - this.trainY) <= 70
     ) {
       this.turboTimer = 2.6;
       this.trainHat = TRAIN_HATS[(TRAIN_HATS.indexOf(this.trainHat) + 1) % TRAIN_HATS.length];
