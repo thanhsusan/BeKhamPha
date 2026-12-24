@@ -63,7 +63,10 @@ export class TownRailMode {
     this.pickNextTarget();
     this.resetTrainLeg();
     if (speakIntro) {
-      narration.speak(`Gạt cần đưa tàu tới ${this.activeStation.label} nha!`, { priority: 'intro' });
+      narration.speak('Gạt cần chuyển ray đưa tàu về đúng nhà ga nha!', {
+        clipId: 'town_rail_intro',
+        priority: 'intro',
+      });
     }
   }
 
@@ -76,7 +79,7 @@ export class TownRailMode {
   }
 
   getRepeatInstruction(): string {
-    return `Gạt cần chuyển ray trên hoặc dưới để đoàn tàu chở ${this.activeStation.cargo} tới ${this.activeStation.label} nha!`;
+    return 'Gạt cần chuyển ray đưa tàu về đúng nhà ga nha!';
   }
 
   private pickNextTarget(): void {

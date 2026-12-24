@@ -73,7 +73,11 @@ export class LogicBuilderScene implements Scene {
     this.app = app;
     this.fossilGame.attach(app);
     this.level = store.getWorldLevel('logic');
-    this.switchMode('puzzle', true);
+    this.switchMode('puzzle', false);
+    narration.speak('Xưởng Tư Duy nè! Ghép các khối gỗ vô đúng khung hình nha!', {
+      clipId: 'logic_world_intro',
+      priority: 'intro',
+    });
   }
 
   onLevelChange(level: DifficultyLevel): void {
@@ -97,14 +101,21 @@ export class LogicBuilderScene implements Scene {
       return this.fossilGame.getRepeatInstruction();
     }
     if (this.mode === 'puzzle') {
-      return 'Hãy ghép các khối gỗ vào khung hình để tạo thành đồ chơi nhé!';
+      return 'Ghép hình gỗ vô khung nha!';
     }
     if (this.mode === 'tower') {
-      return 'Xưởng tháp gỗ! Bấm thêm khối gỗ để xây tháp cao rồi kéo quả cầu phá tháp nhé!';
+      return 'Xây tháp gỗ cao rồi phá nha!';
     }
     return this.subLogic === 'pattern'
-      ? 'Đoàn tàu quy luật! Con xem toa tàu cuối cùng cần đặt hình nào nhé!'
-      : 'Bé hãy kéo các món vào đúng giỏ Bầu trời, Đường phố hoặc Dưới nước nhé!';
+      ? 'Toa cuối đặt hình nào nè?'
+      : 'Phân loại vô đúng giỏ nha!';
+  }
+
+  getRepeatClipId(): string {
+    if (this.mode === 'memory') return 'fossil_dig_intro';
+    if (this.mode === 'puzzle') return 'logic_puzzle_intro';
+    if (this.mode === 'tower') return 'logic_tower_intro';
+    return this.subLogic === 'pattern' ? 'logic_pattern_intro' : 'logic_sort_intro';
   }
 
   private getBlueprint(): PuzzleBlueprint {
@@ -1228,7 +1239,7 @@ export class LogicBuilderScene implements Scene {
         const bx = 104 + i * 218;
         if (ev.x >= bx && ev.x <= bx + 206) {
           soundEngine.playPop();
-          this.switchMode(ids[i]);
+          this.switchMode(ids[i], true);
           return;
         }
       }
@@ -1287,12 +1298,12 @@ export class LogicBuilderScene implements Scene {
     if (ev.y >= 106 && ev.y <= 160) {
       if (ev.x >= 408 && ev.x <= 630) {
         soundEngine.playPop();
-        this.setupPatternOrSort('pattern');
+        this.setupPatternOrSort('pattern', true);
         return;
       }
       if (ev.x >= 650 && ev.x <= 872) {
         soundEngine.playPop();
-        this.setupPatternOrSort('sort');
+        this.setupPatternOrSort('sort', true);
         return;
       }
     }

@@ -9,7 +9,34 @@ export interface VoiceClipSpec {
 
 const CORE_PROMPTS: VoiceClipSpec[] = [
   { id: 'home_welcome', text: 'Chào con nha! Mình chơi chút xíu hông?' },
+  { id: 'home_repeat', text: 'Chạm vô hòn đảo con thích để chơi nha!' },
   { id: 'home_sun', text: 'Ông mặt trời chào con nè!' },
+
+  { id: 'town_world_intro', text: 'Thành phố Xe cộ nè! Giữ nút chạy để lái xe vượt đồi nha!' },
+  { id: 'town_drive_intro', text: 'Giữ nút chạy để lái xe, bấm nhảy qua dốc nha!' },
+  { id: 'town_garage_intro', text: 'Chọn kiểu xe, màu sơn, bánh xe rồi bấm lái ra đường nha!' },
+  { id: 'town_rescue_fire', text: 'Chạm giữ ngọn lửa để xịt nước cứu mèo con nha!' },
+  { id: 'town_rescue_airlift', text: 'Kéo trực thăng cẩu đồ chơi về bãi đáp chữ H nha!' },
+  { id: 'town_rescue_wash', text: 'Chà bọt biển lên vết bùn rửa xe sạch bóng nha!' },
+  { id: 'town_rail_intro', text: 'Gạt cần chuyển ray đưa tàu về đúng nhà ga nha!' },
+
+  { id: 'dino_world_intro', text: 'Thung lũng Khủng long nè! Chạm đồ ăn cho khủng long ăn lớn nhanh nha!' },
+  { id: 'dino_nursery_intro', text: 'Chạm hoặc kéo đồ ăn cho khủng long ăn, rồi đội nón tắm bọt nha!' },
+  { id: 'dino_adventure_intro', text: 'Giữ nút chạy và bấm nhảy để cứu trứng vàng về tổ nha!' },
+  { id: 'fossil_dig_intro', text: 'Chà tay quét cát rồi chạm lật tìm hai thẻ giống nhau nha!' },
+  { id: 'dino_clinic_intro', text: 'Chọn dụng cụ bên phải chạm vô bạn khủng long để khám bệnh nha!' },
+
+  { id: 'letters_world_intro', text: 'Vườn Chữ Cái nè! Chạm hoặc kéo đúng bánh chữ cho Măm Măm ăn nha!' },
+  { id: 'letters_monster_intro', text: 'Chạm hoặc kéo đúng bánh chữ vô miệng quái vật Măm Măm nha!' },
+  { id: 'letters_catch_intro', text: 'Chạm dù hoặc kéo khinh khí cầu bắt đúng chữ nha!' },
+  { id: 'letters_train_intro', text: 'Chạm hoặc kéo thùng chữ xếp lên toa tàu để ghép từ nha!' },
+
+  { id: 'math_world_intro', text: 'Xưởng Toán Vui nè! Chạm đếm đồ chơi rồi chọn số đúng nha!' },
+  { id: 'logic_world_intro', text: 'Xưởng Tư Duy nè! Ghép các khối gỗ vô đúng khung hình nha!' },
+  { id: 'family_world_intro', text: 'Ngôi nhà Gia đình nè! Kéo rau củ vô nồi nấu canh nha!' },
+  { id: 'family_cook_stir', text: 'Chạm khuấy nồi canh cho chín thơm nha!' },
+  { id: 'family_cook_serve', text: 'Chạm vô Ông, Bà, Ba, Má để múc canh mời cả nhà nha!' },
+  { id: 'family_bonding_intro', text: 'Đọc thẻ yêu thương rồi ôm Ba Má thật chặt nha!' },
 
   { id: 'town_intro', text: 'Thành phố Xe cộ nè!' },
   { id: 'town_night', text: 'Trời tối rồi, bật đèn xe nha!' },

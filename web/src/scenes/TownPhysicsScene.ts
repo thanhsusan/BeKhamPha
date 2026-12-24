@@ -1,5 +1,6 @@
 import { GameApp, PointerEventData, Scene } from '../engine/appShell';
 import { soundEngine } from '../audio/soundEngine';
+import { narration } from '../audio/narration';
 import { DifficultyLevel, store } from '../state/store';
 import { CustomVehicleConfig, DEFAULT_CUSTOM_VEHICLE } from '../data/vehicleWorldData';
 import { drawModeTab } from '../graphics/painter';
@@ -32,7 +33,11 @@ export class TownPhysicsScene implements Scene {
   enter(app: GameApp): void {
     this.app = app;
     this.level = store.getWorldLevel('town');
-    this.switchMode('drive', true);
+    this.switchMode('drive', false);
+    narration.speak('Thành phố Xe cộ nè! Giữ nút chạy để lái xe vượt đồi nha!', {
+      clipId: 'town_world_intro',
+      priority: 'intro',
+    });
   }
 
   onLevelChange(level: DifficultyLevel): void {
@@ -54,6 +59,13 @@ export class TownPhysicsScene implements Scene {
     if (this.mode === 'garage') return this.garageMode.getRepeatInstruction();
     if (this.mode === 'rescue') return this.rescueMode.getRepeatInstruction();
     return this.railMode.getRepeatInstruction();
+  }
+
+  getRepeatClipId(): string {
+    if (this.mode === 'drive') return 'town_drive_intro';
+    if (this.mode === 'garage') return 'town_garage_intro';
+    if (this.mode === 'rescue') return this.rescueMode.getRepeatClipId();
+    return 'town_rail_intro';
   }
 
   private switchMode(next: TownMode, speakIntro = false): void {

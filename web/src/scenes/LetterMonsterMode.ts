@@ -94,8 +94,7 @@ export class LetterMonsterMode {
   }
 
   getRepeatInstruction(): string {
-    const entry = VIETNAMESE_LETTERS[this.getSelectedIdx()];
-    return `Cho quái vật Măm Măm ăn bánh ${entry.spokenName} nha!`;
+    return 'Chạm hoặc kéo đúng bánh chữ vô miệng quái vật Măm Măm nha!';
   }
 
   private clearTimers(): void {
@@ -127,9 +126,8 @@ export class LetterMonsterMode {
     this.artBounce = 18;
 
     if (speakPrompt) {
-      const entry = VIETNAMESE_LETTERS[safeIdx];
-      narration.speak(`Tìm bánh ${entry.spokenName} cho Măm Măm nha!`, {
-        clipId: `letter_${safeIdx}`,
+      narration.speak('Chạm hoặc kéo đúng bánh chữ vô miệng quái vật Măm Măm nha!', {
+        clipId: 'letters_monster_intro',
         priority: 'intro',
       });
     }

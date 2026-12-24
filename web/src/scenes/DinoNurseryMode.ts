@@ -120,7 +120,8 @@ export class DinoNurseryMode {
     this.tossingFoods = [];
     if (speakIntro) {
       soundEngine.playDinoRoar();
-      narration.speak('Chăm sóc bạn khủng long, cho ăn đúng món và đi phiêu lưu nha!', {
+      narration.speak('Chạm hoặc kéo đồ ăn cho khủng long ăn, rồi đội nón tắm bọt nha!', {
+        clipId: 'dino_nursery_intro',
         priority: 'intro',
       });
     }
@@ -138,12 +139,7 @@ export class DinoNurseryMode {
   }
 
   getRepeatInstruction(): string {
-    const spec = getDinoSpecies(this.getPartner().species);
-    const food = getDinoFood(this.cravingFood);
-    if (!this.isHatched(spec.id)) {
-      return `Chạm 3 cái vào quả trứng để ấp bạn ${spec.shortName} nha!`;
-    }
-    return `Cho bạn ${spec.shortName} ăn ${this.cravingTarget} món ${food.label} để lớn nhanh nha!`;
+    return 'Chạm hoặc kéo đồ ăn cho khủng long ăn, rồi đội nón tắm bọt nha!';
   }
 
   private clearTimers(): void {

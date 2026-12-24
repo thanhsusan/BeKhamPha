@@ -68,12 +68,7 @@ export class DinoClinicMode {
   }
 
   getRepeatInstruction(): string {
-    if (this.showFactCard) {
-      return getDinoSpecies(this.speciesId).factSpeech;
-    }
-    const first = this.ailments[0];
-    if (first) return CLINIC_AILMENTS[first].symptomText;
-    return 'Chọn dụng cụ bác sĩ bên phải để khám cho bạn khủng long nha!';
+    return 'Chọn dụng cụ bên phải chạm vô bạn khủng long để khám bệnh nha!';
   }
 
   private clearTimers(): void {
@@ -106,13 +101,10 @@ export class DinoClinicMode {
     this.patientWobble = 0;
 
     if (speakIntro) {
-      const first = this.ailments[0];
-      narration.speak(
-        first
-          ? `Bạn ${sp.shortName} tới khám nè! ${CLINIC_AILMENTS[first].symptomText}`
-          : `Khám bệnh cho bạn ${sp.shortName} nha!`,
-        { priority: 'intro' }
-      );
+      narration.speak('Chọn dụng cụ bên phải chạm vô bạn khủng long để khám bệnh nha!', {
+        clipId: 'dino_clinic_intro',
+        priority: 'intro',
+      });
     }
   }
 

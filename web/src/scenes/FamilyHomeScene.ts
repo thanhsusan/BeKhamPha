@@ -94,7 +94,11 @@ export class FamilyHomeScene implements Scene {
   enter(app: GameApp): void {
     this.app = app;
     this.level = store.getWorldLevel('family');
-    this.switchMode('cook', true);
+    this.switchMode('cook', false);
+    narration.speak('Ngôi nhà Gia đình nè! Kéo rau củ vô nồi nấu canh nha!', {
+      clipId: 'family_world_intro',
+      priority: 'intro',
+    });
   }
 
   onLevelChange(level: DifficultyLevel): void {
@@ -109,19 +113,34 @@ export class FamilyHomeScene implements Scene {
 
   getRepeatInstruction(): string {
     if (this.mode === 'cook') {
-      if (this.cookPhase === 'add') return 'Kéo rau củ vào nồi canh nha!';
-      if (this.cookPhase === 'stir') return 'Chạm khuấy nồi canh cho thơm nha!';
-      return 'Chạm vào Ông, Bà, Ba, Má để múc canh mời cả nhà nha!';
+      if (this.cookPhase === 'add') return 'Kéo rau củ vô nồi canh nha!';
+      if (this.cookPhase === 'stir') return 'Chạm khuấy nồi canh cho chín thơm nha!';
+      return 'Chạm vô Ông, Bà, Ba, Má để múc canh mời cả nhà nha!';
     }
     if (this.mode === 'chores') {
-      if (this.choreSub === 'flower') return 'Chạm giữ từng chậu hoa để tưới nước cho nở rực rỡ nha!';
-      if (this.choreSub === 'toys') return 'Kéo đồ chơi cất gọn vô thùng nha!';
-      return 'Chạm từng người để rót ly nước mát mời nhé!';
+      if (this.choreSub === 'flower') return 'Giữ bình tưới hoa cho Má nha!';
+      if (this.choreSub === 'toys') return 'Cất đồ chơi vô thùng nha con!';
+      return 'Mời Ba Má uống nước mát ạ!';
     }
     if (this.mode === 'emotions') {
-      return 'Góc Cảm Xúc! Ôm Gấu, đắp chăn hoặc tập thở cánh sen bình tĩnh nha!';
+      return 'Hôm nay con thấy sao nè?';
     }
-    return BONDING_CARDS[this.bondingIdx % BONDING_CARDS.length].prompt;
+    return 'Đọc thẻ yêu thương rồi ôm Ba Má thật chặt nha!';
+  }
+
+  getRepeatClipId(): string {
+    if (this.mode === 'cook') {
+      if (this.cookPhase === 'add') return 'family_cook_intro';
+      if (this.cookPhase === 'stir') return 'family_cook_stir';
+      return 'family_cook_serve';
+    }
+    if (this.mode === 'chores') {
+      if (this.choreSub === 'flower') return 'family_chores_flower';
+      if (this.choreSub === 'toys') return 'family_chores_toys';
+      return 'family_chores_water';
+    }
+    if (this.mode === 'emotions') return 'family_emotions_intro';
+    return 'family_bonding_intro';
   }
 
   private switchMode(next: FamilyMode, isInitial = false): void {
@@ -154,9 +173,14 @@ export class FamilyHomeScene implements Scene {
     } else {
       this.bondingFlipTimer = 0;
       this.bondingPartyTimer = 0;
-      const idx = this.bondingIdx % BONDING_CARDS.length;
-      const card = BONDING_CARDS[idx];
-      void narration.speakSlotOrFallback('hello_family', card.prompt, `bonding_${idx}`, 'intro');
+      if (isInitial) {
+        void narration.speakSlotOrFallback(
+          'hello_family',
+          'Đọc thẻ yêu thương rồi ôm Ba Má thật chặt nha!',
+          'family_bonding_intro',
+          'intro'
+        );
+      }
     }
   }
 
@@ -346,7 +370,10 @@ export class FamilyHomeScene implements Scene {
             if (readyToStir && (this.level === 3 || this.ingredients.length === 0)) {
               this.cookPhase = 'stir';
               this.stirProgress = 0;
-              narration.speak('Khuấy nồi canh cho thơm nha!', { priority: 'essential' });
+              narration.speak('Chạm khuấy nồi canh cho chín thơm nha!', {
+                clipId: 'family_cook_stir',
+                priority: 'essential',
+              });
             }
           }
         }
@@ -1210,7 +1237,7 @@ export class FamilyHomeScene implements Scene {
         const bx = 104 + i * 218;
         if (ev.x >= bx && ev.x <= bx + 206) {
           soundEngine.playPop();
-          this.switchMode(ids[i]);
+          this.switchMode(ids[i], true);
           return;
         }
       }

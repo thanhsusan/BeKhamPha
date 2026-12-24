@@ -79,7 +79,11 @@ export class MathWorkshopScene implements Scene {
   enter(app: GameApp): void {
     this.app = app;
     this.level = store.getWorldLevel('math');
-    this.switchMode('count', true);
+    this.switchMode('count', false);
+    narration.speak('Xưởng Toán Vui nè! Chạm đếm đồ chơi rồi chọn số đúng nha!', {
+      clipId: 'math_world_intro',
+      priority: 'intro',
+    });
   }
 
   onLevelChange(level: DifficultyLevel): void {
@@ -94,17 +98,24 @@ export class MathWorkshopScene implements Scene {
 
   getRepeatInstruction(): string {
     if (this.mode === 'count') {
-      return 'Hãy chạm vào từng đồ chơi để đếm rồi chọn số đúng ở dưới nhé!';
+      return 'Chạm đếm đồ chơi rồi chọn số nha!';
     }
     if (this.mode === 'balance') {
-      return 'Kéo các quả cân gỗ sang bên phải sao cho chiếc cân thăng bằng nhé!';
+      return 'Kéo quả cân cho thăng bằng nha!';
     }
     if (this.mode === 'addsub') {
       return this.addSubTask.op === '+'
-        ? 'Cùng chạm đếm xem có tất cả bao nhiêu chiếc xe nhé!'
-        : 'Chạm nổ bóng bay và đếm xem còn lại mấy quả nhé!';
+        ? 'Đếm hết có mấy chiếc xe nè?'
+        : 'Chạm bể bóng bay rồi đếm nha!';
     }
-    return 'Bên nào nhiều ngôi sao hơn? Bé chọn dấu cho bạn cá sấu ăn nha!';
+    return 'Bên nào nhiều sao hơn nè?';
+  }
+
+  getRepeatClipId(): string {
+    if (this.mode === 'count') return 'math_count_intro';
+    if (this.mode === 'balance') return 'math_balance_intro';
+    if (this.mode === 'addsub') return this.addSubTask.op === '+' ? 'math_add_intro' : 'math_sub_intro';
+    return 'math_compare_intro';
   }
 
   private switchMode(next: MathMode, isInitial = false): void {
@@ -960,7 +971,7 @@ export class MathWorkshopScene implements Scene {
         const bx = 104 + i * 218;
         if (ev.x >= bx && ev.x <= bx + 206) {
           soundEngine.playPop();
-          this.switchMode(ids[i]);
+          this.switchMode(ids[i], true);
           return;
         }
       }

@@ -41,6 +41,7 @@ export interface Scene {
   onPointerUp(ev: PointerEventData): void;
   onLevelChange?: (level: DifficultyLevel) => void;
   getRepeatInstruction(): string;
+  getRepeatClipId?: () => string | undefined;
 }
 
 export interface VisibleWorldBounds {
@@ -376,7 +377,8 @@ export class GameApp {
         const msg =
           this.currentScene?.getRepeatInstruction() ??
           'Chào {name}! Chạm vào đồ chơi để khám phá nha!';
-        narration.speak(msg, { interrupt: true, priority: 'essential' });
+        const clipId = this.currentScene?.getRepeatClipId?.();
+        narration.speak(msg, { clipId, interrupt: true, priority: 'essential' });
         return;
       }
 

@@ -140,7 +140,11 @@ export class HomeHubScene implements Scene {
   exit(): void {}
 
   getRepeatInstruction(): string {
-    return 'Chào {name}! Chạm vào hòn đảo để chơi nha!';
+    return 'Chạm vô hòn đảo con thích để chơi nha!';
+  }
+
+  getRepeatClipId(): string {
+    return 'home_repeat';
   }
 
   update(dt: number): void {

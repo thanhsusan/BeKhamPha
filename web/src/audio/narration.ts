@@ -106,9 +106,10 @@ class NarrationController {
 
   private clearBubbleLater(ms: number): void {
     if (this.bubbleTimer !== null) {
-      window.clearTimeout(this.bubbleTimer);
+      if (typeof window !== 'undefined') window.clearTimeout(this.bubbleTimer);
       this.bubbleTimer = null;
     }
+    if (typeof window === 'undefined') return;
     this.bubbleTimer = window.setTimeout(() => {
       this.speaking = false;
       this.currentText = '';
@@ -231,13 +232,8 @@ class NarrationController {
     const priority = opts?.priority ?? 'essential';
     const st = store.getState();
 
-    // Respect minimal chatter setting so the bot talks less often!
+    // Respect minimal chatter setting so filler chatter stays quiet, while intros always play!
     if (st.voiceChatter === 'minimal' && priority === 'chatter') {
-      // Quiet mode: no bot chatter; just show tiny non-intrusive subtitle briefly? Skip speech completely!
-      return;
-    }
-    if (st.voiceChatter === 'minimal' && priority === 'intro') {
-      // Skip long auto-intros when entering scenes or switching tabs
       return;
     }
 
@@ -252,7 +248,7 @@ class NarrationController {
 
     this.currentText = text;
     if (this.bubbleTimer !== null) {
-      window.clearTimeout(this.bubbleTimer);
+      if (typeof window !== 'undefined') window.clearTimeout(this.bubbleTimer);
       this.bubbleTimer = null;
     }
 
@@ -289,7 +285,10 @@ class NarrationController {
     }
 
     // Priority 2: Native Android TTS ONLY when verified Vietnamese voice is installed
-    const bridge = (window as unknown as { AndroidBridge?: AndroidBridgeTts }).AndroidBridge;
+    const bridge =
+      typeof window !== 'undefined'
+        ? (window as unknown as { AndroidBridge?: AndroidBridgeTts }).AndroidBridge
+        : undefined;
     if (bridge?.speak && this.androidHasVietnameseTts(bridge)) {
       this.speaking = true;
       musicEngine.setDuck(true);
@@ -358,7 +357,10 @@ class NarrationController {
         // ignore
       }
     }
-    const bridge = (window as unknown as { AndroidBridge?: AndroidBridgeTts }).AndroidBridge;
+    const bridge =
+      typeof window !== 'undefined'
+        ? (window as unknown as { AndroidBridge?: AndroidBridgeTts }).AndroidBridge
+        : undefined;
     if (bridge?.stopSpeak) {
       bridge.stopSpeak();
     } else if (typeof window !== 'undefined' && 'speechSynthesis' in window) {

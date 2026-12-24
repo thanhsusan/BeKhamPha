@@ -71,9 +71,7 @@ export class LetterTraceMode {
   }
 
   getRepeatInstruction(): string {
-    const entry = VIETNAMESE_LETTERS[this.getSelectedIdx()];
-    if (this.complete) return 'Giỏi lắm! Chạm bảng để dán sticker hoặc qua chữ mới nha!';
-    return `Kéo nhân vật đi theo nét đứt để viết ${entry.spokenName} nha!`;
+    return 'Kéo xe chạy theo nét đứt nha!';
   }
 
   private loadLetter(idx: number, speakPrompt = false): void {

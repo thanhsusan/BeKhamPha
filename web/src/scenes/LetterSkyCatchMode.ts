@@ -70,12 +70,7 @@ export class LetterSkyCatchMode {
   }
 
   getRepeatInstruction(): string {
-    const idx = this.getSelectedIdx();
-    const entry = VIETNAMESE_LETTERS[idx];
-    if (this.level === 3) {
-      return `Chữ đầu tiên của từ ${entry.word} là chữ gì nhỉ? Bắt dù ngay nha!`;
-    }
-    return `Điều khiển khinh khí cầu bắt đủ ${this.goalCount} dù ${entry.spokenName} nha!`;
+    return 'Chạm dù hoặc kéo khinh khí cầu bắt đúng chữ nha!';
   }
 
   private setupRound(targetIdx: number, speakIntro = false): void {
@@ -101,13 +96,10 @@ export class LetterSkyCatchMode {
     });
 
     if (speakIntro) {
-      const entry = VIETNAMESE_LETTERS[safeIdx];
-      narration.speak(
-        this.level === 3
-          ? `Tìm chữ đầu của ${entry.word} nha!`
-          : `Bắt dù ${entry.spokenName} cùng khinh khí cầu nha!`,
-        { clipId: `letter_${safeIdx}`, priority: 'intro' }
-      );
+      narration.speak('Chạm dù hoặc kéo khinh khí cầu bắt đúng chữ nha!', {
+        clipId: 'letters_catch_intro',
+        priority: 'intro',
+      });
     }
   }
 

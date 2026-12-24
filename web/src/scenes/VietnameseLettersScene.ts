@@ -1,5 +1,6 @@
 import { GameApp, PointerEventData, Scene } from '../engine/appShell';
 import { soundEngine } from '../audio/soundEngine';
+import { narration } from '../audio/narration';
 import { DifficultyLevel, store } from '../state/store';
 import { drawModeTab } from '../graphics/painter';
 import { LetterMonsterMode } from './LetterMonsterMode';
@@ -44,7 +45,11 @@ export class VietnameseLettersScene implements Scene {
   enter(app: GameApp): void {
     this.app = app;
     this.level = store.getWorldLevel('letters');
-    this.switchMode('monster', true);
+    this.switchMode('monster', false);
+    narration.speak('Vườn Chữ Cái nè! Chạm hoặc kéo đúng bánh chữ cho Măm Măm ăn nha!', {
+      clipId: 'letters_world_intro',
+      priority: 'intro',
+    });
   }
 
   onLevelChange(level: DifficultyLevel): void {
@@ -66,6 +71,13 @@ export class VietnameseLettersScene implements Scene {
     if (this.mode === 'trace') return this.traceMode.getRepeatInstruction();
     if (this.mode === 'catch') return this.catchMode.getRepeatInstruction();
     return this.trainMode.getRepeatInstruction();
+  }
+
+  getRepeatClipId(): string {
+    if (this.mode === 'monster') return 'letters_monster_intro';
+    if (this.mode === 'trace') return 'letters_trace_intro';
+    if (this.mode === 'catch') return 'letters_catch_intro';
+    return 'letters_train_intro';
   }
 
   private switchMode(next: LetterMode, speakIntro = false): void {

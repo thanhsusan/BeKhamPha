@@ -111,9 +111,15 @@ export class TownRescueMode {
   }
 
   getRepeatInstruction(): string {
-    if (this.mission === 'fire') return 'Chạm giữ vào ngọn lửa để xe cứu hỏa bắn tia nước cứu Mèo Ngầu nha!';
-    if (this.mission === 'airlift') return 'Kéo trực thăng cẩu đồ chơi về bãi đáp chữ H bên phải nha!';
-    return 'Chà bọt biển lên vết bùn để rửa xe sạch bóng nhé!';
+    if (this.mission === 'fire') return 'Chạm giữ ngọn lửa để xịt nước cứu mèo con nha!';
+    if (this.mission === 'airlift') return 'Kéo trực thăng cẩu đồ chơi về bãi đáp chữ H nha!';
+    return 'Chà bọt biển lên vết bùn rửa xe sạch bóng nha!';
+  }
+
+  getRepeatClipId(): string {
+    if (this.mission === 'fire') return 'town_rescue_fire';
+    if (this.mission === 'airlift') return 'town_rescue_airlift';
+    return 'town_rescue_wash';
   }
 
   private setupMission(next: RescueMission, speakIntro = false): void {
@@ -137,7 +143,10 @@ export class TownRescueMode {
       this.fires = slots.slice(0, count).map(([x, y]) => ({ x, y, hp: 100, maxHp: 100 }));
       this.catY = 120;
       if (speakIntro) {
-        narration.speak('Có cháy kìa! Chạm ngọn lửa xịt nước cứu Mèo Ngầu nha!', { priority: 'intro' });
+        narration.speak('Chạm giữ ngọn lửa để xịt nước cứu mèo con nha!', {
+          clipId: 'town_rescue_fire',
+          priority: 'intro',
+        });
       }
     } else if (next === 'airlift') {
       this.chopperX = 360;
@@ -167,7 +176,10 @@ export class TownRescueMode {
         color: it.color,
       }));
       if (speakIntro) {
-        narration.speak('Kéo trực thăng cẩu đồ chơi về bãi đáp chữ H nha!', { priority: 'intro' });
+        narration.speak('Kéo trực thăng cẩu đồ chơi về bãi đáp chữ H nha!', {
+          clipId: 'town_rescue_airlift',
+          priority: 'intro',
+        });
       }
     } else {
       const count = this.level === 1 ? 8 : this.level === 2 ? 10 : 12;
@@ -178,7 +190,10 @@ export class TownRescueMode {
         clean: false,
       }));
       if (speakIntro) {
-        narration.speak('Xe tải dính bùn quá! Chà bọt biển rửa sạch bóng nha!', { priority: 'intro' });
+        narration.speak('Chà bọt biển lên vết bùn rửa xe sạch bóng nha!', {
+          clipId: 'town_rescue_wash',
+          priority: 'intro',
+        });
       }
     }
   }

@@ -1,5 +1,6 @@
 import { GameApp, PointerEventData, Scene } from '../engine/appShell';
 import { soundEngine } from '../audio/soundEngine';
+import { narration } from '../audio/narration';
 import { DifficultyLevel, store } from '../state/store';
 import { DEFAULT_DINO_PARTNER, DinoPartnerState } from '../data/dinoWorldData';
 import { drawModeTab } from '../graphics/painter';
@@ -33,7 +34,11 @@ export class DinoValleyScene implements Scene {
     this.app = app;
     this.level = store.getWorldLevel('dino');
     this.fossilGame.attach(app);
-    this.switchMode('nursery', true);
+    this.switchMode('nursery', false);
+    narration.speak('Thung lũng Khủng long nè! Chạm đồ ăn cho khủng long ăn lớn nhanh nha!', {
+      clipId: 'dino_world_intro',
+      priority: 'intro',
+    });
   }
 
   onLevelChange(level: DifficultyLevel): void {
@@ -56,6 +61,13 @@ export class DinoValleyScene implements Scene {
     if (this.mode === 'adventure') return this.adventureMode.getRepeatInstruction();
     if (this.mode === 'dig') return this.fossilGame.getRepeatInstruction();
     return this.clinicMode.getRepeatInstruction();
+  }
+
+  getRepeatClipId(): string {
+    if (this.mode === 'nursery') return 'dino_nursery_intro';
+    if (this.mode === 'adventure') return 'dino_adventure_intro';
+    if (this.mode === 'dig') return 'fossil_dig_intro';
+    return 'dino_clinic_intro';
   }
 
   private switchMode(next: DinoMode, speakIntro = false): void {

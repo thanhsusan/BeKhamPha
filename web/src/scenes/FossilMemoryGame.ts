@@ -110,8 +110,7 @@ export class FossilMemoryGame {
   }
 
   getRepeatInstruction(): string {
-    const cfg = getFossilStage(this.stageId);
-    return `Cấp ${cfg.id} ${cfg.title}: quét cát đào thẻ rồi chạm lật tìm ${cfg.pairCount} cặp giống nhau nha!`;
+    return 'Chà tay quét cát rồi chạm lật tìm hai thẻ giống nhau nha!';
   }
 
   private clearTimers(): void {
@@ -160,7 +159,8 @@ export class FossilMemoryGame {
 
     if (speakIntro && this.app) {
       soundEngine.playBrushSand();
-      narration.speak(`Cấp ${cfg.id}: ${cfg.title}! Chà cát rồi lật thẻ nha!`, {
+      narration.speak('Chà tay quét cát rồi chạm lật tìm hai thẻ giống nhau nha!', {
+        clipId: 'fossil_dig_intro',
         priority: 'intro',
       });
     }

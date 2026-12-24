@@ -13,6 +13,7 @@ import {
 import { BONDING_CARDS, EMOTION_CARDS } from '../data/familyData';
 import { VOICE_CATALOG } from '../audio/voiceCatalog';
 import { VOICE_CLIPS } from '../audio/voiceClips.generated';
+import { narration } from '../audio/narration';
 import { store } from '../state/store';
 import { soundEngine } from '../audio/soundEngine';
 import { FOSSIL_STAGES, generateFossilMemoryDeck } from '../data/fossilMemoryData';
@@ -216,13 +217,52 @@ describe('Family Bonding & Store', () => {
   });
 
   it('bundles valid base64 MP3 Vietnamese voice clips for every catalog entry', () => {
-    expect(VOICE_CATALOG.length).toBeGreaterThanOrEqual(120);
+    expect(VOICE_CATALOG.length).toBeGreaterThanOrEqual(155);
     for (const item of VOICE_CATALOG) {
       const uri = VOICE_CLIPS[item.id];
       expect(typeof uri).toBe('string');
       expect(uri.startsWith('data:audio/mpeg;base64,')).toBe(true);
       expect(uri.length).toBeGreaterThan(500);
     }
+
+    const requiredIntros = [
+      'home_repeat',
+      'town_world_intro',
+      'town_drive_intro',
+      'town_garage_intro',
+      'town_rescue_fire',
+      'town_rescue_airlift',
+      'town_rescue_wash',
+      'town_rail_intro',
+      'dino_world_intro',
+      'dino_nursery_intro',
+      'dino_adventure_intro',
+      'fossil_dig_intro',
+      'dino_clinic_intro',
+      'letters_world_intro',
+      'letters_monster_intro',
+      'letters_catch_intro',
+      'letters_train_intro',
+      'math_world_intro',
+      'logic_world_intro',
+      'family_world_intro',
+      'family_cook_stir',
+      'family_cook_serve',
+      'family_bonding_intro',
+    ];
+    for (const id of requiredIntros) {
+      expect(VOICE_CLIPS[id]).toBeDefined();
+      expect(VOICE_CLIPS[id].startsWith('data:audio/mpeg;base64,')).toBe(true);
+    }
+
+    // Even in 'minimal' chatter mode, intros MUST play while filler chatter stays muted!
+    store.update({ voiceChatter: 'minimal', voiceMode: 'parent_priority' });
+    narration.stopSpeak();
+    narration.speak('Thành phố Xe cộ nè!', { clipId: 'town_world_intro', priority: 'intro' });
+    expect(narration.getCurrentBubble().text).toContain('Thành phố Xe cộ');
+    narration.stopSpeak();
+    narration.speak('Câu phụ linh tinh', { priority: 'chatter' });
+    expect(narration.getCurrentBubble().text).toBe('');
   });
 });
 

@@ -89,8 +89,7 @@ export class LetterWordTrainMode {
   }
 
   getRepeatInstruction(): string {
-    const p = this.currentPuzzle();
-    return `Xếp chữ lên toa tàu để ghép từ ${p.spokenWord} nha!`;
+    return 'Chạm hoặc kéo thùng chữ xếp lên toa tàu để ghép từ nha!';
   }
 
   private clearTimers(): void {
@@ -127,8 +126,8 @@ export class LetterWordTrainMode {
 
     if (speakPrompt) {
       soundEngine.playTrainWhistle();
-      narration.speak(`Ghép từ ${p.spokenWord} lên tàu hỏa nha!`, {
-        clipId: p.clipId ?? 'letters_word_intro',
+      narration.speak('Chạm hoặc kéo thùng chữ xếp lên toa tàu để ghép từ nha!', {
+        clipId: 'letters_train_intro',
         priority: 'intro',
       });
     }

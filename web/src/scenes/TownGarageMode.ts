@@ -59,7 +59,10 @@ export class TownGarageMode {
     this.suspY = -6;
     this.suspVy = 90;
     if (speakIntro) {
-      narration.speak('Xưởng độ xe siêu ngầu nè! Chạm chọn đồ rồi lái thử nha!', { priority: 'intro' });
+      narration.speak('Chọn kiểu xe, màu sơn, bánh xe rồi bấm lái ra đường nha!', {
+        clipId: 'town_garage_intro',
+        priority: 'intro',
+      });
     }
   }
 
@@ -69,7 +72,7 @@ export class TownGarageMode {
   }
 
   getRepeatInstruction(): string {
-    return 'Chọn kiểu xe, màu sơn, bánh khổng lồ và nóc xe rồi bấm Lái ra đường nha!';
+    return 'Chọn kiểu xe, màu sơn, bánh xe rồi bấm lái ra đường nha!';
   }
 
   private bounceCar(impulse = 190): void {

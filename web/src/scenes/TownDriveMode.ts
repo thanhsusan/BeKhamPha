@@ -91,7 +91,7 @@ export class TownDriveMode {
   }
 
   getRepeatInstruction(): string {
-    return 'Giữ nút CHẠY để lái xe vượt đồi, bấm NHẢY bật dốc và về đích nhận cúp nha!';
+    return 'Giữ nút chạy để lái xe, bấm nhảy qua dốc nha!';
   }
 
   private resetRace(speakIntro = false): void {
@@ -123,7 +123,10 @@ export class TownDriveMode {
     this.brakePointerId = null;
 
     if (speakIntro && this.app) {
-      narration.speak(`Lái xe ở ${DRIVE_BIOMES[this.biomeIdx].label} thôi nào!`, { priority: 'intro' });
+      narration.speak('Giữ nút chạy để lái xe, bấm nhảy qua dốc nha!', {
+        clipId: 'town_drive_intro',
+        priority: 'intro',
+      });
     }
   }
 

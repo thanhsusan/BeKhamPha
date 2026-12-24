@@ -83,7 +83,7 @@ export class DinoAdventureMode {
   }
 
   getRepeatInstruction(): string {
-    return 'Giữ nút CHẠY để khủng long phiêu lưu, bấm NHẢY nhặt trứng vàng và về tổ nha!';
+    return 'Giữ nút chạy và bấm nhảy để cứu trứng vàng về tổ nha!';
   }
 
   private clearTimers(): void {
@@ -112,8 +112,8 @@ export class DinoAdventureMode {
     this.pteroBonusReady = true;
 
     if (speakIntro) {
-      const biome = ADVENTURE_BIOMES[this.biomeIdx];
-      narration.speak(`Phiêu lưu ${biome.name}! Giữ nút chạy để cứu trứng vàng nha!`, {
+      narration.speak('Giữ nút chạy và bấm nhảy để cứu trứng vàng về tổ nha!', {
+        clipId: 'dino_adventure_intro',
         priority: 'intro',
       });
     }
