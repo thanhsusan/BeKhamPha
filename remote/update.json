@@ -1,16 +1,16 @@
 {
-    "appVersionCode":  9,
-    "appVersionName":  "2.5.0",
-    "minAppVersionCode":  9,
-    "webPatchVersion":  9,
+    "appVersionCode":  10,
+    "appVersionName":  "2.6.0",
+    "minAppVersionCode":  10,
+    "webPatchVersion":  10,
     "webPatchUrl":  "https://raw.githubusercontent.com/thanhsusan/BeKhamPha/main/remote/BeKhamPha-Web.html",
-    "webPatchSha256":  "a7b7a32e9af8f3632aeadd5264bb50413bbcf7261600ca536cf9e2aae6561c3a",
-    "webPatchNotes":  "v2.5.0: Làm mới hoàn toàn Game số 1 Thành Phố Xe Cộ thành 4 trò chơi riêng biệt: Lái Xe Đua địa hình 4 vùng đất, Xưởng Độ Xe sáng tạo (lái thẳng ra đường!), Biệt Đội Cứu Hộ 3 nhiệm vụ (dập lửa, trực thăng cẩu, spa rửa bùn), và Đường Ray Kỳ Diệu gạt ghi giao hàng 4 nhà ga.",
-    "apkUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/download/v2.5.0/BeKhamPha-v2.5.0.apk",
-    "apkSha256":  "70bfe0b4e664d40e50942d6540d4f540165951414d53cc357e1f03ef9f665173",
-    "apkNotes":  "v2.5.0: Làm mới hoàn toàn Game số 1 Thành Phố Xe Cộ thành 4 trò chơi riêng biệt: Lái Xe Đua địa hình 4 vùng đất, Xưởng Độ Xe sáng tạo (lái thẳng ra đường!), Biệt Đội Cứu Hộ 3 nhiệm vụ (dập lửa, trực thăng cẩu, spa rửa bùn), và Đường Ray Kỳ Diệu gạt ghi giao hàng 4 nhà ga.",
-    "latestTag":  "v2.5.0",
-    "releasePageUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/tag/v2.5.0",
+    "webPatchSha256":  "1a91e8855093ed7b6ae08e9f6787f791a5150808f10701649efa9951e34ab014",
+    "webPatchNotes":  "Lột xác hoàn toàn game số 2 Thung Lũng Khủng Long: 5 loài khủng long (thêm Gai Lưng \u0026 Giáp Sắt), 4 chế độ mới (Chăm Nuôi tiến hóa \u0026 ăn cỏ/ăn thịt, Phiêu Lưu 3 vùng đất tiền sử, Đào Lật Thẻ 6 cấp, Bác Sĩ Dino khám bệnh X-Quang hài hước \u0026 thẻ kiến thức).",
+    "apkUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/download/v2.6.0/BeKhamPha-v2.6.0.apk",
+    "apkSha256":  "a778eefb9ea55d5151ad22a05d6811611c166358153f4ee8af8d4b2e1e777fcf",
+    "apkNotes":  "Lột xác hoàn toàn game số 2 Thung Lũng Khủng Long: 5 loài khủng long (thêm Gai Lưng \u0026 Giáp Sắt), 4 chế độ mới (Chăm Nuôi tiến hóa \u0026 ăn cỏ/ăn thịt, Phiêu Lưu 3 vùng đất tiền sử, Đào Lật Thẻ 6 cấp, Bác Sĩ Dino khám bệnh X-Quang hài hước \u0026 thẻ kiến thức).",
+    "latestTag":  "v2.6.0",
+    "releasePageUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/tag/v2.6.0",
     "forceMajorUpdate":  false,
-    "updatedAt":  "2026-12-23T14:05:00Z"
+    "updatedAt":  "2026-12-24T11:33:08Z"
 }

@@ -25,6 +25,19 @@ import {
   randomFunnyVehicle,
   sampleTerrainY,
 } from '../data/vehicleWorldData';
+import {
+  ADVENTURE_BIOMES,
+  CLINIC_AILMENTS,
+  CLINIC_TOOLS,
+  DEFAULT_DINO_PARTNER,
+  DINO_FOODS,
+  DINO_SPECIES,
+  generateAdventureItems,
+  generateClinicCase,
+  getAdventureLength,
+  isFoodFavoriteForSpecies,
+  sampleDinoTerrainY,
+} from '../data/dinoWorldData';
 import Matter from 'matter-js';
 import { PhysicsSandbox } from '../engine/physics';
 import { computeRenderDpr } from '../engine/appShell';
@@ -329,6 +342,62 @@ describe('Physics Realism & Render Performance', () => {
       for (const o of objs) {
         expect(o.x).toBeGreaterThan(200);
         expect(o.x).toBeLessThan(len);
+      }
+    }
+  });
+
+  it('validates rebuilt Dino Valley data, terrain bounds, adventure items, and clinic cases', () => {
+    expect(DINO_SPECIES.length).toBe(5);
+    const ids = new Set(DINO_SPECIES.map((s) => s.id));
+    expect(ids.size).toBe(5);
+    expect(DINO_SPECIES.some((s) => s.diet === 'herbivore')).toBe(true);
+    expect(DINO_SPECIES.some((s) => s.diet === 'carnivore')).toBe(true);
+    for (const s of DINO_SPECIES) {
+      expect(s.factSpeech.length).toBeGreaterThan(10);
+      expect(s.sizeBadge.length).toBeGreaterThan(5);
+    }
+
+    expect(DEFAULT_DINO_PARTNER.species).toBe('trex');
+    expect(DINO_FOODS.length).toBe(7);
+    expect(isFoodFavoriteForSpecies('meat', 'trex')).toBe('love');
+    expect(isFoodFavoriteForSpecies('fern', 'trex')).toBe('mismatch');
+    expect(isFoodFavoriteForSpecies('fern', 'stego')).toBe('love');
+    expect(isFoodFavoriteForSpecies('chili', 'ankylo')).toBe('funny');
+
+    expect(ADVENTURE_BIOMES.length).toBe(3);
+    for (let b = 0; b < ADVENTURE_BIOMES.length; b++) {
+      for (let x = 0; x <= 4600; x += 200) {
+        const y = sampleDinoTerrainY(x, b);
+        expect(y).toBeGreaterThanOrEqual(430);
+        expect(y).toBeLessThanOrEqual(580);
+      }
+    }
+
+    const expectedEggs: Record<1 | 2 | 3, number> = { 1: 4, 2: 6, 3: 8 };
+    for (const lv of [1, 2, 3] as const) {
+      const len = getAdventureLength(lv);
+      const items = generateAdventureItems(len, lv);
+      expect(items.filter((i) => i.kind === 'egg').length).toBe(expectedEggs[lv]);
+      expect(items.some((i) => i.kind === 'mushroom')).toBe(true);
+      expect(items.some((i) => i.kind === 'star')).toBe(true);
+      expect(items.some((i) => i.kind === 'mud')).toBe(true);
+      expect(items.some((i) => i.kind === 'waterfall')).toBe(true);
+      expect(items.some((i) => i.kind === 'chili')).toBe(true);
+      for (const it of items) {
+        expect(it.x).toBeGreaterThan(200);
+        expect(it.x).toBeLessThan(len);
+      }
+    }
+
+    const validTools = new Set(CLINIC_TOOLS.map((t) => t.id));
+    for (const lv of [1, 2, 3] as const) {
+      for (const sp of DINO_SPECIES) {
+        const cc = generateClinicCase(lv, sp.id);
+        expect(cc.ailments.length).toBe(lv);
+        expect(new Set(cc.ailments).size).toBe(lv);
+        for (const a of cc.ailments) {
+          expect(validTools.has(CLINIC_AILMENTS[a].requiredTool)).toBe(true);
+        }
       }
     }
   });

@@ -2872,7 +2872,10 @@ export type MiniIconKey =
   | 'fossil_card'
   | 'drive_car'
   | 'wrench_paint'
-  | 'rail_switch';
+  | 'rail_switch'
+  | 'dino_nest'
+  | 'dino_run'
+  | 'dino_clinic';
 
 export function drawMiniIcon(
   ctx: CanvasRenderingContext2D,
@@ -3671,6 +3674,82 @@ export function drawMiniIcon(
       ctx.arc(-s * 0.42, -s * 0.34, s * 0.24, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+      break;
+    }
+    case 'dino_nest': {
+      // Braided nest holding a cute spotted dino egg with mini heart
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.2;
+      ctx.fillStyle = '#FFF7DE';
+      ctx.beginPath();
+      ctx.ellipse(0, -s * 0.16, s * 0.36, s * 0.44, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#6BCB77';
+      ctx.beginPath();
+      ctx.arc(-s * 0.12, -s * 0.24, s * 0.1, 0, Math.PI * 2);
+      ctx.arc(s * 0.14, -s * 0.08, s * 0.08, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#D99B52';
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.66, s * 0.08);
+      ctx.quadraticCurveTo(0, s * 0.72, s * 0.66, s * 0.08);
+      ctx.quadraticCurveTo(0, s * 0.24, -s * 0.66, s * 0.08);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#FF6B8A';
+      ctx.beginPath();
+      ctx.arc(s * 0.42, -s * 0.44, s * 0.16, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+    case 'dino_run': {
+      // Cute 3-toed dino footprint with speed lines
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2;
+      ctx.fillStyle = '#52B788';
+      ctx.beginPath();
+      ctx.ellipse(s * 0.06, s * 0.2, s * 0.36, s * 0.3, -0.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      for (const [tx, ty, tr] of [
+        [-s * 0.22, -s * 0.22, s * 0.15],
+        [s * 0.12, -s * 0.34, s * 0.16],
+        [s * 0.44, -s * 0.14, s * 0.14],
+      ]) {
+        ctx.beginPath();
+        ctx.arc(tx, ty, tr, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.strokeStyle = '#FFD166';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.72, s * 0.04);
+      ctx.lineTo(-s * 0.42, s * 0.04);
+      ctx.moveTo(-s * 0.64, s * 0.34);
+      ctx.lineTo(-s * 0.38, s * 0.34);
+      ctx.stroke();
+      break;
+    }
+    case 'dino_clinic': {
+      // Rounded medical badge with green cross & heart dot
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.2;
+      ctx.fillStyle = '#FFFDF7';
+      roundRectPath(ctx, -s * 0.64, -s * 0.64, s * 1.28, s * 1.28, s * 0.3);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#4ECDC4';
+      roundRectPath(ctx, -s * 0.18, -s * 0.46, s * 0.36, s * 0.92, s * 0.1);
+      ctx.fill();
+      roundRectPath(ctx, -s * 0.46, -s * 0.18, s * 0.92, s * 0.36, s * 0.1);
+      ctx.fill();
+      ctx.fillStyle = '#FF6B8A';
+      ctx.beginPath();
+      ctx.arc(0, 0, s * 0.16, 0, Math.PI * 2);
+      ctx.fill();
       break;
     }
   }
@@ -4992,6 +5071,653 @@ export function drawCustomVehicle(
     } else {
       drawTreadWheel(ctx, wx, wheelY, wheelR, isMonster ? '#F26B5B' : '#E6D8C3', spin);
     }
+  }
+
+  ctx.restore();
+}
+
+export function drawStegosaurus(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  scale = 1,
+  color = '#2EC4B6',
+  happy = false,
+  time = 0
+): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 3;
+  ctx.lineJoin = 'round';
+
+  drawContactShadow(ctx, -2, 41, 34, 6.5, 0.2);
+
+  // Tail with 4 cute golden spikes
+  const wag = Math.sin(time * 3.1) * 0.08;
+  ctx.save();
+  ctx.translate(-24, 14);
+  ctx.rotate(wag);
+  ctx.fillStyle = verticalGrad(ctx, -18, 12, color, 16, -24);
+  ctx.beginPath();
+  ctx.moveTo(0, -10);
+  ctx.quadraticCurveTo(-28, -4, -38, 8);
+  ctx.quadraticCurveTo(-20, 14, 2, 10);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#FFD166';
+  for (const [sx, sy, ax, ay] of [
+    [-28, 1, -35, -10],
+    [-34, 6, -45, -2],
+  ]) {
+    ctx.beginPath();
+    ctx.moveTo(sx - 3, sy + 2);
+    ctx.lineTo(ax, ay);
+    ctx.lineTo(sx + 4, sy);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Golden-coral diamond back plates
+  const platePts: Array<[number, number, string, number]> = [
+    [-22, -4, '#FF9F68', 0.8],
+    [-12, -16, '#FFD166', 1.05],
+    [0, -21, '#FF9F68', 1.18],
+    [13, -15, '#FFD166', 1.0],
+    [22, -4, '#FF9F68', 0.72],
+  ];
+  for (const [px, py, pc, ps] of platePts) {
+    ctx.fillStyle = pc;
+    ctx.beginPath();
+    ctx.moveTo(px - 8 * ps, py + 7 * ps);
+    ctx.lineTo(px, py - 15 * ps);
+    ctx.lineTo(px + 8 * ps, py + 7 * ps);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // Far legs
+  for (const lx of [-18, 8]) {
+    ctx.fillStyle = shadeHex(color, -18);
+    roundRectPath(ctx, lx, 22, 12, 18, 5);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // Plump arched body
+  ctx.fillStyle = radialShade(ctx, -4, 4, 34, color, 28, -24);
+  ctx.beginPath();
+  ctx.ellipse(0, 8, 32, 22, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Cream belly curve
+  ctx.fillStyle = '#FFF5DC';
+  ctx.beginPath();
+  ctx.ellipse(2, 21, 20, 7, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Near legs
+  for (const lx of [-12, 14]) {
+    ctx.fillStyle = verticalGrad(ctx, 22, 41, color, 12, -20);
+    roundRectPath(ctx, lx, 22, 12, 19, 5);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#FFF9EE';
+    ctx.beginPath();
+    ctx.arc(lx + 4, 39, 2, 0, Math.PI * 2);
+    ctx.arc(lx + 8.5, 39, 2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Cute small head
+  ctx.fillStyle = radialShade(ctx, 32, 2, 18, color, 24, -22);
+  ctx.beginPath();
+  ctx.ellipse(36, 4, 15, 11, 0.1, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = 'rgba(242,107,91,0.36)';
+  ctx.beginPath();
+  ctx.arc(34, 8, 3.6, 0, Math.PI * 2);
+  ctx.fill();
+
+  drawEyes(ctx, 39, 0, 0, 4.1, 1, 0, (time % 4.1) > 3.95, happy);
+
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.arc(41, 7, 5, 0.1 * Math.PI, 0.85 * Math.PI);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+export function drawAnkylosaurus(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  scale = 1,
+  color = '#E07A5F',
+  happy = false,
+  time = 0
+): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 3;
+  ctx.lineJoin = 'round';
+
+  drawContactShadow(ctx, 0, 41, 36, 6.5, 0.21);
+
+  // Armored tail with round club
+  const swing = Math.sin(time * 3.5) * 0.12;
+  ctx.save();
+  ctx.translate(-26, 18);
+  ctx.rotate(swing);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 7;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.quadraticCurveTo(-18, 4, -30, -2);
+  ctx.stroke();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 3.5;
+  ctx.stroke();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.8;
+  ctx.fillStyle = '#F4D35E';
+  ctx.beginPath();
+  ctx.ellipse(-34, -3, 10, 7.5, -0.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  // Far legs
+  for (const lx of [-20, 8]) {
+    ctx.fillStyle = shadeHex(color, -20);
+    roundRectPath(ctx, lx, 24, 13, 16, 5);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // Wide armored shell body
+  ctx.fillStyle = radialShade(ctx, -4, 4, 38, color, 26, -24);
+  ctx.beginPath();
+  ctx.ellipse(0, 12, 34, 21, 0, Math.PI, Math.PI * 2);
+  ctx.quadraticCurveTo(34, 26, 18, 28);
+  ctx.lineTo(-20, 28);
+  ctx.quadraticCurveTo(-34, 26, -34, 12);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Cream armored studs & side spikes
+  ctx.fillStyle = '#FFF5DC';
+  for (const [sx, sy, sr] of [
+    [-18, 6, 4.5],
+    [-4, 1, 5.2],
+    [10, 5, 4.6],
+    [-12, 17, 4],
+    [4, 16, 4.4],
+    [18, 17, 3.8],
+  ]) {
+    ctx.beginPath();
+    ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // Near sturdy legs
+  for (const lx of [-14, 14]) {
+    ctx.fillStyle = verticalGrad(ctx, 24, 41, color, 10, -20);
+    roundRectPath(ctx, lx, 24, 13, 17, 5);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#FFF9EE';
+    ctx.beginPath();
+    ctx.arc(lx + 4.5, 39, 2, 0, Math.PI * 2);
+    ctx.arc(lx + 9, 39, 2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Friendly wide horned head
+  ctx.fillStyle = radialShade(ctx, 32, 12, 18, color, 24, -20);
+  roundRectPath(ctx, 22, 2, 28, 20, 9);
+  ctx.fill();
+  ctx.stroke();
+  // Cute ear horns
+  ctx.fillStyle = '#FFF9EE';
+  ctx.beginPath();
+  ctx.moveTo(26, 4);
+  ctx.lineTo(20, -4);
+  ctx.lineTo(31, 2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = 'rgba(242,107,91,0.34)';
+  ctx.beginPath();
+  ctx.arc(33, 16, 3.6, 0, Math.PI * 2);
+  ctx.fill();
+
+  drawEyes(ctx, 37, 10, 0, 4.1, 1, 0, (time % 3.7) > 3.55, happy);
+
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.arc(40, 16, 5, 0.1 * Math.PI, 0.85 * Math.PI);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+export interface DrawDinoSpeciesOpts {
+  hat?: FunnyHatId;
+  shades?: boolean;
+  facing?: 1 | -1;
+  dirty?: boolean;
+  happy?: boolean;
+  spicy?: boolean;
+  color?: string;
+}
+
+export function drawDinoSpecies(
+  ctx: CanvasRenderingContext2D,
+  species: 'trex' | 'longneck' | 'triceratops' | 'stego' | 'ankylo',
+  x: number,
+  y: number,
+  scale = 1,
+  time = 0,
+  bounce = 0,
+  opts: DrawDinoSpeciesOpts = {}
+): void {
+  const facing = opts.facing ?? 1;
+  const happy = opts.happy ?? false;
+  ctx.save();
+  ctx.translate(x, y - bounce);
+  ctx.scale(facing * scale, scale);
+
+  if (species === 'trex') {
+    drawTRex(ctx, 0, 0, 1, opts.color ?? '#52B788', happy, time);
+  } else if (species === 'longneck') {
+    drawLongNeckDino(ctx, 0, 0, 1, opts.color ?? '#5AA9E6', happy, time);
+  } else if (species === 'triceratops') {
+    drawTriceratops(ctx, 0, 0, 1, opts.color ?? '#F4A261', happy, time);
+  } else if (species === 'stego') {
+    drawStegosaurus(ctx, 0, 0, 1, opts.color ?? '#2EC4B6', happy, time);
+  } else {
+    drawAnkylosaurus(ctx, 0, 0, 1, opts.color ?? '#E07A5F', happy, time);
+  }
+
+  // Mud splotches (no clip needed!)
+  if (opts.dirty) {
+    ctx.fillStyle = 'rgba(116, 76, 48, 0.72)';
+    const spots: Array<[number, number, number, number]> =
+      species === 'longneck'
+        ? [[-8, 12, 8, 5], [4, 20, 6, 4], [-18, 22, 6, 4]]
+        : [[-10, 14, 9, 5], [4, 20, 7, 4], [-2, 6, 6, 3.8]];
+    for (const [mx, my, rx, ry] of spots) {
+      ctx.beginPath();
+      ctx.ellipse(mx, my, rx, ry, -0.18, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Calibrated hat & shades positions per species
+  const neckSway = species === 'longneck' ? Math.sin(time * 2.2) * 3 : 0;
+  let hatX = 14;
+  let hatY = -36;
+  let hatScale = 0.78;
+  let shadeX = 18;
+  let shadeY = -23;
+  let shadeScale = 0.72;
+  let fireX = 44;
+  let fireY = -16;
+
+  if (species === 'longneck') {
+    hatX = 24 + neckSway;
+    hatY = -49;
+    hatScale = 0.56;
+    shadeX = 29 + neckSway;
+    shadeY = -40;
+    shadeScale = 0.52;
+    fireX = 46 + neckSway;
+    fireY = -35;
+  } else if (species === 'triceratops') {
+    hatX = 18;
+    hatY = -22;
+    hatScale = 0.66;
+    shadeX = 24;
+    shadeY = -5;
+    shadeScale = 0.6;
+    fireX = 48;
+    fireY = 2;
+  } else if (species === 'stego') {
+    hatX = 35;
+    hatY = -8;
+    hatScale = 0.54;
+    shadeX = 39;
+    shadeY = 0;
+    shadeScale = 0.5;
+    fireX = 56;
+    fireY = 4;
+  } else if (species === 'ankylo') {
+    hatX = 35;
+    hatY = -1;
+    hatScale = 0.56;
+    shadeX = 37;
+    shadeY = 10;
+    shadeScale = 0.52;
+    fireX = 56;
+    fireY = 12;
+  }
+
+  if (opts.shades) {
+    drawSillyShades(ctx, shadeX, shadeY, shadeScale);
+  }
+  if (opts.hat && opts.hat !== 'none') {
+    drawFunnyHat(ctx, opts.hat, hatX, hatY, hatScale, time);
+  }
+  if (opts.spicy) {
+    const puff = 0.85 + Math.sin(time * 24) * 0.2;
+    ctx.save();
+    ctx.translate(fireX, fireY);
+    ctx.scale(puff, puff);
+    ctx.fillStyle = '#FF6B35';
+    ctx.beginPath();
+    ctx.arc(0, 0, 10, 0, Math.PI * 2);
+    ctx.arc(11, -3, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#FFD166';
+    ctx.beginPath();
+    ctx.arc(2, 1, 5.5, 0, Math.PI * 2);
+    ctx.arc(10, -2, 3.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  ctx.restore();
+}
+
+export function drawDinoFoodItem(
+  ctx: CanvasRenderingContext2D,
+  foodId: string,
+  x: number,
+  y: number,
+  scale = 1
+): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.6;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+
+  if (foodId === 'fern') {
+    ctx.fillStyle = '#52B788';
+    ctx.beginPath();
+    ctx.moveTo(-2, 18);
+    ctx.quadraticCurveTo(-18, -2, 0, -20);
+    ctx.quadraticCurveTo(18, -2, 2, 18);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = '#D8F3DC';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(0, 16);
+    ctx.lineTo(0, -14);
+    ctx.moveTo(0, 4);
+    ctx.lineTo(-8, -2);
+    ctx.moveTo(0, 4);
+    ctx.lineTo(8, -2);
+    ctx.moveTo(0, -5);
+    ctx.lineTo(-6, -10);
+    ctx.moveTo(0, -5);
+    ctx.lineTo(6, -10);
+    ctx.stroke();
+  } else if (foodId === 'apple') {
+    ctx.fillStyle = '#F25444';
+    ctx.beginPath();
+    ctx.arc(-6, 2, 11, 0, Math.PI * 2);
+    ctx.arc(6, 2, 11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = '#7D5A38';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(0, -8);
+    ctx.lineTo(2, -16);
+    ctx.stroke();
+    ctx.fillStyle = '#6BCB77';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(9, -12, 7, 4, -0.45, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    ctx.beginPath();
+    ctx.arc(-7, -2, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (foodId === 'meat') {
+    // Classic cartoon drumstick
+    ctx.fillStyle = '#FFF7DE';
+    roundRectPath(ctx, -20, -4, 20, 9, 4);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(-20, -4, 4.5, 0, Math.PI * 2);
+    ctx.arc(-20, 5, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#D97757';
+    ctx.beginPath();
+    ctx.ellipse(6, 0, 16, 12, -0.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    ctx.beginPath();
+    ctx.ellipse(9, -5, 6, 3, -0.1, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (foodId === 'fish') {
+    ctx.fillStyle = '#5AA9E6';
+    ctx.beginPath();
+    ctx.moveTo(-14, 0);
+    ctx.lineTo(-22, -10);
+    ctx.lineTo(-22, 10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(2, 0, 16, 10.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#D2E9FF';
+    ctx.beginPath();
+    ctx.ellipse(2, 4, 11, 4.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = INK;
+    ctx.beginPath();
+    ctx.arc(10, -2, 2.4, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (foodId === 'chili') {
+    ctx.fillStyle = '#EF476F';
+    ctx.beginPath();
+    ctx.moveTo(-14, -8);
+    ctx.quadraticCurveTo(0, -14, 14, 2);
+    ctx.quadraticCurveTo(18, 12, 8, 14);
+    ctx.quadraticCurveTo(-4, 10, -14, -8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = '#52B788';
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(-12, -8);
+    ctx.quadraticCurveTo(-17, -15, -10, -19);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.45)';
+    ctx.beginPath();
+    ctx.arc(-4, -3, 3, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (foodId === 'rainbow_candy') {
+    // Swirly lollipop
+    ctx.strokeStyle = '#FFF9EE';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(0, 4);
+    ctx.lineTo(0, 21);
+    ctx.stroke();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.4;
+    ctx.fillStyle = '#FF9EBB';
+    ctx.beginPath();
+    ctx.arc(0, -4, 14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    const cols = ['#FFD166', '#4ECDC4', '#9B7EDE'];
+    for (let i = 0; i < 3; i++) {
+      ctx.strokeStyle = cols[i];
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, -4, 10 - i * 3, i * 1.4, i * 1.4 + Math.PI * 1.3);
+      ctx.stroke();
+    }
+  } else {
+    // Berry milk bottle
+    ctx.fillStyle = '#FFFDF7';
+    roundRectPath(ctx, -11, -10, 22, 28, 7);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#FF9EBB';
+    roundRectPath(ctx, -9, 2, 18, 14, 5);
+    ctx.fill();
+    ctx.fillStyle = '#EF476F';
+    roundRectPath(ctx, -7, -18, 14, 9, 3);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#FFFDF7';
+    ctx.beginPath();
+    ctx.arc(0, 9, 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
+export function drawClinicTool(
+  ctx: CanvasRenderingContext2D,
+  toolId: string,
+  x: number,
+  y: number,
+  scale = 1
+): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.6;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+
+  if (toolId === 'toothbrush') {
+    ctx.rotate(-0.45);
+    ctx.fillStyle = '#4ECDC4';
+    roundRectPath(ctx, -24, -4, 44, 9, 4);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#FFFDF7';
+    roundRectPath(ctx, 8, -14, 15, 11, 3);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = '#90E0EF';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(12, -12);
+    ctx.lineTo(12, -5);
+    ctx.moveTo(16, -12);
+    ctx.lineTo(16, -5);
+    ctx.moveTo(20, -12);
+    ctx.lineTo(20, -5);
+    ctx.stroke();
+  } else if (toolId === 'icepack') {
+    ctx.fillStyle = '#5AA9E6';
+    roundRectPath(ctx, -16, -12, 32, 26, 9);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#DCEEFF';
+    roundRectPath(ctx, -8, -18, 16, 7, 3);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = '#FFFDF7';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(-7, 1);
+    ctx.lineTo(7, 1);
+    ctx.moveTo(0, -6);
+    ctx.lineTo(0, 8);
+    ctx.moveTo(-5, -4);
+    ctx.lineTo(5, 6);
+    ctx.moveTo(5, -4);
+    ctx.lineTo(-5, 6);
+    ctx.stroke();
+  } else if (toolId === 'bandage') {
+    ctx.rotate(-0.3);
+    ctx.fillStyle = '#FF9EBB';
+    roundRectPath(ctx, -22, -9, 44, 18, 8);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#FFF3F7';
+    roundRectPath(ctx, -8, -8, 16, 16, 3);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#FFD166';
+    ctx.beginPath();
+    ctx.arc(0, 0, 4.2, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (toolId === 'tweezers') {
+    ctx.rotate(-0.55);
+    ctx.fillStyle = '#FFD166';
+    ctx.beginPath();
+    ctx.moveTo(-20, -2);
+    ctx.lineTo(20, -9);
+    ctx.lineTo(18, -3);
+    ctx.lineTo(-10, 0);
+    ctx.lineTo(18, 3);
+    ctx.lineTo(20, 9);
+    ctx.lineTo(-20, 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  } else {
+    // Amber X-ray scanner
+    ctx.fillStyle = '#8D5A2B';
+    roundRectPath(ctx, 4, 4, 18, 8, 4);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255, 198, 70, 0.55)';
+    ctx.strokeStyle = '#F4A261';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(-4, -4, 15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.6)';
+    ctx.beginPath();
+    ctx.arc(-9, -9, 4, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   ctx.restore();
