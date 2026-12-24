@@ -55,6 +55,17 @@ import {
   getSkyTargetGoal,
   hasVietnameseDiacritic,
 } from '../data/letterWorldData';
+import {
+  ADVENTURE_CHAPTERS,
+  QUEST_VOICE_MAP,
+  createDefaultAdventureSave,
+  generateRoadProps,
+  getChapterRoadLength,
+  getChapterStopPositions,
+  loadAdventureSave,
+  sampleAdventureTerrainY,
+  sampleAdventureWheelPose,
+} from '../adventure/adventureData';
 import Matter from 'matter-js';
 import { PhysicsSandbox } from '../engine/physics';
 import { computeRenderDpr } from '../engine/appShell';
@@ -562,5 +573,88 @@ describe('Physics Realism & Render Performance', () => {
         }
       }
     }
+  });
+});
+
+describe('Unified Adventure Overhaul (v3.0.0)', () => {
+  it('defines 4 cohesive chapters, 9 quests, and valid offline Southern voice clips', () => {
+    expect(ADVENTURE_CHAPTERS.length).toBe(4);
+    expect(Object.keys(QUEST_VOICE_MAP).length).toBe(9);
+    const seenStops = new Set<string>();
+    for (const ch of ADVENTURE_CHAPTERS) {
+      expect(VOICE_CLIPS[ch.introClipId]).toBeDefined();
+      expect(VOICE_CLIPS[ch.introClipId].startsWith('data:audio/mpeg;base64,')).toBe(true);
+      expect(ch.stops.length).toBe(2);
+      for (const s of ch.stops) {
+        seenStops.add(s);
+        expect(QUEST_VOICE_MAP[s]).toBeDefined();
+      }
+    }
+    expect(seenStops.size).toBe(8);
+    expect(ADVENTURE_CHAPTERS[3].hasFamilyCampFinale).toBe(true);
+
+    for (const meta of Object.values(QUEST_VOICE_MAP)) {
+      const uri = VOICE_CLIPS[meta.clipId];
+      expect(typeof uri).toBe('string');
+      expect(uri.startsWith('data:audio/mpeg;base64,')).toBe(true);
+      expect(uri.length).toBeGreaterThan(500);
+    }
+
+    for (const id of ['adv_title_intro', 'adv_pitstop_intro', 'adv_drive_tip', 'adv_chapter_clear']) {
+      expect(VOICE_CLIPS[id]).toBeDefined();
+      expect(VOICE_CLIPS[id].startsWith('data:audio/mpeg;base64,')).toBe(true);
+    }
+
+    store.update({ voiceChatter: 'minimal', voiceMode: 'parent_priority' });
+    narration.stopSpeak();
+    narration.speak(ADVENTURE_CHAPTERS[0].introText, {
+      clipId: 'adv_ch1_intro',
+      priority: 'intro',
+    });
+    expect(narration.getCurrentBubble().text).toContain('Chặng một');
+  });
+
+  it('keeps terrain bounded, flat at starts/stops, and props clear of quest zones', () => {
+    for (let chIdx = 0; chIdx < 4; chIdx++) {
+      for (const lv of [1, 2, 3] as const) {
+        const len = getChapterRoadLength(lv);
+        const stops = getChapterStopPositions(len);
+        // Flat start & stops
+        expect(Math.abs(sampleAdventureTerrainY(120, chIdx, stops, len) - 530)).toBeLessThan(2);
+        for (const sx of stops) {
+          expect(Math.abs(sampleAdventureTerrainY(sx, chIdx, stops, len) - 530)).toBeLessThan(2);
+        }
+        for (let x = 0; x <= len; x += 150) {
+          const y = sampleAdventureTerrainY(x, chIdx, stops, len);
+          expect(y).toBeGreaterThanOrEqual(460);
+          expect(y).toBeLessThanOrEqual(565);
+          const pose = sampleAdventureWheelPose(x, chIdx, stops, len);
+          expect(Number.isFinite(pose.pitch)).toBe(true);
+          expect(Math.abs(pose.pitch)).toBeLessThan(0.5);
+        }
+
+        const props = generateRoadProps(len, chIdx, lv, stops);
+        expect(props.some((p) => p.kind === 'ramp')).toBe(true);
+        expect(props.some((p) => p.kind === 'star')).toBe(true);
+        expect(props.some((p) => p.kind === 'duck')).toBe(true);
+        expect(props.some((p) => p.kind === 'mud')).toBe(true);
+        expect(props.some((p) => p.kind === 'waterfall')).toBe(true);
+        for (const p of props) {
+          for (const sx of stops) {
+            expect(Math.abs(p.x - sx)).toBeGreaterThanOrEqual(180);
+          }
+        }
+      }
+    }
+  });
+
+  it('creates and loads default AdventureSave safely in Node without localStorage', () => {
+    const def = createDefaultAdventureSave();
+    expect(def.chapterIdx).toBe(0);
+    expect(def.dino).toBe('trex');
+    expect(def.rescuedDinos).toContain('trex');
+    const loaded = loadAdventureSave();
+    expect(loaded.chapterIdx).toBe(0);
+    expect(loaded.vehicle.body).toBe('racer');
   });
 });

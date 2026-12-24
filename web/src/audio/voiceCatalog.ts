@@ -112,6 +112,25 @@ const CORE_PROMPTS: VoiceClipSpec[] = [
   { id: 'try_3', text: 'Chưa đúng rồi, chọn lại nha!' },
 
   { id: 'rest_lullaby', text: 'Tới giờ cho mắt nghỉ rồi, ra ôm Ba Má nha con!' },
+
+  // Unified Adventure v3.0.0
+  { id: 'adv_title_intro', text: 'Chào con nha! Bấm nút xanh để lái xe đi phiêu lưu cùng bạn khủng long nào!' },
+  { id: 'adv_pitstop_intro', text: 'Trạm độ xe nè! Chọn kiểu xe, bánh xe và bạn khủng long rồi bấm lái tiếp nha!' },
+  { id: 'adv_drive_tip', text: 'Giữ nút chạy để lái xe, bấm nhảy qua dốc và gom ngôi sao nha!' },
+  { id: 'adv_ch1_intro', text: 'Chặng một! Thung lũng Khủng long nè! Giữ nút chạy lên đường nào!' },
+  { id: 'adv_ch2_intro', text: 'Chặng hai! Bãi biển Kho báu nè! Lái xe đi tìm rương vàng nha!' },
+  { id: 'adv_ch3_intro', text: 'Chặng ba! Đồi Kẹo Cầu Vồng nè! Chạy xe thôi nào!' },
+  { id: 'adv_ch4_intro', text: 'Chặng bốn! Đường về nhà cùng Ba Má nè! Cố lên nha con!' },
+  { id: 'adv_q_dino_feed', text: 'Bạn khủng long đói bụng rồi! Chạm đồ ăn hợp với bạn để mở cổng nha!' },
+  { id: 'adv_q_letter_gate', text: 'Quái vật Măm Măm giữ cầu kìa! Đưa đúng bánh chữ cái để hạ cầu nha!' },
+  { id: 'adv_q_math_bridge', text: 'Cầu báu vật đang đóng! Chạm đếm rồi chọn đúng con số để mở cầu nha!' },
+  { id: 'adv_q_fossil_dig', text: 'Quét sạch cát rồi lật tìm hai thẻ giống nhau để lấy chìa khóa vàng nha!' },
+  { id: 'adv_q_fire_rescue', text: 'Có lửa chặn đường rồi! Chạm giữ ngọn lửa xịt nước dập tắt nha!' },
+  { id: 'adv_q_word_train', text: 'Tàu ghép từ đang chờ! Chạm hoặc kéo thùng chữ lên toa tàu nha!' },
+  { id: 'adv_q_dino_clinic', text: 'Bạn khủng long bị đau chút xíu! Chọn dụng cụ bên phải khám cho bạn nha!' },
+  { id: 'adv_q_math_balance', text: 'Chạm quả cân bỏ lên đĩa cho cân thăng bằng để mang quà về nhà nha!' },
+  { id: 'adv_q_family_camp', text: 'Về tới nhà với Ba Má rồi! Đọc thẻ yêu thương rồi bấm trái tim nha con!' },
+  { id: 'adv_chapter_clear', text: 'Hoan hô! Qua chặng rồi! Tặng con quà mới, mình đi tiếp nha!' },
 ];
 
 export const VOICE_CATALOG: VoiceClipSpec[] = [

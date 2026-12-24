@@ -10,13 +10,7 @@ import './styles/main.css';
 
 import { GameApp } from './engine/appShell';
 import { ParentOverlay } from './ui/parentOverlay';
-import { HomeHubScene } from './scenes/HomeHubScene';
-import { TownPhysicsScene } from './scenes/TownPhysicsScene';
-import { DinoValleyScene } from './scenes/DinoValleyScene';
-import { VietnameseLettersScene } from './scenes/VietnameseLettersScene';
-import { MathWorkshopScene } from './scenes/MathWorkshopScene';
-import { LogicBuilderScene } from './scenes/LogicBuilderScene';
-import { FamilyHomeScene } from './scenes/FamilyHomeScene';
+import { AdventureScene } from './scenes/AdventureScene';
 import { updateManager } from './update/updateManager';
 
 async function bootstrap(): Promise<void> {
@@ -45,15 +39,9 @@ async function bootstrap(): Promise<void> {
     closeModal: () => parentOverlay.close(),
   });
 
-  app.registerScene(new HomeHubScene());
-  app.registerScene(new TownPhysicsScene());
-  app.registerScene(new DinoValleyScene());
-  app.registerScene(new VietnameseLettersScene());
-  app.registerScene(new MathWorkshopScene());
-  app.registerScene(new LogicBuilderScene());
-  app.registerScene(new FamilyHomeScene());
+  app.registerScene(new AdventureScene());
 
-  app.switchScene('home');
+  app.switchScene('adventure');
   app.start();
   updateManager.silentAutoCheck();
 }

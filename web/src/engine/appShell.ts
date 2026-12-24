@@ -21,7 +21,7 @@ import {
   roundRectPath,
 } from '../graphics/painter';
 
-export type SceneId = 'home' | WorldId;
+export type SceneId = 'adventure' | 'home' | WorldId;
 
 export interface PointerEventData {
   id: number;
@@ -32,6 +32,9 @@ export interface PointerEventData {
 export interface Scene {
   id: SceneId;
   title: string;
+  hideBackButton?: boolean;
+  levelWorldId?: WorldId;
+  onBack?: () => boolean;
   enter(app: GameApp): void;
   exit(): void;
   update(dt: number, time: number): void;
@@ -201,7 +204,10 @@ export class GameApp {
         this.closeModal();
         return 'handled';
       }
-      if (this.currentScene && this.currentScene.id !== 'home') {
+      if (this.currentScene?.onBack?.()) {
+        return 'handled';
+      }
+      if (this.currentScene && !this.currentScene.hideBackButton && this.currentScene.id !== 'home') {
         this.switchScene('home');
         return 'handled';
       }
@@ -225,7 +231,16 @@ export class GameApp {
   }
 
   getCurrentSceneId(): SceneId {
-    return this.currentScene?.id ?? 'home';
+    return this.currentScene?.id ?? 'adventure';
+  }
+
+  private getActiveLevelWorld(): WorldId | null {
+    if (!this.currentScene) return null;
+    if (this.currentScene.levelWorldId) return this.currentScene.levelWorldId;
+    if (this.currentScene.id !== 'home' && this.currentScene.id !== 'adventure') {
+      return this.currentScene.id;
+    }
+    return null;
   }
 
   switchScene(id: SceneId): void {
@@ -325,7 +340,7 @@ export class GameApp {
       this.particles.emitRipple(ev.x, ev.y);
 
       // 1. Top-Left Home Back button (in sub-scenes)
-      if (this.currentScene && this.currentScene.id !== 'home') {
+      if (this.currentScene && !this.currentScene.hideBackButton && this.currentScene.id !== 'home') {
         if (ev.x >= 16 && ev.x <= 86 && ev.y >= 16 && ev.y <= 82) {
           soundEngine.playWoodClack(0.7, 1.2);
           narration.triggerHaptic(12);
@@ -343,18 +358,18 @@ export class GameApp {
         return;
       }
 
-      // 2b. Top-Right Level Selector Pill (in sub-scenes: x=1054..1254, y=80..114)
-      if (this.currentScene && this.currentScene.id !== 'home') {
+      // 2b. Top-Right Level Selector Pill (in sub-scenes & adventure: x=1054..1254, y=80..114)
+      const lvWorld = this.getActiveLevelWorld();
+      if (lvWorld) {
         if (ev.x >= 1054 && ev.x <= 1254 && ev.y >= 78 && ev.y <= 116) {
           const seg = Math.floor((ev.x - 1054) / (200 / 3));
           const lv = (Math.max(1, Math.min(3, seg + 1)) as DifficultyLevel);
-          const worldId = this.currentScene.id;
-          if (store.getWorldLevel(worldId) !== lv) {
-            store.setWorldLevel(worldId, lv);
+          if (store.getWorldLevel(lvWorld) !== lv) {
+            store.setWorldLevel(lvWorld, lv);
             soundEngine.playMarimba(lv + 2, 0.24);
             narration.triggerHaptic(14);
             this.particles.burstStars(1054 + seg * 66 + 33, 96, 8);
-            this.currentScene.onLevelChange?.(lv);
+            this.currentScene?.onLevelChange?.(lv);
           }
           return;
         }
@@ -483,7 +498,7 @@ export class GameApp {
 
   private renderChrome(ctx: CanvasRenderingContext2D): void {
     // 1. Back button on sub-scenes
-    if (this.currentScene && this.currentScene.id !== 'home') {
+    if (this.currentScene && !this.currentScene.hideBackButton && this.currentScene.id !== 'home') {
       drawRoundedCard(ctx, 18, 18, 64, 58, 20, '#FFE8B8', INK, 4);
       ctx.save();
       ctx.strokeStyle = INK;
@@ -640,10 +655,10 @@ export class GameApp {
       time: this.time,
     });
 
-    // 6. Sub-scene Level Selector Pill (Lv.1 | Lv.2 | Lv.3 + progress strip)
-    if (this.currentScene && this.currentScene.id !== 'home') {
-      const worldId = this.currentScene.id;
-      const prog = store.getWorldProgress(worldId);
+    // 6. Sub-scene / Adventure Level Selector Pill (Lv.1 | Lv.2 | Lv.3 + progress strip)
+    const lvWorld = this.getActiveLevelWorld();
+    if (lvWorld) {
+      const prog = store.getWorldProgress(lvWorld);
       const px = 1054;
       const py = 80;
       const pw = 200;

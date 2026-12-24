@@ -1,16 +1,16 @@
 {
-    "appVersionCode":  13,
-    "appVersionName":  "2.9.0",
-    "minAppVersionCode":  13,
-    "webPatchVersion":  13,
+    "appVersionCode":  14,
+    "appVersionName":  "3.0.0",
+    "minAppVersionCode":  14,
+    "webPatchVersion":  14,
     "webPatchUrl":  "https://raw.githubusercontent.com/thanhsusan/BeKhamPha/main/remote/BeKhamPha-Web.html",
-    "webPatchSha256":  "446faaf840d27ef09a0f5d29fbd56009c15232b1d4f9bcfcc0e2cc1fb3554b3a",
-    "webPatchNotes":  "Bổ sung đầy đủ thuyết minh hướng dẫn tiếng Việt miền Nam ngắn gọn, dễ hiểu cho toàn bộ 6 game lớn và tất cả mini game nhỏ (kể cả khi chọn chế độ Ít nói và khi chạm Bibo nghe lại).",
-    "apkUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/download/v2.9.0/BeKhamPha-v2.9.0.apk",
-    "apkSha256":  "8295f14ac6499830793a5dbfa02daf276ddc84558c57d8c92e12a208b966a348",
-    "apkNotes":  "Bổ sung đầy đủ thuyết minh hướng dẫn tiếng Việt miền Nam ngắn gọn, dễ hiểu cho toàn bộ 6 game lớn và tất cả mini game nhỏ (kể cả khi chọn chế độ Ít nói và khi chạm Bibo nghe lại).",
-    "latestTag":  "v2.9.0",
-    "releasePageUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/tag/v2.9.0",
+    "webPatchSha256":  "c6bddbf7833027f16714907147dee23b056bb39db1f253d772c2f18df346416f",
+    "webPatchNotes":  "Đại cải tổ v3.0.0: Hợp nhất toàn bộ ứng dụng thành MỘT game phiêu lưu liên hoàn duy nhất (Hành Trình Khám Phá 4 Chặng: Thung Lũng Khủng Long, Bãi Biển Kho Báu, Đồi Kẹo Cầu Vồng, Đường Về Nhà Ba Má) — lái xe độ vật lý nhún êm cùng bạn Khủng Long, vượt 9 trạm học chữ cái, toán, đào kho báu, cứu hỏa, ghép từ, bác sĩ khủng long \u0026 gắn kết gia đình, 100% minh họa trực quan và thuyết minh giọng miền Nam.",
+    "apkUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/download/v3.0.0/BeKhamPha-v3.0.0.apk",
+    "apkSha256":  "f4497d115175f646e21d3a777a5e7a44397dba4d0d096fc073cc4c9bfc8927e2",
+    "apkNotes":  "Đại cải tổ v3.0.0: Hợp nhất toàn bộ ứng dụng thành MỘT game phiêu lưu liên hoàn duy nhất (Hành Trình Khám Phá 4 Chặng: Thung Lũng Khủng Long, Bãi Biển Kho Báu, Đồi Kẹo Cầu Vồng, Đường Về Nhà Ba Má) — lái xe độ vật lý nhún êm cùng bạn Khủng Long, vượt 9 trạm học chữ cái, toán, đào kho báu, cứu hỏa, ghép từ, bác sĩ khủng long \u0026 gắn kết gia đình, 100% minh họa trực quan và thuyết minh giọng miền Nam.",
+    "latestTag":  "v3.0.0",
+    "releasePageUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/tag/v3.0.0",
     "forceMajorUpdate":  false,
-    "updatedAt":  "2026-12-24T12:03:51Z"
+    "updatedAt":  "2026-12-24T12:32:36Z"
 }
