@@ -2875,7 +2875,11 @@ export type MiniIconKey =
   | 'rail_switch'
   | 'dino_nest'
   | 'dino_run'
-  | 'dino_clinic';
+  | 'dino_clinic'
+  | 'letter_monster'
+  | 'letter_track'
+  | 'letter_balloon'
+  | 'letter_train';
 
 export function drawMiniIcon(
   ctx: CanvasRenderingContext2D,
@@ -3749,6 +3753,124 @@ export function drawMiniIcon(
       ctx.fillStyle = '#FF6B8A';
       ctx.beginPath();
       ctx.arc(0, 0, s * 0.16, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+    case 'letter_monster': {
+      // Cute fluffy purple monster face with tiny horns & big smile
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.1;
+      ctx.fillStyle = '#FFD166';
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.44, -s * 0.32);
+      ctx.lineTo(-s * 0.56, -s * 0.68);
+      ctx.lineTo(-s * 0.18, -s * 0.46);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(s * 0.44, -s * 0.32);
+      ctx.lineTo(s * 0.56, -s * 0.68);
+      ctx.lineTo(s * 0.18, -s * 0.46);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#9B7EDE';
+      ctx.beginPath();
+      ctx.arc(0, s * 0.04, s * 0.56, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#FFFDF7';
+      ctx.beginPath();
+      ctx.arc(-s * 0.2, -s * 0.12, s * 0.16, 0, Math.PI * 2);
+      ctx.arc(s * 0.2, -s * 0.12, s * 0.16, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = INK;
+      ctx.beginPath();
+      ctx.arc(-s * 0.2, -s * 0.12, s * 0.08, 0, Math.PI * 2);
+      ctx.arc(s * 0.2, -s * 0.12, s * 0.08, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#4A1F38';
+      ctx.beginPath();
+      ctx.arc(0, s * 0.2, s * 0.26, 0, Math.PI);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#FF758F';
+      ctx.beginPath();
+      ctx.ellipse(0, s * 0.33, s * 0.12, s * 0.07, 0, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+    case 'letter_track': {
+      // Winding S-curve tracing road with golden star at top
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.52, s * 0.52);
+      ctx.bezierCurveTo(-s * 0.52, -s * 0.05, s * 0.52, s * 0.05, s * 0.52, -s * 0.42);
+      ctx.stroke();
+      ctx.strokeStyle = '#FFF5DC';
+      ctx.lineWidth = 2.6;
+      ctx.setLineDash([4, 4]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#FFD166';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(s * 0.52, -s * 0.42, s * 0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#F25444';
+      ctx.beginPath();
+      ctx.arc(-s * 0.52, s * 0.48, s * 0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      break;
+    }
+    case 'letter_balloon': {
+      // Striped hot-air balloon
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2;
+      ctx.fillStyle = '#FF758F';
+      ctx.beginPath();
+      ctx.arc(0, -s * 0.18, s * 0.48, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#FFD166';
+      ctx.beginPath();
+      ctx.ellipse(0, -s * 0.18, s * 0.2, s * 0.46, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#C98E4B';
+      roundRectPath(ctx, -s * 0.18, s * 0.36, s * 0.36, s * 0.26, s * 0.08);
+      ctx.fill();
+      ctx.stroke();
+      break;
+    }
+    case 'letter_train': {
+      // Colorful mini train car with block A
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2;
+      ctx.fillStyle = '#FFD166';
+      roundRectPath(ctx, -s * 0.42, -s * 0.58, s * 0.84, s * 0.64, s * 0.14);
+      ctx.fill();
+      ctx.stroke();
+      drawCrispText(ctx, 'A', 0, -s * 0.24, {
+        size: Math.round(s * 0.52),
+        weight: 800,
+        font: FONT_DISPLAY,
+        color: '#D94848',
+      });
+      ctx.fillStyle = '#5AA9E6';
+      roundRectPath(ctx, -s * 0.66, s * 0.04, s * 1.32, s * 0.32, s * 0.1);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = INK;
+      ctx.beginPath();
+      ctx.arc(-s * 0.36, s * 0.44, s * 0.18, 0, Math.PI * 2);
+      ctx.arc(s * 0.36, s * 0.44, s * 0.18, 0, Math.PI * 2);
       ctx.fill();
       break;
     }
@@ -5719,6 +5841,587 @@ export function drawClinicTool(
     ctx.arc(-9, -9, 4, 0, Math.PI * 2);
     ctx.fill();
   }
+
+  ctx.restore();
+}
+
+export interface MonsterDrawState {
+  mouthOpen: number;
+  mood: 'idle' | 'happy' | 'sour' | 'spicy';
+  lookX?: number;
+  lookY?: number;
+}
+
+export function drawAlphabetMonster(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  scale = 1,
+  time = 0,
+  state: MonsterDrawState = { mouthOpen: 0.25, mood: 'idle' }
+): void {
+  const breathe = 1 + Math.sin(time * 3.1) * 0.025;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 3.5;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+
+  drawContactShadow(ctx, 0, 96, 86, 15, 0.22);
+
+  ctx.save();
+  ctx.scale(1 / breathe, breathe);
+
+  // Cute chubby feet
+  for (const fx of [-42, 42]) {
+    ctx.fillStyle = '#7D5BA6';
+    ctx.beginPath();
+    ctx.ellipse(fx, 86, 26, 14, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // Waving little fluffy arms
+  const wave = Math.sin(time * 4.5) * (state.mood === 'happy' ? 0.35 : 0.12);
+  for (const side of [-1, 1]) {
+    ctx.save();
+    ctx.translate(side * 78, 12);
+    ctx.rotate(side * (0.28 + wave));
+    ctx.fillStyle = '#8F6AD4';
+    ctx.beginPath();
+    ctx.ellipse(side * 16, 0, 28, 16, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Striped playful horns
+  for (const side of [-1, 1]) {
+    ctx.save();
+    ctx.translate(side * 46, -68);
+    ctx.rotate(side * 0.32);
+    ctx.fillStyle = '#FFD166';
+    ctx.beginPath();
+    ctx.moveTo(-14, 16);
+    ctx.quadraticCurveTo(0, -34, 14, 16);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = '#FF9F1C';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-7, 2);
+    ctx.lineTo(7, -2);
+    ctx.moveTo(-4, -10);
+    ctx.lineTo(5, -13);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Fluffy monster body (color shifts slightly on spicy!)
+  const bodyHex = state.mood === 'spicy' ? '#FF758F' : '#9B7EDE';
+  ctx.fillStyle = radialShade(ctx, -20, -28, 108, bodyHex, 24, -22);
+  ctx.beginPath();
+  ctx.ellipse(0, 6, 86, 82, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Top tuft curls
+  ctx.fillStyle = bodyHex;
+  for (const [tx, ty, tr] of [
+    [-16, -74, 14],
+    [0, -82, 16],
+    [16, -74, 14],
+  ]) {
+    ctx.beginPath();
+    ctx.arc(tx, ty, tr, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // Pastel spotted tummy patch
+  ctx.fillStyle = '#E8DCFA';
+  ctx.beginPath();
+  ctx.ellipse(0, 48, 48, 28, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#72EFDD';
+  ctx.beginPath();
+  ctx.arc(-20, 46, 7, 0, Math.PI * 2);
+  ctx.arc(22, 50, 6, 0, Math.PI * 2);
+  ctx.arc(0, 60, 5, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Rosy cheeks
+  ctx.fillStyle = 'rgba(255, 117, 143, 0.5)';
+  ctx.beginPath();
+  ctx.ellipse(-48, -6, 13, 8, 0, 0, Math.PI * 2);
+  ctx.ellipse(48, -6, 13, 8, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Expressive eyes
+  const lx = Math.max(-6, Math.min(6, (state.lookX ?? 0) * 6));
+  const ly = Math.max(-5, Math.min(5, (state.lookY ?? 0) * 5));
+  if (state.mood === 'sour') {
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(-40, -38);
+    ctx.lineTo(-22, -28);
+    ctx.lineTo(-40, -18);
+    ctx.moveTo(40, -38);
+    ctx.lineTo(22, -28);
+    ctx.lineTo(40, -18);
+    ctx.stroke();
+  } else {
+    for (const ex of [-28, 28]) {
+      ctx.fillStyle = '#FFFDF7';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(ex, -28, 20, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = INK;
+      ctx.beginPath();
+      ctx.arc(ex + lx, -28 + ly, 9.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#FFFDF7';
+      ctx.beginPath();
+      ctx.arc(ex + lx - 3, -32 + ly, 3.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Dynamic mouth with cute teeth & tongue!
+  const openH = state.mood === 'sour' ? 14 : 16 + Math.max(0, Math.min(1, state.mouthOpen)) * 34;
+  ctx.fillStyle = '#4A1F38';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 3.2;
+  ctx.beginPath();
+  if (state.mood === 'sour') {
+    roundRectPath(ctx, -34, 6, 68, openH, 8);
+  } else {
+    ctx.ellipse(0, 14, 40, openH * 0.68, 0, 0, Math.PI * 2);
+  }
+  ctx.fill();
+  ctx.stroke();
+
+  if (state.mood !== 'sour') {
+    // Pink tongue
+    ctx.fillStyle = '#FF758F';
+    ctx.beginPath();
+    ctx.ellipse(0, 14 + openH * 0.34, 21, Math.max(5, openH * 0.24), 0, 0, Math.PI * 2);
+    ctx.fill();
+    // 2 goofy white teeth
+    ctx.fillStyle = '#FFFDF7';
+    for (const tx of [-14, 14]) {
+      roundRectPath(ctx, tx - 6, 14 - openH * 0.56, 12, 10, 3);
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+
+  // Spicy steam clouds!
+  if (state.mood === 'spicy') {
+    const puff = 1 + Math.sin(time * 18) * 0.18;
+    for (const side of [-1, 1]) {
+      ctx.save();
+      ctx.translate(side * 96, -26 - Math.sin(time * 12) * 8);
+      ctx.scale(puff, puff);
+      ctx.fillStyle = 'rgba(255,255,255,0.88)';
+      ctx.beginPath();
+      ctx.arc(0, 0, 14, 0, Math.PI * 2);
+      ctx.arc(side * 12, -8, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  ctx.restore();
+  ctx.restore();
+}
+
+export function drawLetterCookie(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  radius: number,
+  letter: string,
+  accentColor: string,
+  highlight = false
+): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.strokeStyle = highlight ? '#FF9F1C' : INK;
+  ctx.lineWidth = highlight ? 4.2 : 3;
+
+  // Soft shadow
+  ctx.fillStyle = 'rgba(59,49,43,0.16)';
+  ctx.beginPath();
+  ctx.arc(0, 5, radius, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Scalloped golden biscuit edge
+  ctx.fillStyle = '#E6B26D';
+  ctx.beginPath();
+  const lobes = 10;
+  for (let i = 0; i <= lobes * 2; i++) {
+    const ang = (i * Math.PI) / lobes;
+    const r = i % 2 === 0 ? radius : radius * 0.91;
+    const px = Math.cos(ang) * r;
+    const py = Math.sin(ang) * r;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Cream icing center disk
+  ctx.fillStyle = '#FFFDF7';
+  ctx.strokeStyle = accentColor;
+  ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  ctx.arc(0, 0, radius * 0.76, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Tiny sprinkles around rim
+  const sprinkleCols = ['#FF758F', '#FFD166', '#4ECDC4', '#9B7EDE'];
+  for (let i = 0; i < 6; i++) {
+    const ang = i * (Math.PI / 3) + 0.35;
+    ctx.fillStyle = sprinkleCols[i % sprinkleCols.length];
+    ctx.beginPath();
+    ctx.arc(Math.cos(ang) * radius * 0.84, Math.sin(ang) * radius * 0.84, 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Crisp Vietnamese letter
+  drawCrispText(ctx, letter, 0, 3, {
+    size: Math.round(radius * 0.96),
+    weight: 800,
+    font: FONT_DISPLAY,
+    color: INK,
+  });
+
+  ctx.restore();
+}
+
+export function drawCloudAirship(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  scale = 1,
+  time = 0,
+  tilt = 0
+): void {
+  ctx.save();
+  ctx.translate(x, y + Math.sin(time * 2.8) * 5);
+  ctx.rotate(tilt);
+  ctx.scale(scale, scale);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 3;
+  ctx.lineJoin = 'round';
+
+  // Rigging ropes
+  ctx.strokeStyle = '#7D5A38';
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.moveTo(-26, -18);
+  ctx.lineTo(-18, 20);
+  ctx.moveTo(26, -18);
+  ctx.lineTo(18, 20);
+  ctx.stroke();
+
+  // Rear spinning propeller
+  ctx.fillStyle = '#FFD166';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.ellipse(-66, -34, 6, 12 + Math.abs(Math.sin(time * 18)) * 8, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Dirigible balloon hull
+  ctx.fillStyle = verticalGrad(ctx, -68, -2, '#FF758F', 18, -14);
+  ctx.beginPath();
+  ctx.ellipse(0, -36, 62, 34, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Decorative sunny cream stripe
+  ctx.fillStyle = '#FFD166';
+  ctx.beginPath();
+  ctx.ellipse(0, -36, 56, 11, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Wicker basket
+  ctx.fillStyle = '#D99B52';
+  roundRectPath(ctx, -28, 16, 56, 30, 10);
+  ctx.fill();
+  ctx.stroke();
+  ctx.strokeStyle = '#9E611E';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-26, 28);
+  ctx.lineTo(26, 28);
+  ctx.stroke();
+
+  // Cute tiny pilot bear peeking out!
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.2;
+  ctx.fillStyle = '#FFF5DC';
+  ctx.beginPath();
+  ctx.arc(0, 10, 13, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(-11, -1, 5, 0, Math.PI * 2);
+  ctx.arc(11, -1, 5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = INK;
+  ctx.beginPath();
+  ctx.arc(-4.5, 9, 2.2, 0, Math.PI * 2);
+  ctx.arc(4.5, 9, 2.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#EF476F';
+  ctx.beginPath();
+  ctx.arc(0, 13, 2.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+export function drawLetterParachute(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  letter: string,
+  canopyColor: string,
+  time = 0,
+  bonusKind?: 'duck' | 'bubble'
+): void {
+  const sway = Math.sin(time * 2.6 + x * 0.02) * 0.08;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(sway);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.6;
+
+  // Rigging lines
+  ctx.strokeStyle = '#7D5A38';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-36, -12);
+  ctx.lineTo(-16, 26);
+  ctx.moveTo(36, -12);
+  ctx.lineTo(16, 26);
+  ctx.moveTo(0, -14);
+  ctx.lineTo(0, 26);
+  ctx.stroke();
+
+  // Scalloped pastel canopy
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.6;
+  ctx.fillStyle = bonusKind ? '#FFD166' : canopyColor;
+  ctx.beginPath();
+  ctx.arc(0, -12, 40, Math.PI, Math.PI * 2);
+  ctx.quadraticCurveTo(22, -4, 0, -14);
+  ctx.quadraticCurveTo(-22, -4, -40, -12);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.45)';
+  ctx.beginPath();
+  ctx.ellipse(-12, -32, 12, 6, -0.35, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Hanging basket or bonus toy!
+  if (bonusKind === 'duck') {
+    drawRubberDuck(ctx, 0, 42, 0.78, Math.sin(time * 8) * 0.08);
+  } else if (bonusKind === 'bubble') {
+    ctx.fillStyle = 'rgba(144, 224, 239, 0.78)';
+    ctx.strokeStyle = '#48CAE4';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 42, 24, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    ctx.beginPath();
+    ctx.arc(-8, 34, 6, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    ctx.fillStyle = '#FFFDF7';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    roundRectPath(ctx, -28, 22, 56, 54, 15);
+    ctx.fill();
+    ctx.stroke();
+    drawCrispText(ctx, letter, 0, 50, {
+      size: 32,
+      weight: 800,
+      font: FONT_DISPLAY,
+      color: INK,
+    });
+  }
+
+  ctx.restore();
+}
+
+export function drawWordTrainLocomotive(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  scale = 1,
+  time = 0,
+  wheelSpin = 0
+): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 3;
+  ctx.lineJoin = 'round';
+
+  // Smokestack & cute puff
+  ctx.fillStyle = '#3B312B';
+  roundRectPath(ctx, -56, -78, 22, 34, 5);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#FFD166';
+  roundRectPath(ctx, -62, -84, 34, 10, 4);
+  ctx.fill();
+  ctx.stroke();
+
+  const puffY = -104 - ((time * 36) % 24);
+  ctx.fillStyle = 'rgba(255,255,255,0.82)';
+  ctx.beginPath();
+  ctx.arc(-45, puffY, 12, 0, Math.PI * 2);
+  ctx.arc(-32, puffY - 8, 9, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Red boiler body
+  ctx.fillStyle = verticalGrad(ctx, -52, 8, '#F25444', 18, -16);
+  roundRectPath(ctx, -68, -48, 86, 56, 12);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#FFD166';
+  ctx.fillRect(-66, -12, 82, 8);
+
+  // Driver cab
+  ctx.fillStyle = verticalGrad(ctx, -78, 12, '#4ECDC4', 18, -14);
+  roundRectPath(ctx, 10, -82, 62, 90, 12);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#FFD166';
+  roundRectPath(ctx, 4, -90, 74, 12, 5);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#DFF4FF';
+  roundRectPath(ctx, 22, -68, 38, 34, 8);
+  ctx.fill();
+  ctx.stroke();
+
+  // Front cowcatcher
+  ctx.fillStyle = '#FFB703';
+  ctx.beginPath();
+  ctx.moveTo(-68, 8);
+  ctx.lineTo(-92, 24);
+  ctx.lineTo(-68, 24);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Smiling headlamp on nose
+  ctx.fillStyle = '#FFF6B8';
+  ctx.beginPath();
+  ctx.arc(-68, -28, 10, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Spinning coupled wheels
+  for (const [wx, wr] of [
+    [-42, 16],
+    [-2, 16],
+    [42, 21],
+  ]) {
+    drawTreadWheel(ctx, wx, 24 - wr + 18, wr, '#FFD166', wheelSpin);
+  }
+
+  ctx.restore();
+}
+
+export function drawWordTrainCar(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  color: string,
+  letter: string | null,
+  ghostLetter: string | null,
+  wheelSpin = 0,
+  glow = false
+): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 3;
+  ctx.lineJoin = 'round';
+
+  // Left coupling bar
+  ctx.fillStyle = '#5C544E';
+  ctx.fillRect(-18, 2, 20, 8);
+  ctx.strokeRect(-18, 2, 20, 8);
+
+  // Car flatbed
+  ctx.fillStyle = verticalGrad(ctx, -10, 22, color, 16, -14);
+  roundRectPath(ctx, 0, -4, w, 24, 9);
+  ctx.fill();
+  ctx.stroke();
+
+  // Slot / Letter block sitting on car
+  const bx = 10;
+  const bw = w - 20;
+  const bh = h;
+  const by = -bh - 2;
+  if (letter) {
+    drawRoundedCard(ctx, bx, by, bw, bh, 18, '#FFF5D6', '#FF9F1C', 4);
+    drawCrispText(ctx, letter, bx + bw * 0.5, by + bh * 0.52, {
+      size: Math.round(bh * 0.56),
+      weight: 800,
+      font: FONT_DISPLAY,
+      color: '#B54836',
+    });
+  } else {
+    ctx.fillStyle = glow ? '#FFF3B0' : 'rgba(255,253,247,0.78)';
+    ctx.strokeStyle = glow ? '#FF9F1C' : '#9C8A76';
+    ctx.lineWidth = glow ? 4 : 3;
+    ctx.setLineDash([8, 6]);
+    roundRectPath(ctx, bx, by, bw, bh, 18);
+    ctx.fill();
+    ctx.stroke();
+    ctx.setLineDash([]);
+    if (ghostLetter) {
+      ctx.globalAlpha = 0.34;
+      drawCrispText(ctx, ghostLetter, bx + bw * 0.5, by + bh * 0.52, {
+        size: Math.round(bh * 0.54),
+        weight: 800,
+        font: FONT_DISPLAY,
+        color: INK,
+      });
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  // Spinning wheels
+  drawTreadWheel(ctx, 28, 28, 15, '#FFD166', wheelSpin);
+  drawTreadWheel(ctx, w - 28, 28, 15, '#FFD166', wheelSpin);
 
   ctx.restore();
 }

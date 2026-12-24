@@ -38,6 +38,19 @@ import {
   isFoodFavoriteForSpecies,
   sampleDinoTerrainY,
 } from '../data/dinoWorldData';
+import {
+  ALL_WORD_TRAINS,
+  DIACRITIC_TWINS,
+  EXTRA_WORD_PUZZLES,
+  LETTER_GROUPS,
+  TRACE_BUDDIES,
+  generateMonsterRound,
+  generateSkyDistractors,
+  generateWordCrateOptions,
+  generateWordTrainPool,
+  getSkyTargetGoal,
+  hasVietnameseDiacritic,
+} from '../data/letterWorldData';
 import Matter from 'matter-js';
 import { PhysicsSandbox } from '../engine/physics';
 import { computeRenderDpr } from '../engine/appShell';
@@ -397,6 +410,68 @@ describe('Physics Realism & Render Performance', () => {
         expect(new Set(cc.ailments).size).toBe(lv);
         for (const a of cc.ailments) {
           expect(validTools.has(CLINIC_AILMENTS[a].requiredTool)).toBe(true);
+        }
+      }
+    }
+  });
+
+  it('validates rebuilt Vietnamese Letters World data, diacritic groups, and generators', () => {
+    expect(LETTER_GROUPS.length).toBe(8);
+    const allIdx = LETTER_GROUPS.flatMap((g) => g.indices);
+    expect(allIdx.length).toBe(29);
+    expect(new Set(allIdx).size).toBe(29);
+    for (let i = 0; i < 29; i++) {
+      expect(allIdx).toContain(i);
+    }
+
+    for (const ch of ['Ă', 'Â', 'Đ', 'Ê', 'Ô', 'Ơ', 'Ư']) {
+      expect(hasVietnameseDiacritic(ch)).toBe(true);
+    }
+    expect(hasVietnameseDiacritic('A')).toBe(false);
+    expect(hasVietnameseDiacritic('B')).toBe(false);
+    expect(DIACRITIC_TWINS.A).toEqual(['Ă', 'Â']);
+
+    const expectedCounts: Record<1 | 2 | 3, number> = { 1: 3, 2: 4, 3: 5 };
+    for (const lv of [1, 2, 3] as const) {
+      for (const idx of [0, 5, 16, 24]) {
+        const round = generateMonsterRound(idx, lv);
+        expect(round.cookieIndices.length).toBe(expectedCounts[lv]);
+        expect(new Set(round.cookieIndices).size).toBe(expectedCounts[lv]);
+        expect(round.cookieIndices).toContain(idx);
+        for (const ci of round.cookieIndices) {
+          expect(ci).toBeGreaterThanOrEqual(0);
+          expect(ci).toBeLessThan(29);
+        }
+      }
+    }
+    const lv3A = generateMonsterRound(0, 3);
+    expect(lv3A.cookieIndices.some((ci) => ci === 1 || ci === 2)).toBe(true);
+
+    expect(TRACE_BUDDIES.length).toBe(4);
+    expect(getSkyTargetGoal(1)).toBe(3);
+    expect(getSkyTargetGoal(2)).toBe(4);
+    expect(getSkyTargetGoal(3)).toBe(5);
+
+    const distractors = generateSkyDistractors(0, 3, 3);
+    expect(distractors.length).toBe(3);
+    expect(new Set(distractors).size).toBe(3);
+    expect(distractors).not.toContain(0);
+
+    expect(EXTRA_WORD_PUZZLES.length).toBe(8);
+    expect(ALL_WORD_TRAINS.length).toBe(24);
+    for (const p of ALL_WORD_TRAINS) {
+      expect(p.letters.join('')).toBe(p.word);
+    }
+
+    for (const age of ['3-4', '5-6'] as const) {
+      for (const lv of [1, 2, 3] as const) {
+        const pool = generateWordTrainPool(lv, age);
+        expect(pool.length).toBeGreaterThan(0);
+        const sample = pool[0];
+        const crates = generateWordCrateOptions(sample, lv);
+        expect(crates.length).toBe(sample.letters.length + (lv - 1));
+        for (const ch of sample.letters) {
+          expect(crates).toContain(ch);
         }
       }
     }

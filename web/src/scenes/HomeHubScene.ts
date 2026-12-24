@@ -62,7 +62,7 @@ const WORLD_CARDS: WorldCardDef[] = [
   {
     id: 'letters',
     title: 'Vườn Chữ Cái Việt',
-    subtitle: '29 chữ, bong bóng & tập tô',
+    subtitle: 'Quái vật chữ, đường đua viết, khí cầu & tàu từ',
     x: 848,
     y: 168,
     w: 348,

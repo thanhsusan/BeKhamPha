@@ -1,16 +1,16 @@
 {
-    "appVersionCode":  10,
-    "appVersionName":  "2.6.0",
-    "minAppVersionCode":  10,
-    "webPatchVersion":  10,
+    "appVersionCode":  11,
+    "appVersionName":  "2.7.0",
+    "minAppVersionCode":  11,
+    "webPatchVersion":  11,
     "webPatchUrl":  "https://raw.githubusercontent.com/thanhsusan/BeKhamPha/main/remote/BeKhamPha-Web.html",
-    "webPatchSha256":  "1a91e8855093ed7b6ae08e9f6787f791a5150808f10701649efa9951e34ab014",
-    "webPatchNotes":  "Lột xác hoàn toàn game số 2 Thung Lũng Khủng Long: 5 loài khủng long (thêm Gai Lưng \u0026 Giáp Sắt), 4 chế độ mới (Chăm Nuôi tiến hóa \u0026 ăn cỏ/ăn thịt, Phiêu Lưu 3 vùng đất tiền sử, Đào Lật Thẻ 6 cấp, Bác Sĩ Dino khám bệnh X-Quang hài hước \u0026 thẻ kiến thức).",
-    "apkUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/download/v2.6.0/BeKhamPha-v2.6.0.apk",
-    "apkSha256":  "a778eefb9ea55d5151ad22a05d6811611c166358153f4ee8af8d4b2e1e777fcf",
-    "apkNotes":  "Lột xác hoàn toàn game số 2 Thung Lũng Khủng Long: 5 loài khủng long (thêm Gai Lưng \u0026 Giáp Sắt), 4 chế độ mới (Chăm Nuôi tiến hóa \u0026 ăn cỏ/ăn thịt, Phiêu Lưu 3 vùng đất tiền sử, Đào Lật Thẻ 6 cấp, Bác Sĩ Dino khám bệnh X-Quang hài hước \u0026 thẻ kiến thức).",
-    "latestTag":  "v2.6.0",
-    "releasePageUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/tag/v2.6.0",
+    "webPatchSha256":  "62e0b1a4a60e5da1c81be9e0ac77ca3cf09653c57aeda9bcf5c0c0372fc454ab",
+    "webPatchNotes":  "Lột xác hoàn toàn game số 3 Vườn Chữ Cái Việt: 4 trò chơi mới hoàn toàn (Quái Vật Ăn Chữ phân biệt dấu tiếng Việt, Đường Đua Nét Chữ 4 nhân vật \u0026 sticker, Khinh Khí Cầu bắt âm đầu, Tàu Hỏa Ghép Từ 24 từ minh hoạ).",
+    "apkUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/download/v2.7.0/BeKhamPha-v2.7.0.apk",
+    "apkSha256":  "ac9c548744aa2c87bd1fa7730aa3c7af3bf61690611f96ac7cf934bc839e40ce",
+    "apkNotes":  "Lột xác hoàn toàn game số 3 Vườn Chữ Cái Việt: 4 trò chơi mới hoàn toàn (Quái Vật Ăn Chữ phân biệt dấu tiếng Việt, Đường Đua Nét Chữ 4 nhân vật \u0026 sticker, Khinh Khí Cầu bắt âm đầu, Tàu Hỏa Ghép Từ 24 từ minh hoạ).",
+    "latestTag":  "v2.7.0",
+    "releasePageUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/tag/v2.7.0",
     "forceMajorUpdate":  false,
-    "updatedAt":  "2026-12-24T11:33:08Z"
+    "updatedAt":  "2026-12-24T11:43:35Z"
 }
