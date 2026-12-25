@@ -15,13 +15,13 @@ import {
   FONT_BODY,
   FONT_DISPLAY,
   INK,
-  drawBibo,
   drawCrispText,
   drawRoundedCard,
   roundRectPath,
-} from '../graphics/painter';
+} from '../graphics/uiKit';
+import { drawSprite } from '../assets/spriteLoader';
 
-export type SceneId = 'adventure' | 'home' | WorldId;
+export type SceneId = 'maker' | 'home' | WorldId;
 
 export interface PointerEventData {
   id: number;
@@ -231,13 +231,13 @@ export class GameApp {
   }
 
   getCurrentSceneId(): SceneId {
-    return this.currentScene?.id ?? 'adventure';
+    return this.currentScene?.id ?? 'maker';
   }
 
   private getActiveLevelWorld(): WorldId | null {
     if (!this.currentScene) return null;
     if (this.currentScene.levelWorldId) return this.currentScene.levelWorldId;
-    if (this.currentScene.id !== 'home' && this.currentScene.id !== 'adventure') {
+    if (this.currentScene.id !== 'home' && this.currentScene.id !== 'maker') {
       return this.currentScene.id;
     }
     return null;
@@ -630,30 +630,21 @@ export class GameApp {
       ctx.restore();
     }
 
-    // 5. Bottom-Left Bibo Companion (compact, never blocks toys)
+    // 5. Bottom-Left Hand-Painted Baby Dino Companion (repeat narration on tap)
     const bx = 56;
     const by = LOGICAL_H - 54;
-    const lookX = (this.pointerX - bx) * 0.015;
-    const lookY = (this.pointerY - by) * 0.015;
-
     ctx.save();
     ctx.fillStyle = 'rgba(255, 249, 238, 0.94)';
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = this.speakState.speaking ? '#FF9F1C' : INK;
+    ctx.lineWidth = this.speakState.speaking ? 4 : 3;
     ctx.beginPath();
-    ctx.arc(bx, by, 38, 0, Math.PI * 2);
+    ctx.arc(bx, by, 40, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
     ctx.restore();
 
-    const sBibo = 0.74 + Math.sin(this.biboBounce * Math.PI) * 0.1;
-    drawBibo(ctx, bx, by + 3, sBibo, {
-      lookX,
-      lookY,
-      speaking: this.speakState.speaking,
-      mood: this.speakState.speaking ? 'excited' : 'happy',
-      time: this.time,
-    });
+    const sBibo = 1 + Math.sin(this.biboBounce * Math.PI) * 0.14 + (this.speakState.speaking ? Math.sin(this.time * 12) * 0.04 : 0);
+    drawSprite(ctx, 'char_dino', bx, by + 1 - Math.abs(Math.sin(this.time * (this.speakState.speaking ? 9 : 2))) * 2, 66 * sBibo);
 
     // 6. Sub-scene / Adventure Level Selector Pill (Lv.1 | Lv.2 | Lv.3 + progress strip)
     const lvWorld = this.getActiveLevelWorld();

@@ -1,16 +1,16 @@
 {
-    "appVersionCode":  14,
-    "appVersionName":  "3.0.0",
-    "minAppVersionCode":  14,
-    "webPatchVersion":  14,
+    "appVersionCode":  15,
+    "appVersionName":  "4.0.0",
+    "minAppVersionCode":  15,
+    "webPatchVersion":  15,
     "webPatchUrl":  "https://raw.githubusercontent.com/thanhsusan/BeKhamPha/main/remote/BeKhamPha-Web.html",
-    "webPatchSha256":  "c6bddbf7833027f16714907147dee23b056bb39db1f253d772c2f18df346416f",
-    "webPatchNotes":  "Đại cải tổ v3.0.0: Hợp nhất toàn bộ ứng dụng thành MỘT game phiêu lưu liên hoàn duy nhất (Hành Trình Khám Phá 4 Chặng: Thung Lũng Khủng Long, Bãi Biển Kho Báu, Đồi Kẹo Cầu Vồng, Đường Về Nhà Ba Má) — lái xe độ vật lý nhún êm cùng bạn Khủng Long, vượt 9 trạm học chữ cái, toán, đào kho báu, cứu hỏa, ghép từ, bác sĩ khủng long \u0026 gắn kết gia đình, 100% minh họa trực quan và thuyết minh giọng miền Nam.",
-    "apkUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/download/v3.0.0/BeKhamPha-v3.0.0.apk",
-    "apkSha256":  "f4497d115175f646e21d3a777a5e7a44397dba4d0d096fc073cc4c9bfc8927e2",
-    "apkNotes":  "Đại cải tổ v3.0.0: Hợp nhất toàn bộ ứng dụng thành MỘT game phiêu lưu liên hoàn duy nhất (Hành Trình Khám Phá 4 Chặng: Thung Lũng Khủng Long, Bãi Biển Kho Báu, Đồi Kẹo Cầu Vồng, Đường Về Nhà Ba Má) — lái xe độ vật lý nhún êm cùng bạn Khủng Long, vượt 9 trạm học chữ cái, toán, đào kho báu, cứu hỏa, ghép từ, bác sĩ khủng long \u0026 gắn kết gia đình, 100% minh họa trực quan và thuyết minh giọng miền Nam.",
-    "latestTag":  "v3.0.0",
-    "releasePageUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/tag/v3.0.0",
+    "webPatchSha256":  "1e1b45506d517e3373b0fe999c6e277fb08309f78437ac11ef2e6337b2424a2c",
+    "webPatchNotes":  "Xây mới hoàn toàn v4.0.0 — Xưởng Chế Tạo Của Bé: đồ hoạ minh hoạ vẽ tay phong cách tranh truyện (14 ảnh nền \u0026 phụ tùng Nano Banana WebP tách nền + 6 sprite gouache đồng bộ), tự lắp ghép Xe/Tàu/Máy Bay/Robot với bánh xe, phao nổi, chong chóng, cánh lượn, tên lửa, vòi nước rồi lái thử ngay trên 4 địa hình vật lý 2.5D (Matter.js) có đồi dốc, bùn, nước nổi thật, thùng gỗ va chạm và nhiệm vụ đếm số, chữ cái Việt, hình khối giúp cư dân, thuyết minh giọng miền Nam vi-VN-HoaiMyNeural.",
+    "apkUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/download/v4.0.0/BeKhamPha-v4.0.0.apk",
+    "apkSha256":  "ab7dfdc1acc2573b4e787ec49aecbfa20a66a94aca248f7b37279413d7abc356",
+    "apkNotes":  "Xây mới hoàn toàn v4.0.0 — Xưởng Chế Tạo Của Bé: đồ hoạ minh hoạ vẽ tay phong cách tranh truyện (14 ảnh nền \u0026 phụ tùng Nano Banana WebP tách nền + 6 sprite gouache đồng bộ), tự lắp ghép Xe/Tàu/Máy Bay/Robot với bánh xe, phao nổi, chong chóng, cánh lượn, tên lửa, vòi nước rồi lái thử ngay trên 4 địa hình vật lý 2.5D (Matter.js) có đồi dốc, bùn, nước nổi thật, thùng gỗ va chạm và nhiệm vụ đếm số, chữ cái Việt, hình khối giúp cư dân, thuyết minh giọng miền Nam vi-VN-HoaiMyNeural.",
+    "latestTag":  "v4.0.0",
+    "releasePageUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/tag/v4.0.0",
     "forceMajorUpdate":  false,
-    "updatedAt":  "2026-12-24T12:32:36Z"
+    "updatedAt":  "2026-12-25T13:14:16Z"
 }

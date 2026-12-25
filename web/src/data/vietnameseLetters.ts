@@ -1,11 +1,9 @@
-import { ArtKey } from '../graphics/letterArt';
-
 export interface LetterEntry {
   letter: string;
   spokenName: string;
   word: string;
   sentence: string;
-  artKey: ArtKey;
+  artKey: string;
   color: string;
   strokes: Array<Array<[number, number]>>;
 }
@@ -14,7 +12,7 @@ export interface WordPuzzle {
   word: string;
   letters: string[];
   spokenWord: string;
-  artKey: ArtKey;
+  artKey: string;
   minAge: '3-4' | '5-6';
 }
 

@@ -10,7 +10,8 @@ import './styles/main.css';
 
 import { GameApp } from './engine/appShell';
 import { ParentOverlay } from './ui/parentOverlay';
-import { AdventureScene } from './scenes/AdventureScene';
+import { MakerGameScene } from './scenes/MakerGameScene';
+import { preloadSprites } from './assets/spriteLoader';
 import { updateManager } from './update/updateManager';
 
 async function bootstrap(): Promise<void> {
@@ -20,16 +21,19 @@ async function bootstrap(): Promise<void> {
     throw new Error('Thiếu phần tử #game-canvas hoặc #ui-overlay');
   }
 
-  if (typeof document !== 'undefined' && 'fonts' in document) {
-    await Promise.race([
-      Promise.all([
-        document.fonts.load('800 32px "Baloo 2"'),
-        document.fonts.load('800 20px "Nunito"'),
-        document.fonts.ready,
-      ]),
-      new Promise((resolve) => window.setTimeout(resolve, 750)),
-    ]);
-  }
+  await Promise.race([
+    Promise.all([
+      preloadSprites(),
+      typeof document !== 'undefined' && 'fonts' in document
+        ? Promise.all([
+            document.fonts.load('800 32px "Baloo 2"'),
+            document.fonts.load('800 20px "Nunito"'),
+            document.fonts.ready,
+          ])
+        : Promise.resolve(),
+    ]),
+    new Promise((resolve) => window.setTimeout(resolve, 1600)),
+  ]);
 
   const parentOverlay = new ParentOverlay(overlayEl);
 
@@ -39,9 +43,9 @@ async function bootstrap(): Promise<void> {
     closeModal: () => parentOverlay.close(),
   });
 
-  app.registerScene(new AdventureScene());
+  app.registerScene(new MakerGameScene());
 
-  app.switchScene('adventure');
+  app.switchScene('maker');
   app.start();
   updateManager.silentAutoCheck();
 }

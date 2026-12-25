@@ -2,6 +2,8 @@
 web/node_modules/
 web/dist/
 web/.voice-cache/
+web/raw-assets/
+web/.sprite-cache/
 web/test_*.mp3
 *.log
 

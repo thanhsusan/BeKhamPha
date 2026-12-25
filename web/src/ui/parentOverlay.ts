@@ -6,12 +6,12 @@ import { musicEngine } from '../audio/musicEngine';
 import { updateManager } from '../update/updateManager';
 
 const WORLD_LABELS: Array<{ id: WorldId; name: string }> = [
-  { id: 'town', name: 'Lái Xe & Thám Hiểm' },
-  { id: 'dino', name: 'Khủng Long & Thiên Nhiên' },
-  { id: 'letters', name: 'Chữ Cái & Ghép Từ' },
-  { id: 'math', name: 'Toán Đếm & Thăng Bằng' },
-  { id: 'logic', name: 'Đào Kho Báu & Cứu Hỏa' },
-  { id: 'family', name: 'Gia Đình & Gắn Kết' },
+  { id: 'town', name: 'Chế Tạo & Lái Thử' },
+  { id: 'dino', name: 'Khám Phá Địa Hình' },
+  { id: 'letters', name: 'Cổng Chữ Cái Việt' },
+  { id: 'math', name: 'Đếm Số & Giao Hàng' },
+  { id: 'logic', name: 'Sửa Cầu Hình Khối' },
+  { id: 'family', name: 'Giúp Cư Dân & Gia Đình' },
 ];
 
 export class ParentOverlay {
