@@ -1,4 +1,4 @@
-# Bé Khám Phá v5.1.0 — Phòng Đồ Chơi Gỗ Montessori
+# Bé Khám Phá v5.2.0 — Phòng Đồ Chơi Gỗ Montessori
 
 Ứng dụng đồ chơi giáo dục tương tác cho bé 3–6 tuổi (cảm hứng từ **Pok Pok Playroom**): thiết kế tối giản, không chấm điểm/đếm giờ, không popup trắc nghiệm gò bó — ưu tiên thao tác vật lý tự nhiên, âm thanh ASMR mộc mạc và giọng thuyết minh miền Nam ấm áp (`vi-VN-HoaiMyNeural` + giọng thu âm thật của Ba/Má).
 
@@ -12,10 +12,10 @@
 
 Ngoài ra trên nóc kệ có **Hộp Thư Trái Tim Gia Đình** (12 thẻ gắn kết Ba/Má) và **Cửa sổ đổi sáng** (Nắng sớm / Hoàng hôn / Đêm sao).
 
-## Cập nhật trong app (v4 / v5.0 → v5.1)
+## Cập nhật trong app (v4 / v5.0 / v5.1 → v5.2)
 - Giữ nguyên `applicationId = "com.bekhampha.app"`, toàn bộ tên bé, cài đặt và giọng thu âm của Ba Má.
-- Mở biểu tượng **Bánh răng** góc trên phải (giữ 1.5s) → giải phép tính nhỏ → tab **Cập Nhật** → tải bản **v5.1.0** trực tiếp trên máy tính bảng.
+- Mở biểu tượng **Bánh răng** góc trên phải (giữ 1.5s) → giải phép tính nhỏ → tab **Cập Nhật** → tải bản **v5.2.0** trực tiếp trên máy tính bảng.
 
 ## Build & Phát hành
 - Test web: `cd web; npm test; npm run build`
-- Build & publish: `.\publish_release.ps1 -Mode major -VersionName '5.1.0' -MinAppVersionCode 15 -Notes '...'`
+- Build & publish: `.\publish_release.ps1 -Mode major -VersionName '5.2.0' -MinAppVersionCode 15 -Notes '...'`

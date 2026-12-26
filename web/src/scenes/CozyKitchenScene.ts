@@ -13,6 +13,7 @@ import {
   drawWoodPanel,
   fillLinenBackdrop,
 } from '../graphics/pokArt';
+import { StaticLayerCache } from '../graphics/spriteCache';
 import {
   DINERS,
   INGREDIENTS,
@@ -43,6 +44,7 @@ export class CozyKitchenScene implements Scene {
     | null = null;
   private steamTimer = 0;
   private knifeAnim = 0;
+  private backdropCache = new StaticLayerCache();
 
   enter(app: GameApp): void {
     this.app = app;
@@ -58,6 +60,7 @@ export class CozyKitchenScene implements Scene {
 
   exit(): void {
     this.dragItem = null;
+    this.backdropCache.clear();
   }
 
   getRepeatInstruction(): string {
@@ -223,62 +226,107 @@ export class CozyKitchenScene implements Scene {
 
   render(ctx: CanvasRenderingContext2D, time: number): void {
     const b = getVisibleWorldBounds();
-    fillLinenBackdrop(ctx, b, 'morning');
+    const stateKey = this.state.boardItem ? 'chop' : 'empty';
+    this.app.drawStaticLayer(ctx, this.backdropCache, stateKey, (octx) => {
+      fillLinenBackdrop(octx, b, 'morning');
 
-    // Warm ceramic tile backsplash
-    ctx.save();
-    ctx.strokeStyle = 'rgba(130,98,66,0.12)';
-    ctx.lineWidth = 2;
-    for (let y = 232; y < 456; y += 36) {
-      ctx.beginPath();
-      ctx.moveTo(b.left, y);
-      ctx.lineTo(b.right, y);
-      ctx.stroke();
-      const rowOff = (Math.floor(y / 36) % 2) * 32;
-      for (let x = Math.floor(b.left / 64) * 64 + rowOff; x < b.right; x += 64) {
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.lineTo(x, y + 36);
-        ctx.stroke();
+      // Warm ceramic tile backsplash (batched into 1 stroke!)
+      octx.save();
+      octx.strokeStyle = 'rgba(130,98,66,0.12)';
+      octx.lineWidth = 2;
+      octx.beginPath();
+      for (let y = 232; y < 456; y += 36) {
+        octx.moveTo(b.left, y);
+        octx.lineTo(b.right, y);
+        const rowOff = (Math.floor(y / 36) % 2) * 32;
+        for (let x = Math.floor(b.left / 64) * 64 + rowOff; x < b.right; x += 64) {
+          octx.moveTo(x, y);
+          octx.lineTo(x, y + 36);
+        }
       }
-    }
-    ctx.restore();
+      octx.stroke();
+      octx.restore();
 
-    // Warm solid-oak kitchen counter
-    drawWoodPanel(ctx, b.left, 452, b.width, b.bottom - 452, 0, {
-      fill: POK_PALETTE.woodMid,
-      shadowOffset: 0,
-      depth: 0,
-      borderWidth: 3,
-    });
-    ctx.fillStyle = POK_PALETTE.woodDark;
-    ctx.fillRect(b.left, 452, b.width, 10);
+      // Warm solid-oak kitchen counter
+      drawWoodPanel(octx, b.left, 452, b.width, b.bottom - 452, 0, {
+        fill: POK_PALETTE.woodMid,
+        shadowOffset: 0,
+        depth: 0,
+        borderWidth: 3,
+      });
+      octx.fillStyle = POK_PALETTE.woodDark;
+      octx.fillRect(b.left, 452, b.width, 10);
 
-    // Top oak ingredient shelf
-    drawWoodPanel(ctx, 96, 112, 1088, 112, 20, {
-      fill: POK_PALETTE.woodLight,
-      shadowOffset: 5,
-      depth: 5,
-      borderWidth: 3,
-    });
-    INGREDIENTS.forEach((ing, i) => {
-      const ix = 166 + i * 126;
-      drawDetailedFood(ctx, ing.id, ix, 160, 0.94, 0);
-      drawCrispText(ctx, ing.label, ix, 202, { size: 12, weight: 800, color: INK });
+      // Top oak ingredient shelf
+      drawWoodPanel(octx, 96, 112, 1088, 112, 20, {
+        fill: POK_PALETTE.woodLight,
+        shadowOffset: 5,
+        depth: 5,
+        borderWidth: 3,
+      });
+      INGREDIENTS.forEach((ing, i) => {
+        const ix = 166 + i * 126;
+        drawDetailedFood(octx, ing.id, ix, 160, 0.94, 0);
+        drawCrispText(octx, ing.label, ix, 202, { size: 12, weight: 800, color: INK });
+      });
+
+      // Cutting board
+      drawWoodPanel(octx, 134, 412, 292, 152, 22, {
+        fill: POK_PALETTE.woodLight,
+        shadowOffset: 5,
+        depth: 6,
+        borderWidth: 3,
+      });
+      drawCrispText(octx, this.state.boardItem ? 'Chạm để thái!' : 'Thớt gỗ', 280, 540, {
+        size: 14,
+        weight: 800,
+        color: POK_PALETTE.inkSoft,
+      });
+
+      // Stove felt pad & pot hint
+      drawFeltPatch(octx, 474, 496, 268, 108, 18, '#544B45');
+      drawCrispText(octx, 'Chạm khuấy & múc súp', 608, 344, {
+        size: 13,
+        weight: 800,
+        color: POK_PALETTE.inkSoft,
+      });
+
+      // Ceramic sink basin & brass faucet
+      octx.save();
+      drawWoodPanel(octx, 926, 514, 140, 82, 22, { fill: '#E8F0F4', shadowOffset: 3, depth: 4, borderWidth: 2.8 });
+      octx.fillStyle = '#9BC2DA';
+      octx.strokeStyle = INK;
+      octx.lineWidth = 2;
+      octx.beginPath();
+      octx.ellipse(996, 558, 56, 22, 0, 0, Math.PI * 2);
+      octx.fill();
+      octx.stroke();
+      octx.strokeStyle = POK_PALETTE.brassDark;
+      octx.lineWidth = 10;
+      octx.lineCap = 'round';
+      octx.beginPath();
+      octx.moveTo(1038, 520);
+      octx.lineTo(1038, 476);
+      octx.quadraticCurveTo(1038, 466, 996, 468);
+      octx.lineTo(996, 482);
+      octx.stroke();
+      octx.fillStyle = POK_PALETTE.brass;
+      octx.strokeStyle = INK;
+      octx.lineWidth = 2;
+      roundRectPath(octx, 1024, 462, 28, 8, 4);
+      octx.fill();
+      octx.stroke();
+      roundRectPath(octx, 988, 480, 16, 7, 3);
+      octx.fill();
+      octx.stroke();
+      octx.restore();
+      drawCrispText(octx, 'Vòi nước rửa bát', 996, 616, { size: 12, weight: 800, color: INK });
+
+      // Diner portrait card backdrop
+      drawContactShadow(octx, 1020, 444, 114, 10, 0.16);
+      drawFeltPatch(octx, 902, 232, 236, 206, 24, POK_PALETTE.paper);
     });
 
-    // Cutting board + animated wooden knife
-    drawWoodPanel(ctx, 134, 412, 292, 152, 22, {
-      fill: POK_PALETTE.woodLight,
-      shadowOffset: 5,
-      depth: 6,
-      borderWidth: 3,
-    });
-    drawCrispText(ctx, this.state.boardItem ? 'Chạm để thái!' : 'Thớt gỗ', 280, 540, {
-      size: 14,
-      weight: 800,
-      color: POK_PALETTE.inkSoft,
-    });
     if (this.state.boardItem) {
       drawDetailedFood(ctx, this.state.boardItem, 280, 470, 1.32, this.state.boardCuts);
       if (this.knifeAnim > 0.05) {
@@ -291,8 +339,7 @@ export class CozyKitchenScene implements Scene {
       }
     }
 
-    // Stove & simmering two-handled terracotta pot with floating ingredients
-    drawFeltPatch(ctx, 474, 496, 268, 108, 18, '#544B45');
+    // Burner glow drawn BEFORE pot so pot sits directly over flame
     if (this.state.burnerOn) {
       ctx.fillStyle = 'rgba(224, 122, 95, 0.78)';
       ctx.beginPath();
@@ -333,11 +380,6 @@ export class CozyKitchenScene implements Scene {
     ctx.lineTo(668, 358);
     ctx.stroke();
     ctx.restore();
-    drawCrispText(ctx, 'Chạm khuấy & múc súp', 608, 344, {
-      size: 13,
-      weight: 800,
-      color: POK_PALETTE.inkSoft,
-    });
 
     // Burner knob
     ctx.save();
@@ -351,38 +393,9 @@ export class CozyKitchenScene implements Scene {
     // Wooden soup bowl
     this.drawBowl(ctx, 814, 510, 1);
 
-    // Ceramic sink basin with confined water stream (stops INSIDE water surface!)
-    ctx.save();
-    drawWoodPanel(ctx, 926, 514, 140, 82, 22, { fill: '#E8F0F4', shadowOffset: 3, depth: 4, borderWidth: 2.8 });
-    ctx.fillStyle = '#9BC2DA';
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.ellipse(996, 558, 56, 22, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    // Brass faucet neck with handle knob & spout nozzle ring
-    ctx.strokeStyle = POK_PALETTE.brassDark;
-    ctx.lineWidth = 10;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(1038, 520);
-    ctx.lineTo(1038, 476);
-    ctx.quadraticCurveTo(1038, 466, 996, 468);
-    ctx.lineTo(996, 482);
-    ctx.stroke();
-    // Faucet top lever handle & spout ring
-    ctx.fillStyle = POK_PALETTE.brass;
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2;
-    roundRectPath(ctx, 1024, 462, 28, 8, 4);
-    ctx.fill();
-    ctx.stroke();
-    roundRectPath(ctx, 988, 480, 16, 7, 3);
-    ctx.fill();
-    ctx.stroke();
+    // Confined clean stream ending precisely at water surface (y=556)
     if (this.state.faucetOn) {
-      // Confined clean stream ending precisely at water surface (y=556)
+      ctx.save();
       ctx.strokeStyle = 'rgba(103, 152, 193, 0.85)';
       ctx.lineWidth = 8;
       ctx.beginPath();
@@ -394,13 +407,9 @@ export class CozyKitchenScene implements Scene {
       ctx.beginPath();
       ctx.ellipse(996, 556, 18 + Math.sin(time * 16) * 5, 6, 0, 0, Math.PI * 2);
       ctx.stroke();
+      ctx.restore();
     }
-    ctx.restore();
-    drawCrispText(ctx, 'Vòi nước rửa bát', 996, 616, { size: 12, weight: 800, color: INK });
 
-    // Hungry diner portrait card
-    drawContactShadow(ctx, 1020, 444, 114, 10, 0.16);
-    drawFeltPatch(ctx, 902, 232, 236, 206, 24, POK_PALETTE.paper);
     drawMontessoriCharacter(ctx, this.state.diner, 1020, 326, 146, {
       time,
       mouthOpen: this.state.mouthOpen,

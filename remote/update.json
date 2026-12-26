@@ -1,16 +1,16 @@
 {
-    "appVersionCode":  17,
-    "appVersionName":  "5.1.0",
+    "appVersionCode":  18,
+    "appVersionName":  "5.2.0",
     "minAppVersionCode":  15,
-    "webPatchVersion":  17,
+    "webPatchVersion":  18,
     "webPatchUrl":  "https://raw.githubusercontent.com/thanhsusan/BeKhamPha/main/remote/BeKhamPha-Web.html",
-    "webPatchSha256":  "c9caf735a1a57e346b472109c2100891370bda11bc3a1ab88c563d49bb9e5743",
-    "webPatchNotes":  "Bản nâng cấp lớn đồ hoạ \u0026 vật lý v5.1.0: làm mới toàn diện đồ hoạ gỗ \u0026 minh hoạ gouache 2.5D có chiều sâu, bóng đổ và chi tiết sống động; sửa triệt để vật lý Máy Bi Gỗ 120Hz \u0026 bánh răng gạt bi thật, bàn tính trượt thuận chiều tay \u0026 bánh răng ăn khớp ngược chiều chuẩn cơ học, tàu hỏa dừng trước rào chắn \u0026 phun tia nước cầu vồng, nguyên liệu bếp 2.5D \u0026 bồn rửa tạo bọt, khối tam giác/cầu vòm khớp tuyệt đối vật lý, tô chữ nội suy mượt và cân gỗ không lặp hiệu ứng.",
-    "apkUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/download/v5.1.0/BeKhamPha-v5.1.0.apk",
-    "apkSha256":  "bdffa61b766e558544880ffb9846770ea5eee6b40e860665f60d8b6259679a4c",
-    "apkNotes":  "Bản nâng cấp lớn đồ hoạ \u0026 vật lý v5.1.0: làm mới toàn diện đồ hoạ gỗ \u0026 minh hoạ gouache 2.5D có chiều sâu, bóng đổ và chi tiết sống động; sửa triệt để vật lý Máy Bi Gỗ 120Hz \u0026 bánh răng gạt bi thật, bàn tính trượt thuận chiều tay \u0026 bánh răng ăn khớp ngược chiều chuẩn cơ học, tàu hỏa dừng trước rào chắn \u0026 phun tia nước cầu vồng, nguyên liệu bếp 2.5D \u0026 bồn rửa tạo bọt, khối tam giác/cầu vòm khớp tuyệt đối vật lý, tô chữ nội suy mượt và cân gỗ không lặp hiệu ứng.",
-    "latestTag":  "v5.1.0",
-    "releasePageUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/tag/v5.1.0",
+    "webPatchSha256":  "26f64e743fee224ade7b6f526245171ce22735c8bab940a893b6f3f2041a0fea",
+    "webPatchNotes":  "Bản tối ưu hiệu năng mượt 60 FPS (v5.2.0): đóng băng nền tĩnh 2.5D \u0026 cache sprite cầu bóng/bánh răng/nút gỗ giảm hơn 85% lệnh vẽ mỗi khung hình, xoá bỏ tạo lại AudioBuffer trên luồng chính khi chạm/kéo, tắt xoay vật lý bánh răng nghỉ, tối ưu DPR thông minh cho máy tính bảng và triệt tiêu reflow khi vuốt.",
+    "apkUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/download/v5.2.0/BeKhamPha-v5.2.0.apk",
+    "apkSha256":  "b711e617e96c1d54da0c896e9f9becf0c5c30a88a3a31a9e263732ed5a1dd079",
+    "apkNotes":  "Bản tối ưu hiệu năng mượt 60 FPS (v5.2.0): đóng băng nền tĩnh 2.5D \u0026 cache sprite cầu bóng/bánh răng/nút gỗ giảm hơn 85% lệnh vẽ mỗi khung hình, xoá bỏ tạo lại AudioBuffer trên luồng chính khi chạm/kéo, tắt xoay vật lý bánh răng nghỉ, tối ưu DPR thông minh cho máy tính bảng và triệt tiêu reflow khi vuốt.",
+    "latestTag":  "v5.2.0",
+    "releasePageUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/tag/v5.2.0",
     "forceMajorUpdate":  false,
-    "updatedAt":  "2026-12-26T09:19:40Z"
+    "updatedAt":  "2026-12-26T09:59:03Z"
 }

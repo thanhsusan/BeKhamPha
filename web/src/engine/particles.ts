@@ -39,15 +39,15 @@ const CONFETTI_COLORS = ['#E07A5F', '#F2C14E', '#81B29A', '#6D9DC5', '#9F8DC3', 
 export class ParticleSystem {
   private items: Particle[] = [];
 
+  private writeCursor = 0;
+
   clear(): void {
-    this.items = [];
+    this.items.length = 0;
+    this.writeCursor = 0;
   }
 
   spawn(p: Partial<Particle> & { x: number; y: number; kind: ParticleKind }): void {
-    if (this.items.length >= 160) {
-      this.items.shift();
-    }
-    this.items.push({
+    const entry: Particle = {
       vx: 0,
       vy: 0,
       size: 10,
@@ -59,7 +59,14 @@ export class ParticleSystem {
       vRot: (Math.random() - 0.5) * 4,
       gravity: 220,
       ...p,
-    });
+    };
+    if (this.items.length >= 96) {
+      // Ring overwrite instead of O(N) Array.shift()
+      this.items[this.writeCursor % 96] = entry;
+      this.writeCursor = (this.writeCursor + 1) % 96;
+      return;
+    }
+    this.items.push(entry);
   }
 
   burstStars(x: number, y: number, count = 12): void {
@@ -289,11 +296,12 @@ export class ParticleSystem {
   }
 
   update(dt: number): void {
-    for (let i = this.items.length - 1; i >= 0; i--) {
+    let write = 0;
+    const len = this.items.length;
+    for (let i = 0; i < len; i++) {
       const p = this.items[i];
       p.life += dt;
       if (p.life >= p.maxLife) {
-        this.items.splice(i, 1);
         continue;
       }
       if (p.kind === 'note') {
@@ -304,7 +312,10 @@ export class ParticleSystem {
       p.y += p.vy * dt;
       p.rotation += p.vRot * dt;
       p.alpha = Math.max(0, 1 - p.life / p.maxLife);
+      this.items[write++] = p;
     }
+    this.items.length = write;
+    if (this.writeCursor >= write) this.writeCursor = 0;
   }
 
   draw(ctx: CanvasRenderingContext2D): void {

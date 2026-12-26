@@ -11,6 +11,7 @@ import {
   drawWoodPanel,
   fillLinenBackdrop,
 } from '../graphics/pokArt';
+import { StaticLayerCache } from '../graphics/spriteCache';
 import {
   CROSSING_PROGRESS,
   TRAIN_CAR_POOL,
@@ -35,6 +36,7 @@ export class MegaTrainScene implements Scene {
   private app!: GameApp;
   private state: TrainState = createTrainState();
   private smokeTimer = 0;
+  private backdropCache = new StaticLayerCache();
 
   enter(app: GameApp): void {
     this.app = app;
@@ -50,6 +52,7 @@ export class MegaTrainScene implements Scene {
 
   exit(): void {
     this.state.manualDragging = false;
+    this.backdropCache.clear();
   }
 
   getRepeatInstruction(): string {
@@ -210,64 +213,92 @@ export class MegaTrainScene implements Scene {
 
   render(ctx: CanvasRenderingContext2D, time: number): void {
     const b = getVisibleWorldBounds();
-    fillLinenBackdrop(ctx, b, 'morning');
+    this.app.drawStaticLayer(ctx, this.backdropCache, String(this.state.speedSetting), (octx) => {
+      fillLinenBackdrop(octx, b, 'morning');
 
-    // Outer walnut diorama playtable with 2.5D thickness
-    drawContactShadow(ctx, 640, 614, 540, 18, 0.2);
-    drawWoodPanel(ctx, 94, 88, 1092, 522, 36, {
-      fill: POK_PALETTE.walnut,
-      shadowOffset: 8,
-      depth: 7,
-      borderWidth: 3.6,
+      // Outer walnut diorama playtable with 2.5D thickness
+      drawContactShadow(octx, 640, 614, 540, 18, 0.2);
+      drawWoodPanel(octx, 94, 88, 1092, 522, 36, {
+        fill: POK_PALETTE.walnut,
+        shadowOffset: 8,
+        depth: 7,
+        borderWidth: 3.6,
+      });
+
+      // Multi-layered meadow felt terrain
+      const meadowG = octx.createRadialGradient(640, 330, 80, 640, 360, 560);
+      meadowG.addColorStop(0, '#E2E9CF');
+      meadowG.addColorStop(0.65, '#CFDBC0');
+      meadowG.addColorStop(1, '#BAC9AA');
+      octx.save();
+      octx.fillStyle = meadowG;
+      octx.strokeStyle = INK;
+      octx.lineWidth = 2.6;
+      roundRectPath(octx, 114, 108, 1052, 482, 28);
+      octx.fill();
+      octx.stroke();
+
+      // Soft sculpted rolling hills in center
+      octx.fillStyle = '#C2D2AE';
+      octx.beginPath();
+      octx.ellipse(356, 368, 96, 56, -0.1, 0, Math.PI * 2);
+      octx.fill();
+      octx.fillStyle = '#C8D6B5';
+      octx.beginPath();
+      octx.ellipse(620, 344, 128, 62, 0.05, 0, Math.PI * 2);
+      octx.fill();
+
+      // Pond water base oval
+      const wg = octx.createRadialGradient(846, 384, 16, 846, 392, 130);
+      wg.addColorStop(0, '#B9D9EB');
+      wg.addColorStop(1, '#7FB0CF');
+      octx.fillStyle = wg;
+      octx.strokeStyle = INK;
+      octx.lineWidth = 2.2;
+      octx.beginPath();
+      octx.ellipse(846, 392, 122, 62, -0.08, 0, Math.PI * 2);
+      octx.fill();
+      octx.stroke();
+      octx.restore();
+
+      this.drawWoodenTrees(octx);
+      this.drawTrack(octx);
+
+      // Static village buildings (windmill tower, water tower tank, campfire logs, station)
+      drawContactShadow(octx, 352, 418, 36, 9, 0.2);
+      drawWoodPanel(octx, 326, 328, 52, 86, 12, { fill: POK_PALETTE.paper, shadowOffset: 3, depth: 3, borderWidth: 2.5 });
+      drawWoodPanel(octx, 560, 294, 28, 38, 6, { fill: POK_PALETTE.slateBlue, shadowOffset: 2, depth: 2, borderWidth: 2.2 });
+      drawWoodPanel(octx, 492, 356, 40, 10, 4, { fill: POK_PALETTE.walnutDeep, shadowOffset: 0, depth: 0, borderWidth: 2 });
+
+      // Cozy Red-roofed Station platform & pillars
+      drawWoodPanel(octx, 540, 444, 196, 68, 12, { fill: POK_PALETTE.woodLight, shadowOffset: 3, depth: 4, borderWidth: 2.6 });
+      drawWoodPanel(octx, 580, 432, 8, 16, 2, { fill: POK_PALETTE.walnut, shadowOffset: 0, depth: 0, borderWidth: 1.8 });
+      drawWoodPanel(octx, 688, 432, 8, 16, 2, { fill: POK_PALETTE.walnut, shadowOffset: 0, depth: 0, borderWidth: 1.8 });
+      octx.fillStyle = POK_PALETTE.terracotta;
+      octx.strokeStyle = INK;
+      octx.lineWidth = 2.4;
+      octx.beginPath();
+      octx.moveTo(568, 434);
+      octx.lineTo(708, 434);
+      octx.lineTo(692, 412);
+      octx.lineTo(584, 412);
+      octx.closePath();
+      octx.fill();
+      octx.stroke();
+      drawCrispText(octx, 'Nhà Ga', 638, 424, { size: 13, weight: 800, color: '#FFFDF7' });
+
+      this.drawControlsBar(octx);
     });
 
-    // Multi-layered meadow felt terrain
-    const meadowG = ctx.createRadialGradient(640, 330, 80, 640, 360, 560);
-    meadowG.addColorStop(0, '#E2E9CF');
-    meadowG.addColorStop(0.65, '#CFDBC0');
-    meadowG.addColorStop(1, '#BAC9AA');
-    ctx.save();
-    ctx.fillStyle = meadowG;
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.6;
-    roundRectPath(ctx, 114, 108, 1052, 482, 28);
-    ctx.fill();
-    ctx.stroke();
-
-    // Soft sculpted rolling hills in center
-    ctx.fillStyle = '#C2D2AE';
-    ctx.beginPath();
-    ctx.ellipse(356, 368, 96, 56, -0.1, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#C8D6B5';
-    ctx.beginPath();
-    ctx.ellipse(620, 344, 128, 62, 0.05, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-
     this.drawRiverAndPond(ctx, time);
-    this.drawWoodenTrees(ctx);
-    this.drawTrack(ctx);
     this.drawVillageProps(ctx, time);
     this.drawTrainCars(ctx, time);
     this.drawCarWashArch(ctx, time);
     this.drawCrossingGate(ctx, time);
-    this.drawControlsBar(ctx);
   }
 
   private drawRiverAndPond(ctx: CanvasRenderingContext2D, time: number): void {
     ctx.save();
-    const wg = ctx.createRadialGradient(846, 384, 16, 846, 392, 130);
-    wg.addColorStop(0, '#B9D9EB');
-    wg.addColorStop(1, '#7FB0CF');
-    ctx.fillStyle = wg;
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.ellipse(846, 392, 122, 62, -0.08, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
     // Soft water ripple line
     ctx.strokeStyle = 'rgba(255,253,247,0.55)';
     ctx.lineWidth = 2.4;
@@ -372,9 +403,7 @@ export class MegaTrainScene implements Scene {
   }
 
   private drawVillageProps(ctx: CanvasRenderingContext2D, time: number): void {
-    // 1. Windmill hill on left
-    drawContactShadow(ctx, 352, 418, 36, 9, 0.2);
-    drawWoodPanel(ctx, 326, 328, 52, 86, 12, { fill: POK_PALETTE.paper, shadowOffset: 3, depth: 3, borderWidth: 2.5 });
+    // 1. Rotating windmill blades
     ctx.save();
     ctx.translate(352, 344);
     ctx.rotate(this.state.windmillAngle);
@@ -385,8 +414,7 @@ export class MegaTrainScene implements Scene {
     drawGlossySphere(ctx, 0, 0, 10, POK_PALETTE.ochre, 'wood');
     ctx.restore();
 
-    // 2. Water Tower + Garden Flowers + Campfire
-    drawWoodPanel(ctx, 560, 294, 28, 38, 6, { fill: POK_PALETTE.slateBlue, shadowOffset: 2, depth: 2, borderWidth: 2.2 });
+    // 2. Blooming Garden Flowers + Flickering Campfire
     const bloom = this.state.flowerBloom;
     for (let i = 0; i < 5; i++) {
       const fx = 576 + i * 32;
@@ -405,8 +433,6 @@ export class MegaTrainScene implements Scene {
       ctx.fill();
     }
 
-    // Campfire logs (tap again to relight!)
-    drawWoodPanel(ctx, 492, 356, 40, 10, 4, { fill: POK_PALETTE.walnutDeep, shadowOffset: 0, depth: 0, borderWidth: 2 });
     if (this.state.campfireLit) {
       ctx.fillStyle = POK_PALETTE.terracotta;
       ctx.strokeStyle = INK;
@@ -444,24 +470,7 @@ export class MegaTrainScene implements Scene {
       ctx.restore();
     }
 
-    // 3. Cozy Red-roofed Station platform & waiting passengers
-    drawWoodPanel(ctx, 540, 444, 196, 68, 12, { fill: POK_PALETTE.woodLight, shadowOffset: 3, depth: 4, borderWidth: 2.6 });
-    // Wooden roof support pillars connecting roof cleanly to station platform
-    drawWoodPanel(ctx, 580, 432, 8, 16, 2, { fill: POK_PALETTE.walnut, shadowOffset: 0, depth: 0, borderWidth: 1.8 });
-    drawWoodPanel(ctx, 688, 432, 8, 16, 2, { fill: POK_PALETTE.walnut, shadowOffset: 0, depth: 0, borderWidth: 1.8 });
-    ctx.fillStyle = POK_PALETTE.terracotta;
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.moveTo(568, 434);
-    ctx.lineTo(708, 434);
-    ctx.lineTo(692, 412);
-    ctx.lineTo(584, 412);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    drawCrispText(ctx, 'Nhà Ga', 638, 424, { size: 13, weight: 800, color: '#FFFDF7' });
-
+    // 3. Waiting passengers on station platform
     const waitPos: Array<[number, number]> = [
       [584, 486],
       [638, 486],

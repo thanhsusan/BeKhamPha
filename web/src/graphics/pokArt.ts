@@ -1,4 +1,5 @@
 import { INK, roundRectPath } from './uiKit';
+import { sharedSpriteCache } from './spriteCache';
 import type { IngredientId } from '../toys/cozyKitchenLogic';
 
 export const POK_PALETTE = {
@@ -221,19 +222,19 @@ export function drawWoodPanel(
   roundRectPath(ctx, x, y, w, h, r);
   ctx.fill();
 
-  // Hand-drawn organic wood grain lines strictly inside panel margins
-  ctx.strokeStyle = grainColor;
-  ctx.lineWidth = 1.5;
-  ctx.lineCap = 'round';
-  const padX = Math.min(r * 0.55 + 4, w * 0.13);
-  const padY = Math.min(r * 0.55 + 4, h * 0.13);
-  if (w > 22 && h > 22) {
+  // Hand-drawn organic wood grain lines strictly inside panel margins (batched into 1 stroke!)
+  if (w >= 38 && h >= 22) {
+    ctx.strokeStyle = grainColor;
+    ctx.lineWidth = 1.5;
+    ctx.lineCap = 'round';
+    const padX = Math.min(r * 0.55 + 4, w * 0.13);
+    const padY = Math.min(r * 0.55 + 4, h * 0.13);
+    ctx.beginPath();
     if (opts?.verticalGrain) {
       const count = Math.max(2, Math.min(9, Math.floor(w / 28)));
       for (let i = 1; i <= count; i++) {
         const gx = x + padX + ((w - padX * 2) * i) / (count + 1);
         const wave = Math.sin(i * 1.9 + seed) * Math.min(4, w * 0.045);
-        ctx.beginPath();
         ctx.moveTo(gx, y + padY);
         ctx.bezierCurveTo(
           gx + wave,
@@ -243,14 +244,12 @@ export function drawWoodPanel(
           gx,
           y + h - padY
         );
-        ctx.stroke();
       }
     } else {
       const count = Math.max(2, Math.min(8, Math.floor(h / 26)));
       for (let i = 1; i <= count; i++) {
         const gy = y + padY + ((h - padY * 2) * i) / (count + 1);
         const wave = Math.sin(i * 2.1 + seed) * Math.min(4, h * 0.055);
-        ctx.beginPath();
         ctx.moveTo(x + padX, gy);
         ctx.bezierCurveTo(
           x + w * 0.32,
@@ -260,9 +259,9 @@ export function drawWoodPanel(
           x + w - padX,
           gy
         );
-        ctx.stroke();
       }
     }
+    ctx.stroke();
   }
 
   // Glossy top-edge chamfer highlight
@@ -290,13 +289,13 @@ export function drawWoodPanel(
   ctx.restore();
 }
 
-export function drawGlossySphere(
+function drawGlossySphereVector(
   ctx: CanvasRenderingContext2D,
   cx: number,
   cy: number,
   r: number,
   color: string,
-  material: 'glass' | 'steel' | 'rubber' | 'wood' = 'glass'
+  material: 'glass' | 'steel' | 'rubber' | 'wood'
 ): void {
   ctx.save();
   // Soft floor/board drop shadow
@@ -363,6 +362,30 @@ export function drawGlossySphere(
   ctx.arc(cx, cy, r, 0, Math.PI * 2);
   ctx.stroke();
   ctx.restore();
+}
+
+export function drawGlossySphere(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  r: number,
+  color: string,
+  material: 'glass' | 'steel' | 'rubber' | 'wood' = 'glass'
+): void {
+  const spriteR = Math.max(2, Math.round(r));
+  const half = Math.ceil(spriteR * 1.25 + 3);
+  const size = half * 2;
+  const key = `sphere_${spriteR}_${color}_${material}`;
+  const sprite = sharedSpriteCache.getOrBake(key, size, size, 2, (octx) => {
+    drawGlossySphereVector(octx, half, half, spriteR, color, material);
+  });
+  if (sprite) {
+    const ratio = r / spriteR;
+    const dh = half * ratio;
+    ctx.drawImage(sprite, cx - dh, cy - dh, dh * 2, dh * 2);
+    return;
+  }
+  drawGlossySphereVector(ctx, cx, cy, r, color, material);
 }
 
 export function drawWoodBlockShape(
@@ -467,6 +490,42 @@ export function drawWoodBlockShape(
 }
 
 export function drawBrassScrew(ctx: CanvasRenderingContext2D, x: number, y: number, r = 6): void {
+  const spriteR = Math.max(2, Math.round(r));
+  const half = spriteR + 3;
+  const size = half * 2;
+  const sprite = sharedSpriteCache.getOrBake(`screw_${spriteR}`, size, size, 2, (octx) => {
+    const g = octx.createRadialGradient(
+      half - spriteR * 0.3,
+      half - spriteR * 0.3,
+      spriteR * 0.1,
+      half,
+      half,
+      spriteR
+    );
+    g.addColorStop(0, '#FBE29D');
+    g.addColorStop(0.55, POK_PALETTE.brass);
+    g.addColorStop(1, POK_PALETTE.brassDark);
+    octx.fillStyle = g;
+    octx.strokeStyle = POK_PALETTE.ink;
+    octx.lineWidth = 1.7;
+    octx.beginPath();
+    octx.arc(half, half, spriteR, 0, Math.PI * 2);
+    octx.fill();
+    octx.stroke();
+
+    octx.strokeStyle = POK_PALETTE.walnutDeep;
+    octx.lineWidth = 1.6;
+    octx.beginPath();
+    octx.moveTo(half - spriteR * 0.52, half - spriteR * 0.28);
+    octx.lineTo(half + spriteR * 0.52, half + spriteR * 0.28);
+    octx.stroke();
+  });
+  if (sprite) {
+    const ratio = r / spriteR;
+    const dh = half * ratio;
+    ctx.drawImage(sprite, x - dh, y - dh, dh * 2, dh * 2);
+    return;
+  }
   ctx.save();
   const g = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r);
   g.addColorStop(0, '#FBE29D');

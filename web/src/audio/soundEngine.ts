@@ -56,7 +56,39 @@ class SoundEngine {
   private busCtx: AudioContext | null = null;
   private compressor: DynamicsCompressorNode | null = null;
   private masterGain: GainNode | null = null;
+  private noiseBuf: AudioBuffer | null = null;
+  private noiseBufCtx: AudioContext | null = null;
   private lastPlayed = new Map<string, number>();
+
+  private getSharedNoiseBuffer(ctx: AudioContext): AudioBuffer {
+    if (this.noiseBuf && this.noiseBufCtx === ctx) {
+      return this.noiseBuf;
+    }
+    const len = Math.max(1, Math.floor(ctx.sampleRate * 1.0));
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      data[i] = Math.random() * 2 - 1;
+    }
+    this.noiseBuf = buf;
+    this.noiseBufCtx = ctx;
+    return buf;
+  }
+
+  private playNoiseBurst(
+    ctx: AudioContext,
+    out: AudioNode,
+    startAt: number,
+    duration: number,
+    configure: (src: AudioBufferSourceNode) => AudioNode
+  ): void {
+    const src = ctx.createBufferSource();
+    src.buffer = this.getSharedNoiseBuffer(ctx);
+    const tail = configure(src);
+    tail.connect(out);
+    const offset = Math.random() * Math.max(0, 0.96 - duration);
+    src.start(startAt, offset, duration + 0.02);
+  }
 
   private nowMs(): number {
     return typeof performance !== 'undefined' ? performance.now() : Date.now();
@@ -138,24 +170,17 @@ class SoundEngine {
     osc.start(startAt);
     osc.stop(startAt + 0.1);
 
-    const bufSize = Math.floor(ctx.sampleRate * 0.02);
-    const noiseBuf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
-    const data = noiseBuf.getChannelData(0);
-    for (let i = 0; i < bufSize; i++) {
-      data[i] = (Math.random() * 2 - 1) * (1 - i / bufSize);
-    }
-    const noise = ctx.createBufferSource();
-    noise.buffer = noiseBuf;
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.frequency.value = 1100 * pitchScale;
-    const nGain = ctx.createGain();
-    nGain.gain.setValueAtTime(vol * 0.4, startAt);
-    nGain.gain.exponentialRampToValueAtTime(0.001, startAt + 0.025);
-    noise.connect(filter);
-    filter.connect(nGain);
-    nGain.connect(out);
-    noise.start(startAt);
+    this.playNoiseBurst(ctx, out, startAt, 0.025, (noise) => {
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = 1100 * pitchScale;
+      const nGain = ctx.createGain();
+      nGain.gain.setValueAtTime(vol * 0.4, startAt);
+      nGain.gain.exponentialRampToValueAtTime(0.001, startAt + 0.025);
+      noise.connect(filter);
+      filter.connect(nGain);
+      return nGain;
+    });
   }
 
   private scheduleMarimba(
@@ -267,25 +292,18 @@ class SoundEngine {
     if (!bus) return;
     const { ctx, out } = bus;
     const now = ctx.currentTime;
-    const len = Math.floor(ctx.sampleRate * 0.22);
-    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-    const d = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) {
-      d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.35));
-    }
-    const src = ctx.createBufferSource();
-    src.buffer = buf;
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(900, now);
-    filter.frequency.exponentialRampToValueAtTime(380, now + 0.2);
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0.28, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
-    src.connect(filter);
-    filter.connect(gain);
-    gain.connect(out);
-    src.start(now);
+    this.playNoiseBurst(ctx, out, now, 0.22, (src) => {
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(900, now);
+      filter.frequency.exponentialRampToValueAtTime(380, now + 0.2);
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.28, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      src.connect(filter);
+      filter.connect(gain);
+      return gain;
+    });
   }
 
   playRainDrop(): void {
@@ -380,25 +398,19 @@ class SoundEngine {
     if (!bus) return;
     const { ctx, out } = bus;
     const now = ctx.currentTime;
-    const len = Math.floor(ctx.sampleRate * 0.9);
-    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-    const d = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) {
-      d[i] = (Math.random() * 2 - 1) * Math.sin((i / len) * Math.PI);
-    }
-    const src = ctx.createBufferSource();
-    src.buffer = buf;
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(260, now);
-    filter.frequency.exponentialRampToValueAtTime(1400, now + 0.7);
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.28, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.9);
-    src.connect(filter);
-    filter.connect(g);
-    g.connect(out);
-    src.start(now);
+    this.playNoiseBurst(ctx, out, now, 0.9, (src) => {
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(260, now);
+      filter.frequency.exponentialRampToValueAtTime(1400, now + 0.7);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.28, now + 0.35);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.9);
+      src.connect(filter);
+      filter.connect(g);
+      return g;
+    });
   }
 
   playDinoRoar(): void {
@@ -449,25 +461,19 @@ class SoundEngine {
     if (!bus) return;
     const { ctx, out } = bus;
     const now = ctx.currentTime;
-    const len = Math.floor(ctx.sampleRate * 0.09);
-    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-    const d = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) {
-      d[i] = (Math.random() * 2 - 1) * Math.sin((i / len) * Math.PI);
-    }
-    const src = ctx.createBufferSource();
-    src.buffer = buf;
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(1600 + Math.random() * 450, now);
-    filter.Q.value = 1.8;
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.11, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
-    src.connect(filter);
-    filter.connect(g);
-    g.connect(out);
-    src.start(now);
+    this.playNoiseBurst(ctx, out, now, 0.09, (src) => {
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(1600 + Math.random() * 450, now);
+      filter.Q.value = 1.8;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.11, now + 0.025);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+      src.connect(filter);
+      filter.connect(g);
+      return g;
+    });
   }
 
   playCardFlip(): void {
@@ -497,24 +503,19 @@ class SoundEngine {
     const { ctx, out } = bus;
     const now = ctx.currentTime;
     [0, 0.1, 0.2].forEach((offset) => {
-      const len = Math.floor(ctx.sampleRate * 0.065);
-      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-      const d = buf.getChannelData(0);
-      for (let i = 0; i < len; i++) {
-        d[i] = (Math.random() * 2 - 1) * Math.sin((i / len) * Math.PI);
-      }
-      const src = ctx.createBufferSource();
-      src.buffer = buf;
-      const filter = ctx.createBiquadFilter();
-      filter.type = 'lowpass';
-      filter.frequency.value = 420;
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.22, now + offset);
-      g.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.065);
-      src.connect(filter);
-      filter.connect(g);
-      g.connect(out);
-      src.start(now + offset);
+      const t = now + offset;
+      this.playNoiseBurst(ctx, out, t, 0.065, (src) => {
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 420;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(0.22, t + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.065);
+        src.connect(filter);
+        filter.connect(g);
+        return g;
+      });
     });
   }
 
@@ -580,26 +581,19 @@ class SoundEngine {
       o.stop(now + offset + 0.11);
     });
     const t0 = now + 0.28;
-    const len = Math.floor(ctx.sampleRate * 0.22);
-    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-    const d = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) {
-      d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.32));
-    }
-    const src = ctx.createBufferSource();
-    src.buffer = buf;
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(1400, t0);
-    filter.frequency.exponentialRampToValueAtTime(520, t0 + 0.2);
-    filter.Q.value = 1.4;
-    const nGain = ctx.createGain();
-    nGain.gain.setValueAtTime(0.28, t0);
-    nGain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.22);
-    src.connect(filter);
-    filter.connect(nGain);
-    nGain.connect(out);
-    src.start(t0);
+    this.playNoiseBurst(ctx, out, t0, 0.22, (src) => {
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(1400, t0);
+      filter.frequency.exponentialRampToValueAtTime(520, t0 + 0.2);
+      filter.Q.value = 1.4;
+      const nGain = ctx.createGain();
+      nGain.gain.setValueAtTime(0.28, t0);
+      nGain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.22);
+      src.connect(filter);
+      filter.connect(nGain);
+      return nGain;
+    });
     const tail = ctx.createOscillator();
     const tg = ctx.createGain();
     tail.type = 'triangle';
@@ -701,26 +695,20 @@ class SoundEngine {
     if (!bus) return;
     const { ctx, out } = bus;
     const now = ctx.currentTime;
-    const len = Math.floor(ctx.sampleRate * 0.28);
-    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-    const d = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) {
-      d[i] = (Math.random() * 2 - 1) * Math.sin((i / len) * Math.PI);
-    }
-    const src = ctx.createBufferSource();
-    src.buffer = buf;
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(1200, now);
-    filter.frequency.exponentialRampToValueAtTime(2200, now + 0.26);
-    filter.Q.value = 1.2;
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.16, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
-    src.connect(filter);
-    filter.connect(g);
-    g.connect(out);
-    src.start(now);
+    this.playNoiseBurst(ctx, out, now, 0.28, (src) => {
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(1200, now);
+      filter.frequency.exponentialRampToValueAtTime(2200, now + 0.26);
+      filter.Q.value = 1.2;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.16, now + 0.08);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+      src.connect(filter);
+      filter.connect(g);
+      return g;
+    });
     this.scheduleBubble(ctx, out, now + 0.06);
     this.scheduleBubble(ctx, out, now + 0.16);
   }
@@ -1032,24 +1020,18 @@ class SoundEngine {
     if (!bus) return;
     const { ctx, out } = bus;
     const now = ctx.currentTime;
-    const len = Math.floor(ctx.sampleRate * 0.24);
-    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-    const d = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) {
-      d[i] = (Math.random() * 2 - 1) * Math.sin((i / len) * Math.PI);
-    }
-    const src = ctx.createBufferSource();
-    src.buffer = buf;
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'highpass';
-    filter.frequency.value = 2600;
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.065, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
-    src.connect(filter);
-    filter.connect(g);
-    g.connect(out);
-    src.start(now);
+    this.playNoiseBurst(ctx, out, now, 0.24, (src) => {
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'highpass';
+      filter.frequency.value = 2600;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.065, now + 0.06);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+      src.connect(filter);
+      filter.connect(g);
+      return g;
+    });
   }
 
   playWoodRoll(speed = 1): void {

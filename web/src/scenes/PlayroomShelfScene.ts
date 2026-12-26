@@ -17,6 +17,7 @@ import {
   drawWoodPanel,
   fillLinenBackdrop,
 } from '../graphics/pokArt';
+import { StaticLayerCache } from '../graphics/spriteCache';
 
 interface ShelfToyCard {
   id: SceneId;
@@ -43,6 +44,7 @@ export class PlayroomShelfScene implements Scene {
   private boxBounce = 0;
   private familyCardOpen = false;
   private familyCardIndex = 0;
+  private backdropCache = new StaticLayerCache();
 
   private toys: ShelfToyCard[] = [
     { id: 'marble', label: 'Máy Bi Gỗ', accent: POK_PALETTE.terracotta, x: 248, y: 196, w: 242, h: 184, bounce: 0 },
@@ -67,6 +69,7 @@ export class PlayroomShelfScene implements Scene {
 
   exit(): void {
     this.familyCardOpen = false;
+    this.backdropCache.clear();
   }
 
   onBack(): boolean {
@@ -187,81 +190,84 @@ export class PlayroomShelfScene implements Scene {
 
   render(ctx: CanvasRenderingContext2D, time: number): void {
     const b = getVisibleWorldBounds();
-    fillLinenBackdrop(ctx, b, this.mood);
+    this.app.drawStaticLayer(ctx, this.backdropCache, this.mood, (octx) => {
+      fillLinenBackdrop(octx, b, this.mood);
 
-    // Subtle Montessori wainscoting wood paneling along lower wall
-    const wainsY = 486;
-    const floorY = 602;
-    ctx.save();
-    ctx.fillStyle = this.mood === 'night' ? '#363C4D' : '#EAE0CE';
-    ctx.fillRect(b.left, wainsY, b.width, floorY - wainsY);
-    ctx.strokeStyle = this.mood === 'night' ? 'rgba(18,20,28,0.45)' : 'rgba(130,98,66,0.16)';
-    ctx.lineWidth = 2;
-    for (let x = Math.floor(b.left / 48) * 48; x < b.right; x += 48) {
-      ctx.beginPath();
-      ctx.moveTo(x, wainsY);
-      ctx.lineTo(x, floorY);
-      ctx.stroke();
-    }
-    // Wainscoting chair rail
-    drawWoodPanel(ctx, b.left, wainsY - 12, b.width, 16, 0, {
-      fill: this.mood === 'night' ? '#584B40' : '#D9C3A3',
-      shadowOffset: 3,
-      depth: 2,
-      borderWidth: 2,
+      // Subtle Montessori wainscoting wood paneling along lower wall
+      const wainsY = 486;
+      const floorY = 602;
+      octx.save();
+      octx.fillStyle = this.mood === 'night' ? '#363C4D' : '#EAE0CE';
+      octx.fillRect(b.left, wainsY, b.width, floorY - wainsY);
+      octx.strokeStyle = this.mood === 'night' ? 'rgba(18,20,28,0.45)' : 'rgba(130,98,66,0.16)';
+      octx.lineWidth = 2;
+      octx.beginPath();
+      for (let x = Math.floor(b.left / 48) * 48; x < b.right; x += 48) {
+        octx.moveTo(x, wainsY);
+        octx.lineTo(x, floorY);
+      }
+      octx.stroke();
+      // Wainscoting chair rail
+      drawWoodPanel(octx, b.left, wainsY - 12, b.width, 16, 0, {
+        fill: this.mood === 'night' ? '#584B40' : '#D9C3A3',
+        shadowOffset: 3,
+        depth: 2,
+        borderWidth: 2,
+      });
+      octx.restore();
+
+      // Warm oak floorboards
+      const floorG = octx.createLinearGradient(0, floorY, 0, b.bottom);
+      if (this.mood === 'night') {
+        floorG.addColorStop(0, '#4A392C');
+        floorG.addColorStop(1, '#31251C');
+      } else {
+        floorG.addColorStop(0, '#D4AD82');
+        floorG.addColorStop(1, '#BC8F5F');
+      }
+      octx.fillStyle = floorG;
+      octx.fillRect(b.left, floorY, b.width, b.bottom - floorY);
+      octx.strokeStyle = this.mood === 'night' ? 'rgba(20,16,12,0.45)' : 'rgba(118,78,44,0.24)';
+      octx.lineWidth = 2.2;
+      octx.beginPath();
+      octx.moveTo(b.left, floorY);
+      octx.lineTo(b.right, floorY);
+      for (let y = floorY + 34; y < b.bottom; y += 36) {
+        octx.moveTo(b.left, y);
+        octx.lineTo(b.right, y);
+      }
+      octx.stroke();
+
+      // Multi-ring woven nursery rug beneath cabinet
+      octx.save();
+      drawContactShadow(octx, LOGICAL_W * 0.5, floorY + 46, 488, 48, 0.16);
+      octx.fillStyle = this.mood === 'night' ? '#60554B' : '#E7DAC6';
+      octx.strokeStyle = POK_PALETTE.ink;
+      octx.lineWidth = 2.4;
+      octx.beginPath();
+      octx.ellipse(LOGICAL_W * 0.5, floorY + 40, 476, 44, 0, 0, Math.PI * 2);
+      octx.fill();
+      octx.stroke();
+      octx.strokeStyle = 'rgba(220,117,88,0.48)';
+      octx.lineWidth = 5;
+      octx.beginPath();
+      octx.ellipse(LOGICAL_W * 0.5, floorY + 40, 440, 34, 0, 0, Math.PI * 2);
+      octx.stroke();
+      octx.strokeStyle = 'rgba(124,174,149,0.5)';
+      octx.lineWidth = 3;
+      octx.setLineDash([8, 6]);
+      octx.beginPath();
+      octx.ellipse(LOGICAL_W * 0.5, floorY + 40, 416, 26, 0, 0, Math.PI * 2);
+      octx.stroke();
+      octx.restore();
+
+      this.drawWallArt(octx);
+      this.drawShelfTitleBanner(octx);
+      this.drawShelfFrame(octx);
     });
-    ctx.restore();
 
-    // Warm oak floorboards
-    const floorG = ctx.createLinearGradient(0, floorY, 0, b.bottom);
-    if (this.mood === 'night') {
-      floorG.addColorStop(0, '#4A392C');
-      floorG.addColorStop(1, '#31251C');
-    } else {
-      floorG.addColorStop(0, '#D4AD82');
-      floorG.addColorStop(1, '#BC8F5F');
-    }
-    ctx.fillStyle = floorG;
-    ctx.fillRect(b.left, floorY, b.width, b.bottom - floorY);
-    ctx.strokeStyle = this.mood === 'night' ? 'rgba(20,16,12,0.45)' : 'rgba(118,78,44,0.24)';
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.moveTo(b.left, floorY);
-    ctx.lineTo(b.right, floorY);
-    for (let y = floorY + 34; y < b.bottom; y += 36) {
-      ctx.moveTo(b.left, y);
-      ctx.lineTo(b.right, y);
-    }
-    ctx.stroke();
-
-    // Multi-ring woven nursery rug beneath cabinet
-    ctx.save();
-    drawContactShadow(ctx, LOGICAL_W * 0.5, floorY + 46, 488, 48, 0.16);
-    ctx.fillStyle = this.mood === 'night' ? '#60554B' : '#E7DAC6';
-    ctx.strokeStyle = POK_PALETTE.ink;
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.ellipse(LOGICAL_W * 0.5, floorY + 40, 476, 44, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(220,117,88,0.48)';
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.ellipse(LOGICAL_W * 0.5, floorY + 40, 440, 34, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(124,174,149,0.5)';
-    ctx.lineWidth = 3;
-    ctx.setLineDash([8, 6]);
-    ctx.beginPath();
-    ctx.ellipse(LOGICAL_W * 0.5, floorY + 40, 416, 26, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
-
-    this.drawWallArt(ctx);
     this.drawWindow(ctx, time);
     this.drawPlant(ctx, time);
-    this.drawShelfTitleBanner(ctx);
-    this.drawShelfFrame(ctx);
     this.drawTopProps(ctx, time);
 
     for (const toy of this.toys) {

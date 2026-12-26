@@ -13,6 +13,7 @@ import {
   drawWoodPanel,
   fillLinenBackdrop,
 } from '../graphics/pokArt';
+import { StaticLayerCache, sharedSpriteCache } from '../graphics/spriteCache';
 import {
   BusyBoardState,
   createBusyBoardState,
@@ -54,6 +55,7 @@ export class BusyBoardScene implements Scene {
     | null = null;
   private lastDragAngle = 0;
   private lastXyloPlayed = -1;
+  private backdropCache = new StaticLayerCache();
 
   enter(app: GameApp): void {
     this.app = app;
@@ -69,6 +71,7 @@ export class BusyBoardScene implements Scene {
 
   exit(): void {
     this.activeDrag = null;
+    this.backdropCache.clear();
   }
 
   getRepeatInstruction(): string {
@@ -279,14 +282,86 @@ export class BusyBoardScene implements Scene {
 
   render(ctx: CanvasRenderingContext2D, time: number): void {
     const b = getVisibleWorldBounds();
-    fillLinenBackdrop(ctx, b, 'morning');
+    this.app.drawStaticLayer(ctx, this.backdropCache, 'base', (octx) => {
+      fillLinenBackdrop(octx, b, 'morning');
 
-    drawWoodPanel(ctx, 102, 96, 1076, 544, 28, {
-      fill: POK_PALETTE.woodMid,
-      shadowOffset: 8,
-      depth: 7,
-      borderWidth: 3.4,
-      screws: true,
+      drawWoodPanel(octx, 102, 96, 1076, 544, 28, {
+        fill: POK_PALETTE.woodMid,
+        shadowOffset: 8,
+        depth: 7,
+        borderWidth: 3.4,
+        screws: true,
+      });
+
+      // All 8 felt panel pads baked once (eliminates 8 per-frame dashed rounded rects!)
+      drawFeltPatch(octx, 134, 130, 256, 214, 18, POK_PALETTE.paper);
+      drawFeltPatch(octx, 412, 130, 336, 214, 18, POK_PALETTE.paper);
+      drawCrispText(octx, 'Xoay tay quay gỗ', 648, 326, { size: 12, weight: 800, color: POK_PALETTE.inkSoft });
+
+      drawFeltPatch(octx, 770, 130, 376, 214, 18, POK_PALETTE.paper);
+      octx.save();
+      octx.strokeStyle = 'rgba(130,98,66,0.22)';
+      octx.lineWidth = 2;
+      octx.setLineDash([4, 4]);
+      octx.beginPath();
+      octx.moveTo((ABACUS_RAIL_LEFT + ABACUS_RAIL_RIGHT) * 0.5, 186);
+      octx.lineTo((ABACUS_RAIL_LEFT + ABACUS_RAIL_RIGHT) * 0.5, 314);
+      octx.stroke();
+      octx.restore();
+      for (const ry of [214, 282]) {
+        octx.strokeStyle = POK_PALETTE.brassDark;
+        octx.lineWidth = 7;
+        octx.lineCap = 'round';
+        octx.beginPath();
+        octx.moveTo(ABACUS_RAIL_LEFT - 8, ry);
+        octx.lineTo(ABACUS_RAIL_RIGHT + 8, ry);
+        octx.stroke();
+      }
+      drawCrispText(octx, 'Kéo hạt sang phải để đếm', 958, 326, {
+        size: 12,
+        weight: 800,
+        color: POK_PALETTE.inkSoft,
+      });
+
+      drawFeltPatch(octx, 134, 366, 218, 244, 18, POK_PALETTE.feltBlue, 'rgba(60,49,43,0.32)');
+
+      // Secret doorway alcove behind door
+      drawWoodPanel(octx, 378, 366, 200, 244, 18, {
+        fill: POK_PALETTE.walnutDeep,
+        shadowOffset: 0,
+        depth: 0,
+        borderWidth: 3,
+      });
+      drawFeltPatch(octx, 394, 424, 168, 168, 10, '#F6ECD9', 'rgba(130,98,66,0.16)');
+      drawWoodPanel(octx, 386, 374, 184, 34, 10, { fill: POK_PALETTE.woodDark, shadowOffset: 1, depth: 2, borderWidth: 2.2 });
+
+      // Safe dial felt + base dots
+      drawFeltPatch(octx, 600, 366, 192, 244, 18, POK_PALETTE.paper);
+      octx.fillStyle = '#B5A89A';
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2 - Math.PI / 2;
+        octx.beginPath();
+        octx.arc(696 + Math.cos(a) * 76, 492 + Math.sin(a) * 76, 3.5, 0, Math.PI * 2);
+        octx.fill();
+      }
+      drawCrispText(octx, 'Chuông & Núm xoay', 696, 588, { size: 12, weight: 800, color: POK_PALETTE.inkSoft });
+
+      // Rocket slider track groove
+      drawFeltPatch(octx, 814, 366, 332, 86, 16, POK_PALETTE.feltYellow);
+      octx.save();
+      octx.strokeStyle = POK_PALETTE.walnutDeep;
+      octx.lineWidth = 10;
+      octx.lineCap = 'round';
+      octx.beginPath();
+      octx.moveTo(848, 412);
+      octx.lineTo(920, 392);
+      octx.lineTo(1000, 424);
+      octx.lineTo(1114, 396);
+      octx.stroke();
+      octx.restore();
+
+      // Xylophone felt base
+      drawFeltPatch(octx, 814, 466, 332, 144, 16, POK_PALETTE.paper);
     });
 
     this.drawSwitchesPanel(ctx);
@@ -300,7 +375,6 @@ export class BusyBoardScene implements Scene {
   }
 
   private drawSwitchesPanel(ctx: CanvasRenderingContext2D): void {
-    drawFeltPatch(ctx, 134, 130, 256, 214, 18, POK_PALETTE.paper);
     const bulb = getBlendedBulbColor(this.state.switches);
 
     // Warm glass dome lamp with soft radial bloom + filament
@@ -336,8 +410,6 @@ export class BusyBoardScene implements Scene {
   }
 
   private drawGearsPanel(ctx: CanvasRenderingContext2D): void {
-    drawFeltPatch(ctx, 412, 130, 336, 214, 18, POK_PALETTE.paper);
-
     // Pop-up wooden cuckoo bird
     if (this.state.birdPop > 0.04) {
       const birdY = 188 - this.state.birdPop * 42;
@@ -367,7 +439,6 @@ export class BusyBoardScene implements Scene {
     this.drawGearWheel(ctx, 542, 224, 52, 12, this.state.gearAngles[0], POK_PALETTE.sage, true);
     this.drawGearWheel(ctx, 636, 254, 39, 9, this.state.gearAngles[1], POK_PALETTE.ochre, false);
     this.drawGearWheel(ctx, 458, 272, 34.7, 8, this.state.gearAngles[2], POK_PALETTE.slateBlue, false);
-    drawCrispText(ctx, 'Xoay tay quay gỗ', 648, 326, { size: 12, weight: 800, color: POK_PALETTE.inkSoft });
   }
 
   private drawGearWheel(
@@ -380,6 +451,46 @@ export class BusyBoardScene implements Scene {
     color: string,
     hasHandle: boolean
   ): void {
+    const half = Math.ceil(r + 12);
+    const size = half * 2;
+    const key = `gear_${r.toFixed(1)}_${teeth}_${color}_${hasHandle ? 1 : 0}`;
+    const sprite = sharedSpriteCache.getOrBake(key, size, size, 2, (octx) => {
+      octx.save();
+      octx.translate(half, half);
+      octx.fillStyle = color;
+      octx.strokeStyle = INK;
+      octx.lineWidth = 2.2;
+      const toothW = Math.max(8, (Math.PI * r) / (teeth * 1.45));
+      for (let i = 0; i < teeth; i++) {
+        octx.save();
+        octx.rotate((Math.PI * 2 * i) / teeth);
+        roundRectPath(octx, -toothW * 0.5, -r - 8, toothW, 14, 3);
+        octx.fill();
+        octx.stroke();
+        octx.restore();
+      }
+      octx.beginPath();
+      octx.arc(0, 0, r * 0.9, 0, Math.PI * 2);
+      octx.fill();
+      octx.stroke();
+      octx.fillStyle = 'rgba(255,253,247,0.22)';
+      octx.beginPath();
+      octx.arc(0, 0, r * 0.56, 0, Math.PI * 2);
+      octx.fill();
+      drawBrassScrew(octx, 0, 0, 7);
+      if (hasHandle) {
+        drawGlossySphere(octx, r * 0.54, 0, 12, POK_PALETTE.terracotta, 'wood');
+      }
+      octx.restore();
+    });
+    if (sprite) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(angle);
+      ctx.drawImage(sprite, -half, -half, size, size);
+      ctx.restore();
+      return;
+    }
     ctx.save();
     ctx.translate(cx, cy);
     ctx.rotate(angle);
@@ -399,10 +510,6 @@ export class BusyBoardScene implements Scene {
     ctx.arc(0, 0, r * 0.9, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = 'rgba(255,253,247,0.22)';
-    ctx.beginPath();
-    ctx.arc(0, 0, r * 0.56, 0, Math.PI * 2);
-    ctx.fill();
     drawBrassScrew(ctx, 0, 0, 7);
     if (hasHandle) {
       drawGlossySphere(ctx, r * 0.54, 0, 12, POK_PALETTE.terracotta, 'wood');
@@ -411,7 +518,6 @@ export class BusyBoardScene implements Scene {
   }
 
   private drawAbacusPanel(ctx: CanvasRenderingContext2D): void {
-    drawFeltPatch(ctx, 770, 130, 376, 214, 18, POK_PALETTE.paper);
     const total = getAbacusTotal(this.state);
     drawCrispText(ctx, `Bàn tính: ${total}`, 958, 158, {
       size: 19,
@@ -420,44 +526,19 @@ export class BusyBoardScene implements Scene {
       color: INK,
     });
 
-    // Subtle center counting divider guide
-    ctx.save();
-    ctx.strokeStyle = 'rgba(130,98,66,0.22)';
-    ctx.lineWidth = 2;
-    ctx.setLineDash([4, 4]);
-    ctx.beginPath();
-    ctx.moveTo((ABACUS_RAIL_LEFT + ABACUS_RAIL_RIGHT) * 0.5, 186);
-    ctx.lineTo((ABACUS_RAIL_LEFT + ABACUS_RAIL_RIGHT) * 0.5, 314);
-    ctx.stroke();
-    ctx.restore();
-
     const rows: Array<{ idx: 0 | 1; y: number; color: string }> = [
       { idx: 0, y: 214, color: POK_PALETTE.terracotta },
       { idx: 1, y: 282, color: POK_PALETTE.slateBlue },
     ];
     for (const row of rows) {
-      ctx.strokeStyle = POK_PALETTE.brassDark;
-      ctx.lineWidth = 7;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(ABACUS_RAIL_LEFT - 8, row.y);
-      ctx.lineTo(ABACUS_RAIL_RIGHT + 8, row.y);
-      ctx.stroke();
-
       for (let i = 0; i < 5; i++) {
         const bx = ABACUS_RAIL_LEFT + this.state.abacusBeadX[row.idx][i] * ABACUS_RAIL_W;
         drawGlossySphere(ctx, bx, row.y, 16, row.color, 'wood');
       }
     }
-    drawCrispText(ctx, 'Kéo hạt sang phải để đếm', 958, 326, {
-      size: 12,
-      weight: 800,
-      color: POK_PALETTE.inkSoft,
-    });
   }
 
   private drawZipperPocket(ctx: CanvasRenderingContext2D, time: number): void {
-    drawFeltPatch(ctx, 134, 366, 218, 244, 18, POK_PALETTE.feltBlue, 'rgba(60,49,43,0.32)');
     const open = this.state.zipperProgress;
     const topY = 404;
     const botY = 578;
@@ -526,15 +607,6 @@ export class BusyBoardScene implements Scene {
   }
 
   private drawSecretDoor(ctx: CanvasRenderingContext2D, time: number): void {
-    // Cozy lit doorway alcove behind door
-    drawWoodPanel(ctx, 378, 366, 200, 244, 18, {
-      fill: POK_PALETTE.walnutDeep,
-      shadowOffset: 0,
-      depth: 0,
-      borderWidth: 3,
-    });
-    drawFeltPatch(ctx, 394, 424, 168, 168, 10, '#F6ECD9', 'rgba(130,98,66,0.16)');
-
     if (this.state.doorOpen > 0.08) {
       drawMontessoriCharacter(ctx, getDoorFriend(this.state), 478, 514, 104, {
         time,
@@ -574,7 +646,6 @@ export class BusyBoardScene implements Scene {
 
     // Brass sliding latch above door (shakes if locked when child taps door!)
     const shake = Math.sin(this.state.latchShake * Math.PI * 6) * this.state.latchShake * 8;
-    drawWoodPanel(ctx, 386, 374, 184, 34, 10, { fill: POK_PALETTE.woodDark, shadowOffset: 1, depth: 2, borderWidth: 2.2 });
     const latchX = (this.state.latchOpen ? 488 : 400) + shake;
     drawWoodPanel(ctx, latchX, 379, 70, 24, 8, {
       fill: this.state.latchOpen ? POK_PALETTE.sage : POK_PALETTE.brass,
@@ -590,18 +661,15 @@ export class BusyBoardScene implements Scene {
   }
 
   private drawSafeDial(ctx: CanvasRenderingContext2D): void {
-    drawFeltPatch(ctx, 600, 366, 192, 244, 18, POK_PALETTE.paper);
     const cx = 696;
     const cy = 492;
     const angle = (this.state.dialStep / 12) * Math.PI * 2;
 
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2 - Math.PI / 2;
-      ctx.fillStyle = i === this.state.dialStep ? POK_PALETTE.terracotta : '#B5A89A';
-      ctx.beginPath();
-      ctx.arc(cx + Math.cos(a) * 76, cy + Math.sin(a) * 76, i === this.state.dialStep ? 6 : 3.5, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    const activeA = (this.state.dialStep / 12) * Math.PI * 2 - Math.PI / 2;
+    ctx.fillStyle = POK_PALETTE.terracotta;
+    ctx.beginPath();
+    ctx.arc(cx + Math.cos(activeA) * 76, cy + Math.sin(activeA) * 76, 6, 0, Math.PI * 2);
+    ctx.fill();
 
     ctx.save();
     ctx.translate(cx, cy);
@@ -620,23 +688,9 @@ export class BusyBoardScene implements Scene {
     ctx.arc(0, 0, 7, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
-
-    drawCrispText(ctx, 'Chuông & Núm xoay', cx, 588, { size: 12, weight: 800, color: POK_PALETTE.inkSoft });
   }
 
   private drawRocketSlider(ctx: CanvasRenderingContext2D): void {
-    drawFeltPatch(ctx, 814, 366, 332, 86, 16, POK_PALETTE.feltYellow);
-    ctx.save();
-    ctx.strokeStyle = POK_PALETTE.walnutDeep;
-    ctx.lineWidth = 10;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(848, 412);
-    ctx.lineTo(920, 392);
-    ctx.lineTo(1000, 424);
-    ctx.lineTo(1114, 396);
-    ctx.stroke();
-
     const p = this.state.sliderProgress;
     const rx = 848 + p * 266;
     let ry = 412;
@@ -644,11 +698,9 @@ export class BusyBoardScene implements Scene {
     else if (p < 0.57) ry = 392 + (424 - 392) * ((p - 0.27) / 0.3);
     else ry = 424 + (396 - 424) * ((p - 0.57) / 0.43);
     drawVocabIllustration(ctx, 'rocket', rx, ry - 4, 42);
-    ctx.restore();
   }
 
   private drawXylophone(ctx: CanvasRenderingContext2D): void {
-    drawFeltPatch(ctx, 814, 466, 332, 144, 16, POK_PALETTE.paper);
     for (let i = 0; i < 5; i++) {
       const bx = 834 + i * 60;
       const bh = 112 - i * 10;

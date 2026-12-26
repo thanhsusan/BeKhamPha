@@ -160,8 +160,8 @@ export class MarbleMachineSimulation {
   constructor(presetId: MarblePreset['id'] = 'chime_cascade') {
     this.engine = Matter.Engine.create({
       gravity: { x: 0, y: 1.45, scale: 0.001 },
-      positionIterations: 10,
-      velocityIterations: 8,
+      positionIterations: 6,
+      velocityIterations: 4,
     });
     this.world = this.engine.world;
     this.buildFrameWalls();
@@ -430,13 +430,17 @@ export class MarbleMachineSimulation {
     this.simTime += dt;
     this.wheelAngle += dt * 1.35;
 
-    // Smoothly rotate dynamic gear paddles and spring-interpolated seesaws
+    // Smoothly rotate dynamic gear paddles (sleep when idle!) and spring-interpolated seesaws
     for (const mod of this.modules.values()) {
       if (mod.flash > 0) mod.flash = Math.max(0, mod.flash - dt * 2.6);
       if (mod.type === 'gear' && mod.body) {
-        mod.angle += mod.angularVel * dt;
-        mod.angularVel *= Math.exp(-2.1 * dt);
-        Matter.Body.setAngle(mod.body, mod.angle);
+        if (Math.abs(mod.angularVel) > 0.008) {
+          mod.angle += mod.angularVel * dt;
+          mod.angularVel *= Math.exp(-2.1 * dt);
+          Matter.Body.setAngle(mod.body, mod.angle);
+        } else if (mod.angularVel !== 0) {
+          mod.angularVel = 0;
+        }
       } else if (mod.type === 'seesaw' && mod.body) {
         const diff = mod.targetAngle - mod.angle;
         if (Math.abs(diff) > 0.001) {
@@ -516,7 +520,7 @@ export class MarbleMachineSimulation {
     };
     this.accumulator += clampedDt;
     let steps = 0;
-    while (this.accumulator >= FIXED_STEP && steps < 4) {
+    while (this.accumulator >= FIXED_STEP && steps < 3) {
       this.accumulator -= FIXED_STEP;
       steps++;
       this.subStep(FIXED_STEP);

@@ -151,6 +151,13 @@ describe('Pok Pok Montessori Toys (v5.0.0)', () => {
     }
     expect(sawMovement).toBe(true);
     expect(Number.isFinite(sim.balls[0].body.position.x)).toBe(true);
+
+    // Verify idle gear angularVel decays cleanly to exact 0 so compound bodies stop rotating
+    sim.setModule(1, 1, 'gear');
+    const gear = sim.getModule(1, 1)!;
+    gear.angularVel = 0.05;
+    for (let i = 0; i < 80; i++) sim.step(1 / 60);
+    expect(gear.angularVel).toBe(0);
     sim.dispose();
   });
 

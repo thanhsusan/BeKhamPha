@@ -74,8 +74,8 @@ export class PhysicsSandbox {
   }) {
     this.engine = Matter.Engine.create({
       enableSleeping: true,
-      positionIterations: 10,
-      velocityIterations: 8,
+      positionIterations: 8,
+      velocityIterations: 6,
       constraintIterations: 4,
       gravity: { x: 0, y: options?.gravityY ?? 1.75, scale: 0.001 },
     });
@@ -270,6 +270,13 @@ export class PhysicsSandbox {
     return entry.body;
   }
 
+  private isDragged(body: Matter.Body): boolean {
+    for (const entry of this.drags.values()) {
+      if (entry.body === body) return true;
+    }
+    return false;
+  }
+
   step(dt: number): void {
     const addMs = Math.min(dt * 1000, FIXED_STEP_MS * 2.5);
     this.accumulatorMs += addMs;
@@ -293,10 +300,9 @@ export class PhysicsSandbox {
 
       Matter.Engine.update(this.engine, FIXED_STEP_MS);
 
-      const draggedBodies = new Set<Matter.Body>();
-      for (const entry of this.drags.values()) draggedBodies.add(entry.body);
-
-      for (const b of Matter.Composite.allBodies(this.world)) {
+      const bodies = this.world.bodies;
+      for (let i = 0; i < bodies.length; i++) {
+        const b = bodies[i];
         if (b.isStatic) continue;
         const mat = getBodyMeta(b)?.material ?? 'wood';
         const maxLinear = mat === 'ball' || mat === 'metal' ? 14.5 : 10.5;
@@ -312,7 +318,7 @@ export class PhysicsSandbox {
           Matter.Body.setAngularVelocity(b, Math.sign(b.angularVelocity) * maxAngular);
         }
         // Micro-settle resting wooden blocks/toys cleanly without jitter
-        if (!draggedBodies.has(b) && !b.isSleeping && spd < 0.16 && Math.abs(b.angularVelocity) < 0.015) {
+        if (!b.isSleeping && !this.isDragged(b) && spd < 0.16 && Math.abs(b.angularVelocity) < 0.015) {
           Matter.Body.setVelocity(b, { x: vx * 0.6, y: vy * 0.6 });
           Matter.Body.setAngularVelocity(b, b.angularVelocity * 0.5);
         }

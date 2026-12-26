@@ -19,6 +19,7 @@ import {
   roundRectPath,
 } from '../graphics/uiKit';
 import { POK_PALETTE, drawMontessoriCharacter, drawWoodPanel } from '../graphics/pokArt';
+import { StaticLayerCache, sharedSpriteCache } from '../graphics/spriteCache';
 
 export type SceneId =
   | 'shelf'
@@ -79,8 +80,8 @@ export function getVisibleWorldBounds(): VisibleWorldBounds {
 export function computeRenderDpr(cssWidth: number, cssHeight: number, rawDpr = 1): number {
   const safeW = Math.max(1, cssWidth);
   const safeH = Math.max(1, cssHeight);
-  let dpr = Math.min(1.65, Math.max(1, rawDpr || 1));
-  const pixelBudget = 1_900_000;
+  let dpr = Math.min(1.45, Math.max(1, rawDpr || 1));
+  const pixelBudget = 1_380_000;
   const maxByBudget = Math.sqrt(pixelBudget / (safeW * safeH));
   if (maxByBudget < dpr) {
     dpr = Math.max(1.0, maxByBudget);
@@ -154,7 +155,13 @@ export class GameApp {
   private biboBounce = 0;
   private sceneFade = 0;
   private dpr = 1;
+  private qualityScale = 1;
+  private emaFrameMs = 16.6;
+  private slowFrames = 0;
+  private canvasLeft = 0;
+  private canvasTop = 0;
   private vignetteCanvas: HTMLCanvasElement | null = null;
+  private subtitleCache = { rawText: '', display: '', width: 0 };
   private seenScenes = new Set<SceneId>();
 
   constructor(
@@ -243,8 +250,31 @@ export class GameApp {
   start(): void {
     this.lastTimestamp = performance.now();
     const loop = (now: number) => {
-      const dt = Math.min(0.05, Math.max(0.001, (now - this.lastTimestamp) / 1000));
+      const rawDeltaMs = now - this.lastTimestamp;
       this.lastTimestamp = now;
+      if (typeof document !== 'undefined' && document.hidden) {
+        this.rafId = requestAnimationFrame(loop);
+        return;
+      }
+      if (this.isModalOpen() && this.sceneFade <= 0) {
+        this.rafId = requestAnimationFrame(loop);
+        return;
+      }
+      // Adaptive DPR governor for weaker tablet GPUs
+      if (rawDeltaMs >= 5 && rawDeltaMs <= 110) {
+        this.emaFrameMs = this.emaFrameMs * 0.92 + rawDeltaMs * 0.08;
+        if (this.emaFrameMs > 23) {
+          this.slowFrames++;
+          if (this.slowFrames >= 45 && this.qualityScale > 0.82) {
+            this.qualityScale = 0.8;
+            this.slowFrames = 0;
+            this.resize();
+          }
+        } else {
+          this.slowFrames = 0;
+        }
+      }
+      const dt = Math.min(0.05, Math.max(0.001, rawDeltaMs / 1000));
       this.update(dt);
       this.render();
       this.rafId = requestAnimationFrame(loop);
@@ -263,12 +293,36 @@ export class GameApp {
     window.clearInterval(this.playTimerId);
   }
 
+  drawStaticLayer(
+    ctx: CanvasRenderingContext2D,
+    cache: StaticLayerCache,
+    stateKey: string,
+    painter: (offCtx: CanvasRenderingContext2D) => void
+  ): void {
+    cache.draw(
+      ctx,
+      {
+        pixelW: this.canvas.width,
+        pixelH: this.canvas.height,
+        dpr: this.dpr,
+        viewport: this.viewport,
+        stateKey,
+        vignette: this.getVignetteCanvas(),
+        bounds: visibleBounds,
+      },
+      painter
+    );
+  }
+
   private resize(): void {
     const w = window.innerWidth || 1280;
     const h = window.innerHeight || 720;
-    this.dpr = computeRenderDpr(w, h, window.devicePixelRatio || 1);
+    this.dpr = Math.max(0.85, computeRenderDpr(w, h, window.devicePixelRatio || 1) * this.qualityScale);
     this.canvas.width = Math.round(w * this.dpr);
     this.canvas.height = Math.round(h * this.dpr);
+    const rect = this.canvas.getBoundingClientRect();
+    this.canvasLeft = rect.left;
+    this.canvasTop = rect.top;
     this.viewport = computeViewport(w, h);
     const pad = 24;
     const left = -this.viewport.offsetX / this.viewport.scale - pad;
@@ -304,12 +358,14 @@ export class GameApp {
 
   private bindPointers(): void {
     const toWorld = (e: PointerEvent): PointerEventData => {
-      const rect = this.canvas.getBoundingClientRect();
-      const pt = screenToWorld(this.viewport, e.clientX - rect.left, e.clientY - rect.top);
+      const pt = screenToWorld(this.viewport, e.clientX - this.canvasLeft, e.clientY - this.canvasTop);
       return { id: e.pointerId, x: pt.x, y: pt.y };
     };
 
     this.canvas.addEventListener('pointerdown', (e) => {
+      const rect = this.canvas.getBoundingClientRect();
+      this.canvasLeft = rect.left;
+      this.canvasTop = rect.top;
       soundEngine.unlock();
       musicEngine.unlockAndStart();
       if (this.isModalOpen()) return;
@@ -435,11 +491,6 @@ export class GameApp {
     this.currentScene?.render(ctx, this.time);
     this.particles.draw(ctx);
 
-    const vig = this.getVignetteCanvas();
-    if (vig) {
-      ctx.drawImage(vig, b.left, b.top, b.width, b.height);
-    }
-
     this.renderChrome(ctx);
 
     if (this.sceneFade > 0) {
@@ -454,68 +505,83 @@ export class GameApp {
   }
 
   private renderChrome(ctx: CanvasRenderingContext2D): void {
-    // 1. Minimal wooden Shelf-back button (2x2 toy grid icon)
+    // 1. Minimal wooden Shelf-back button (2x2 toy grid icon) — cached sprite
     if (this.currentScene && !this.currentScene.hideBackButton && this.currentScene.id !== 'shelf') {
-      drawWoodPanel(ctx, 18, 18, 62, 56, 18, {
-        fill: POK_PALETTE.woodLight,
-        shadowOffset: 3,
-        borderWidth: 2.8,
+      const backSprite = sharedSpriteCache.getOrBake('chrome_back', 74, 70, 2, (octx) => {
+        drawWoodPanel(octx, 4, 4, 62, 56, 18, {
+          fill: POK_PALETTE.woodLight,
+          shadowOffset: 3,
+          borderWidth: 2.8,
+        });
+        const sqs: Array<[number, number, string]> = [
+          [19, 17, POK_PALETTE.terracotta],
+          [38, 17, POK_PALETTE.ochre],
+          [19, 35, POK_PALETTE.sage],
+          [38, 35, POK_PALETTE.slateBlue],
+        ];
+        for (const [sx, sy, col] of sqs) {
+          octx.fillStyle = col;
+          octx.strokeStyle = INK;
+          octx.lineWidth = 2;
+          roundRectPath(octx, sx, sy, 13, 12, 3.5);
+          octx.fill();
+          octx.stroke();
+        }
       });
-      ctx.save();
-      const sqs: Array<[number, number, string]> = [
-        [33, 31, POK_PALETTE.terracotta],
-        [52, 31, POK_PALETTE.ochre],
-        [33, 49, POK_PALETTE.sage],
-        [52, 49, POK_PALETTE.slateBlue],
-      ];
-      for (const [sx, sy, col] of sqs) {
-        ctx.fillStyle = col;
-        ctx.strokeStyle = INK;
-        ctx.lineWidth = 2;
-        roundRectPath(ctx, sx, sy, 13, 12, 3.5);
-        ctx.fill();
-        ctx.stroke();
+      if (backSprite) {
+        ctx.drawImage(backSprite, 14, 14, 74, 70);
       }
-      ctx.restore();
     }
 
-    // 2. Top-Right Music Toggle Button (cx = LOGICAL_W - 108, cy = 44)
+    // 2. Top-Right Music Toggle Button (cx = LOGICAL_W - 108, cy = 44) — cached sprite
     const mx = LOGICAL_W - 108;
     const my = 44;
     const musicOn = store.getState().musicEnabled;
-    ctx.save();
-    ctx.fillStyle = musicOn ? POK_PALETTE.feltSage : 'rgba(246, 239, 226, 0.9)';
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.8;
-    ctx.beginPath();
-    ctx.arc(mx, my, 23, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+    const musicSprite = sharedSpriteCache.getOrBake(
+      musicOn ? 'chrome_music_on' : 'chrome_music_off',
+      56,
+      56,
+      2,
+      (octx) => {
+        const c = 28;
+        octx.fillStyle = musicOn ? POK_PALETTE.feltSage : 'rgba(246, 239, 226, 0.9)';
+        octx.strokeStyle = INK;
+        octx.lineWidth = 2.8;
+        octx.beginPath();
+        octx.arc(c, c, 23, 0, Math.PI * 2);
+        octx.fill();
+        octx.stroke();
 
-    ctx.fillStyle = musicOn ? POK_PALETTE.sageDark : '#8B7D72';
-    ctx.strokeStyle = musicOn ? POK_PALETTE.sageDark : '#8B7D72';
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.ellipse(mx - 5, my + 6, 5, 3.8, -0.3, 0, Math.PI * 2);
-    ctx.ellipse(mx + 6, my + 3, 5, 3.8, -0.3, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(mx, my + 5);
-    ctx.lineTo(mx, my - 9);
-    ctx.lineTo(mx + 11, my - 11);
-    ctx.lineTo(mx + 11, my + 2);
-    ctx.stroke();
-    if (!musicOn) {
-      ctx.strokeStyle = POK_PALETTE.terracotta;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(mx - 12, my - 12);
-      ctx.lineTo(mx + 12, my + 12);
-      ctx.stroke();
+        octx.fillStyle = musicOn ? POK_PALETTE.sageDark : '#8B7D72';
+        octx.strokeStyle = musicOn ? POK_PALETTE.sageDark : '#8B7D72';
+        octx.lineWidth = 2.4;
+        octx.beginPath();
+        octx.ellipse(c - 5, c + 6, 5, 3.8, -0.3, 0, Math.PI * 2);
+        octx.fill();
+        octx.beginPath();
+        octx.ellipse(c + 6, c + 3, 5, 3.8, -0.3, 0, Math.PI * 2);
+        octx.fill();
+        octx.beginPath();
+        octx.moveTo(c, c + 5);
+        octx.lineTo(c, c - 9);
+        octx.lineTo(c + 11, c - 11);
+        octx.lineTo(c + 11, c + 2);
+        octx.stroke();
+        if (!musicOn) {
+          octx.strokeStyle = POK_PALETTE.terracotta;
+          octx.lineWidth = 3;
+          octx.beginPath();
+          octx.moveTo(c - 12, c - 12);
+          octx.lineTo(c + 12, c + 12);
+          octx.stroke();
+        }
+      }
+    );
+    if (musicSprite) {
+      ctx.drawImage(musicSprite, mx - 28, my - 28, 56, 56);
     }
-    ctx.restore();
 
-    // 3. Top-Right Parent Gear Button (hold 1.5s)
+    // 3. Top-Right Parent Gear Button (hold 1.5s) — cached base sprite
     const gx = LOGICAL_W - 46;
     const gy = 44;
     const hasUpdate = updateManager.hasUpdate();
@@ -533,31 +599,37 @@ export class GameApp {
       });
     }
 
-    ctx.save();
-    ctx.fillStyle = 'rgba(251, 247, 240, 0.94)';
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.8;
-    ctx.beginPath();
-    ctx.arc(gx, gy, 23, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+    const gearSprite = sharedSpriteCache.getOrBake('chrome_gear', 56, 56, 2, (octx) => {
+      const c = 28;
+      octx.fillStyle = 'rgba(251, 247, 240, 0.94)';
+      octx.strokeStyle = INK;
+      octx.lineWidth = 2.8;
+      octx.beginPath();
+      octx.arc(c, c, 23, 0, Math.PI * 2);
+      octx.fill();
+      octx.stroke();
 
-    ctx.translate(gx, gy);
-    ctx.fillStyle = '#7D6D61';
-    for (let i = 0; i < 8; i++) {
-      ctx.save();
-      ctx.rotate((Math.PI * 2 * i) / 8);
-      ctx.fillRect(-3.2, -14, 6.4, 5.5);
-      ctx.restore();
+      octx.save();
+      octx.translate(c, c);
+      octx.fillStyle = '#7D6D61';
+      for (let i = 0; i < 8; i++) {
+        octx.save();
+        octx.rotate((Math.PI * 2 * i) / 8);
+        octx.fillRect(-3.2, -14, 6.4, 5.5);
+        octx.restore();
+      }
+      octx.beginPath();
+      octx.arc(0, 0, 9.2, 0, Math.PI * 2);
+      octx.fill();
+      octx.fillStyle = '#FBF7F0';
+      octx.beginPath();
+      octx.arc(0, 0, 4.2, 0, Math.PI * 2);
+      octx.fill();
+      octx.restore();
+    });
+    if (gearSprite) {
+      ctx.drawImage(gearSprite, gx - 28, gy - 28, 56, 56);
     }
-    ctx.beginPath();
-    ctx.arc(0, 0, 9.2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#FBF7F0';
-    ctx.beginPath();
-    ctx.arc(0, 0, 4.2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
 
     if (hasUpdate) {
       ctx.save();
@@ -626,16 +698,23 @@ export class GameApp {
     ctx.save();
     ctx.font = `700 14px ${FONT_BODY}`;
     const maxW = 860;
-    const innerMax = maxW - 36;
-    let display = text.trim();
-    if (ctx.measureText(display).width > innerMax) {
-      while (display.length > 8 && ctx.measureText(`${display}…`).width > innerMax) {
-        display = display.slice(0, -1).trimEnd();
+    if (this.subtitleCache.rawText !== text) {
+      const innerMax = maxW - 36;
+      let display = text.trim();
+      if (ctx.measureText(display).width > innerMax) {
+        while (display.length > 8 && ctx.measureText(`${display}…`).width > innerMax) {
+          display = display.slice(0, -1).trimEnd();
+        }
+        display = `${display}…`;
       }
-      display = `${display}…`;
+      this.subtitleCache = {
+        rawText: text,
+        display,
+        width: Math.min(maxW, Math.max(180, ctx.measureText(display).width + 38)),
+      };
     }
 
-    const w = Math.min(maxW, Math.max(180, ctx.measureText(display).width + 38));
+    const { display, width: w } = this.subtitleCache;
     const h = 34;
     const leftX = cx - w / 2;
 

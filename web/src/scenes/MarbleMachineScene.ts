@@ -12,6 +12,7 @@ import {
   drawWoodPanel,
   fillLinenBackdrop,
 } from '../graphics/pokArt';
+import { StaticLayerCache } from '../graphics/spriteCache';
 import {
   BOARD_H,
   BOARD_W,
@@ -64,6 +65,7 @@ export class MarbleMachineScene implements Scene {
     startY: number;
   } | null = null;
   private dropCooldown = 0;
+  private backdropCache = new StaticLayerCache();
 
   enter(app: GameApp): void {
     this.app = app;
@@ -83,6 +85,7 @@ export class MarbleMachineScene implements Scene {
   exit(): void {
     this.draggingModule = null;
     this.sim.clearBalls();
+    this.backdropCache.clear();
   }
 
   getRepeatInstruction(): string {
@@ -280,19 +283,210 @@ export class MarbleMachineScene implements Scene {
 
   render(ctx: CanvasRenderingContext2D, _time: number): void {
     const b = getVisibleWorldBounds();
-    fillLinenBackdrop(ctx, b, 'morning');
+    const stateKey = `${this.activePreset}|${this.activeMaterial}|${this.selectedPaletteType ?? 'none'}`;
+    this.app.drawStaticLayer(ctx, this.backdropCache, stateKey, (octx) => {
+      fillLinenBackdrop(octx, b, 'morning');
 
-    // Preset wood pills at top
-    MARBLE_PRESETS.forEach((p, idx) => {
-      const px = 216 + idx * 176;
-      const active = p.id === this.activePreset;
-      drawWoodPanel(ctx, px, 68, 166, 38, 14, {
-        fill: active ? POK_PALETTE.ochre : POK_PALETTE.feltCream,
-        shadowOffset: active ? 2 : 3,
-        depth: active ? 2 : 4,
+      // Preset wood pills at top
+      MARBLE_PRESETS.forEach((p, idx) => {
+        const px = 216 + idx * 176;
+        const active = p.id === this.activePreset;
+        drawWoodPanel(octx, px, 68, 166, 38, 14, {
+          fill: active ? POK_PALETTE.ochre : POK_PALETTE.feltCream,
+          shadowOffset: active ? 2 : 3,
+          depth: active ? 2 : 4,
+          borderWidth: 2.4,
+        });
+        drawCrispText(octx, p.label, px + 83, 88, {
+          size: 15,
+          weight: 800,
+          font: FONT_DISPLAY,
+          color: INK,
+        });
+      });
+
+      // Drop-burst button (clear of top-left back button, subtitle pill, and elevator pulley)
+      drawWoodPanel(octx, 100, 18, 114, 38, 14, {
+        fill: POK_PALETTE.terracotta,
+        shadowOffset: 3,
+        depth: 4,
+        borderWidth: 2.6,
+      });
+      drawCrispText(octx, 'Thả 3 bi', 157, 37, {
+        size: 15,
+        weight: 800,
+        font: FONT_DISPLAY,
+        color: '#FFFDF7',
+      });
+
+      // Main wooden pegboard cabinet with 2.5D thickness
+      drawContactShadow(octx, BOARD_X + BOARD_W * 0.5, BOARD_Y + BOARD_H + 58, BOARD_W * 0.52, 18, 0.2);
+      drawWoodPanel(octx, BOARD_X - 24, BOARD_Y - 12, BOARD_W + 48, BOARD_H + 62, 22, {
+        fill: POK_PALETTE.woodLight,
+        shadowOffset: 7,
+        depth: 6,
+        borderWidth: 3.4,
+        screws: true,
+      });
+
+      // Recessed warm backboard panel
+      drawFeltPatch(octx, BOARD_X - 4, BOARD_Y + 6, BOARD_W + 8, BOARD_H + 22, 16, '#F2E8D8', 'rgba(118,78,44,0.14)');
+
+      // Curved wooden top return chute from elevator peak into pegboard
+      octx.save();
+      octx.strokeStyle = POK_PALETTE.ink;
+      octx.lineWidth = 24;
+      octx.lineCap = 'round';
+      octx.beginPath();
+      octx.moveTo(ELEVATOR_X, ELEVATOR_TOP_Y + 6);
+      octx.quadraticCurveTo(ELEVATOR_X + 52, ELEVATOR_TOP_Y - 4, BOARD_X + 44, BOARD_Y + 10);
+      octx.stroke();
+      octx.strokeStyle = POK_PALETTE.woodMid;
+      octx.lineWidth = 18;
+      octx.stroke();
+      octx.restore();
+
+      // Static walnut elevator column housing
+      drawWoodPanel(octx, ELEVATOR_X - 24, ELEVATOR_TOP_Y - 12, 48, ELEVATOR_BOTTOM_Y - ELEVATOR_TOP_Y + 34, 16, {
+        fill: POK_PALETTE.walnut,
+        shadowOffset: 3,
+        depth: 4,
+        borderWidth: 2.8,
+        verticalGrain: true,
+      });
+
+      // 5 brass marble drop funnels along top rail
+      for (let c = 0; c < MARBLE_COLS; c++) {
+        const fx = getPegCenter(c, 0).x;
+        octx.save();
+        octx.fillStyle = POK_PALETTE.brass;
+        octx.strokeStyle = INK;
+        octx.lineWidth = 2.2;
+        octx.beginPath();
+        octx.moveTo(fx - 20, BOARD_Y - 14);
+        octx.lineTo(fx + 20, BOARD_Y - 14);
+        octx.lineTo(fx + 10, BOARD_Y + 4);
+        octx.lineTo(fx - 10, BOARD_Y + 4);
+        octx.closePath();
+        octx.fill();
+        octx.stroke();
+        octx.restore();
+      }
+
+      // Bottom angled wooden collector ramp
+      octx.save();
+      octx.translate(552, COLLECTOR_FLOOR_Y + 2);
+      octx.rotate(-0.068);
+      drawWoodPanel(octx, -398, -12, 796, 24, 10, {
+        fill: POK_PALETTE.walnut,
+        shadowOffset: 3,
+        depth: 4,
+        borderWidth: 2.6,
+      });
+      octx.restore();
+
+      // Peg holes (soft highlight halo when a palette module is selected for tap-to-place)
+      for (let r = 0; r < MARBLE_ROWS; r++) {
+        for (let c = 0; c < MARBLE_COLS; c++) {
+          const p = getPegCenter(c, r);
+          const occupied = Boolean(this.sim.getModule(c, r));
+          octx.save();
+          if (!occupied && this.selectedPaletteType) {
+            octx.strokeStyle = 'rgba(220,117,88,0.55)';
+            octx.lineWidth = 2.6;
+            octx.setLineDash([4, 4]);
+            octx.beginPath();
+            octx.arc(p.x, p.y, 24, 0, Math.PI * 2);
+            octx.stroke();
+            octx.setLineDash([]);
+          }
+          octx.fillStyle = '#A98D6C';
+          octx.strokeStyle = 'rgba(60,49,43,0.45)';
+          octx.lineWidth = 2;
+          octx.beginPath();
+          octx.arc(p.x, p.y, 10, 0, Math.PI * 2);
+          octx.fill();
+          octx.stroke();
+          octx.restore();
+        }
+      }
+
+      // Right wooden module tray
+      drawWoodPanel(octx, 968, 122, 268, 520, 22, {
+        fill: POK_PALETTE.woodMid,
+        shadowOffset: 6,
+        depth: 6,
+        borderWidth: 3.2,
+      });
+      drawCrispText(octx, 'Chạm / kéo gắn chốt', 1102, 152, {
+        size: 15,
+        weight: 800,
+        font: FONT_DISPLAY,
+        color: INK,
+      });
+
+      for (let i = 0; i < PALETTE_MODULES.length; i++) {
+        const col = i % 2;
+        const row = Math.floor(i / 2);
+        const tx = 980 + col * 124;
+        const ty = 178 + row * 92;
+        const selected = this.selectedPaletteType === PALETTE_MODULES[i].type;
+        drawFeltPatch(
+          octx,
+          tx,
+          ty,
+          114,
+          80,
+          14,
+          selected ? POK_PALETTE.feltYellow : POK_PALETTE.paper,
+          selected ? POK_PALETTE.terracotta : 'rgba(118,78,44,0.2)'
+        );
+        this.drawModule(
+          octx,
+          PALETTE_MODULES[i].type,
+          tx + 57,
+          ty + 32,
+          PALETTE_MODULES[i].type === 'ramp_right' ? 0.25 : PALETTE_MODULES[i].type === 'ramp_left' ? -0.25 : 0,
+          0,
+          0.56
+        );
+        drawCrispText(octx, PALETTE_MODULES[i].label, tx + 57, ty + 66, {
+          size: 12,
+          weight: 800,
+          color: INK,
+        });
+      }
+
+      // Ball material picker
+      drawCrispText(octx, 'Chọn & thả bi', 1102, 474, {
+        size: 15,
+        weight: 800,
+        font: FONT_DISPLAY,
+        color: INK,
+      });
+      BALL_MATERIALS.forEach((m, i) => {
+        const mx = 1018 + i * 82;
+        const active = m.id === this.activeMaterial;
+        octx.save();
+        if (active) {
+          octx.fillStyle = 'rgba(242,193,78,0.48)';
+          octx.beginPath();
+          octx.arc(mx, 518, 28, 0, Math.PI * 2);
+          octx.fill();
+        }
+        octx.restore();
+        drawGlossySphere(octx, mx, 518, 19, m.color, m.id);
+        drawCrispText(octx, m.label, mx, 554, { size: 11, weight: 800, color: INK });
+      });
+
+      // Clear marbles button
+      drawWoodPanel(octx, 980, 580, 240, 46, 14, {
+        fill: POK_PALETTE.feltRose,
+        shadowOffset: 3,
+        depth: 4,
         borderWidth: 2.4,
       });
-      drawCrispText(ctx, p.label, px + 83, 88, {
+      drawCrispText(octx, 'Cất bi vào rổ', 1100, 603, {
         size: 15,
         weight: 800,
         font: FONT_DISPLAY,
@@ -300,105 +494,8 @@ export class MarbleMachineScene implements Scene {
       });
     });
 
-    // Drop-burst button (clear of top-left back button, subtitle pill, and elevator pulley)
-    drawWoodPanel(ctx, 100, 18, 114, 38, 14, {
-      fill: POK_PALETTE.terracotta,
-      shadowOffset: 3,
-      depth: 4,
-      borderWidth: 2.6,
-    });
-    drawCrispText(ctx, 'Thả 3 bi', 157, 37, {
-      size: 15,
-      weight: 800,
-      font: FONT_DISPLAY,
-      color: '#FFFDF7',
-    });
-
-    // Main wooden pegboard cabinet with 2.5D thickness
-    drawContactShadow(ctx, BOARD_X + BOARD_W * 0.5, BOARD_Y + BOARD_H + 58, BOARD_W * 0.52, 18, 0.2);
-    drawWoodPanel(ctx, BOARD_X - 24, BOARD_Y - 12, BOARD_W + 48, BOARD_H + 62, 22, {
-      fill: POK_PALETTE.woodLight,
-      shadowOffset: 7,
-      depth: 6,
-      borderWidth: 3.4,
-      screws: true,
-    });
-
-    // Recessed warm backboard panel
-    drawFeltPatch(ctx, BOARD_X - 4, BOARD_Y + 6, BOARD_W + 8, BOARD_H + 22, 16, '#F2E8D8', 'rgba(118,78,44,0.14)');
-
-    // Curved wooden top return chute from elevator peak into pegboard
-    ctx.save();
-    ctx.strokeStyle = POK_PALETTE.ink;
-    ctx.lineWidth = 24;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(ELEVATOR_X, ELEVATOR_TOP_Y + 6);
-    ctx.quadraticCurveTo(ELEVATOR_X + 52, ELEVATOR_TOP_Y - 4, BOARD_X + 44, BOARD_Y + 10);
-    ctx.stroke();
-    ctx.strokeStyle = POK_PALETTE.woodMid;
-    ctx.lineWidth = 18;
-    ctx.stroke();
-    ctx.restore();
-
-    // Left wooden marble elevator wheel
+    // Live animated elevator slats + wheel
     this.drawElevator(ctx);
-
-    // 5 brass marble drop funnels along top rail
-    for (let c = 0; c < MARBLE_COLS; c++) {
-      const fx = getPegCenter(c, 0).x;
-      ctx.save();
-      ctx.fillStyle = POK_PALETTE.brass;
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      ctx.moveTo(fx - 20, BOARD_Y - 14);
-      ctx.lineTo(fx + 20, BOARD_Y - 14);
-      ctx.lineTo(fx + 10, BOARD_Y + 4);
-      ctx.lineTo(fx - 10, BOARD_Y + 4);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // Bottom angled wooden collector ramp
-    ctx.save();
-    ctx.translate(552, COLLECTOR_FLOOR_Y + 2);
-    ctx.rotate(-0.068);
-    drawWoodPanel(ctx, -398, -12, 796, 24, 10, {
-      fill: POK_PALETTE.walnut,
-      shadowOffset: 3,
-      depth: 4,
-      borderWidth: 2.6,
-    });
-    ctx.restore();
-
-    // Peg holes (soft highlight halo when a palette module is selected for tap-to-place)
-    for (let r = 0; r < MARBLE_ROWS; r++) {
-      for (let c = 0; c < MARBLE_COLS; c++) {
-        const p = getPegCenter(c, r);
-        const occupied = Boolean(this.sim.getModule(c, r));
-        ctx.save();
-        if (!occupied && this.selectedPaletteType) {
-          ctx.strokeStyle = 'rgba(220,117,88,0.55)';
-          ctx.lineWidth = 2.6;
-          ctx.setLineDash([4, 4]);
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, 24, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.setLineDash([]);
-        }
-        ctx.fillStyle = '#A98D6C';
-        ctx.strokeStyle = 'rgba(60,49,43,0.45)';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, 10, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        ctx.restore();
-      }
-    }
 
     // Mounted physical modules
     for (const mod of this.sim.modules.values()) {
@@ -406,7 +503,7 @@ export class MarbleMachineScene implements Scene {
       this.drawModule(ctx, mod.type, p.x, p.y, mod.angle, mod.flash);
     }
 
-    // Glossy 3D marbles
+    // Glossy 3D marbles (blitted from sprite cache)
     for (const ball of this.sim.balls) {
       drawGlossySphere(
         ctx,
@@ -418,88 +515,6 @@ export class MarbleMachineScene implements Scene {
       );
     }
 
-    // Right wooden module tray
-    drawWoodPanel(ctx, 968, 122, 268, 520, 22, {
-      fill: POK_PALETTE.woodMid,
-      shadowOffset: 6,
-      depth: 6,
-      borderWidth: 3.2,
-    });
-    drawCrispText(ctx, 'Chạm / kéo gắn chốt', 1102, 152, {
-      size: 15,
-      weight: 800,
-      font: FONT_DISPLAY,
-      color: INK,
-    });
-
-    for (let i = 0; i < PALETTE_MODULES.length; i++) {
-      const col = i % 2;
-      const row = Math.floor(i / 2);
-      const tx = 980 + col * 124;
-      const ty = 178 + row * 92;
-      const selected = this.selectedPaletteType === PALETTE_MODULES[i].type;
-      drawFeltPatch(
-        ctx,
-        tx,
-        ty,
-        114,
-        80,
-        14,
-        selected ? POK_PALETTE.feltYellow : POK_PALETTE.paper,
-        selected ? POK_PALETTE.terracotta : 'rgba(118,78,44,0.2)'
-      );
-      this.drawModule(
-        ctx,
-        PALETTE_MODULES[i].type,
-        tx + 57,
-        ty + 32,
-        PALETTE_MODULES[i].type === 'ramp_right' ? 0.25 : PALETTE_MODULES[i].type === 'ramp_left' ? -0.25 : 0,
-        0,
-        0.56
-      );
-      drawCrispText(ctx, PALETTE_MODULES[i].label, tx + 57, ty + 66, {
-        size: 12,
-        weight: 800,
-        color: INK,
-      });
-    }
-
-    // Ball material picker
-    drawCrispText(ctx, 'Chọn & thả bi', 1102, 474, {
-      size: 15,
-      weight: 800,
-      font: FONT_DISPLAY,
-      color: INK,
-    });
-    BALL_MATERIALS.forEach((m, i) => {
-      const mx = 1018 + i * 82;
-      const active = m.id === this.activeMaterial;
-      ctx.save();
-      if (active) {
-        ctx.fillStyle = 'rgba(242,193,78,0.48)';
-        ctx.beginPath();
-        ctx.arc(mx, 518, 28, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.restore();
-      drawGlossySphere(ctx, mx, 518, 19, m.color, m.id);
-      drawCrispText(ctx, m.label, mx, 554, { size: 11, weight: 800, color: INK });
-    });
-
-    // Clear marbles button
-    drawWoodPanel(ctx, 980, 580, 240, 46, 14, {
-      fill: POK_PALETTE.feltRose,
-      shadowOffset: 3,
-      depth: 4,
-      borderWidth: 2.4,
-    });
-    drawCrispText(ctx, 'Cất bi vào rổ', 1100, 603, {
-      size: 15,
-      weight: 800,
-      font: FONT_DISPLAY,
-      color: INK,
-    });
-
     if (this.draggingModule) {
       ctx.save();
       ctx.globalAlpha = 0.88;
@@ -509,14 +524,6 @@ export class MarbleMachineScene implements Scene {
   }
 
   private drawElevator(ctx: CanvasRenderingContext2D): void {
-    drawWoodPanel(ctx, ELEVATOR_X - 24, ELEVATOR_TOP_Y - 12, 48, ELEVATOR_BOTTOM_Y - ELEVATOR_TOP_Y + 34, 16, {
-      fill: POK_PALETTE.walnut,
-      shadowOffset: 3,
-      depth: 4,
-      borderWidth: 2.8,
-      verticalGrain: true,
-    });
-
     for (let i = 0; i < 4; i++) {
       const p = ((this.sim.wheelAngle * 0.16 + i / 4) % 1 + 1) % 1;
       const sy = ELEVATOR_BOTTOM_Y + (ELEVATOR_TOP_Y - ELEVATOR_BOTTOM_Y) * p;

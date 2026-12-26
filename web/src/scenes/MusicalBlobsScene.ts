@@ -12,6 +12,7 @@ import {
   drawWoodPanel,
   fillLinenBackdrop,
 } from '../graphics/pokArt';
+import { StaticLayerCache } from '../graphics/spriteCache';
 import {
   BLOB_SPECS,
   BlobTimbre,
@@ -47,6 +48,7 @@ export class MusicalBlobsScene implements Scene {
   private paintValue: boolean | null = null;
   private lastBlobHit = -1;
   private lastPaintCell = '';
+  private backdropCache = new StaticLayerCache();
 
   enter(app: GameApp): void {
     this.app = app;
@@ -63,6 +65,7 @@ export class MusicalBlobsScene implements Scene {
   exit(): void {
     this.paintValue = null;
     this.lastBlobHit = -1;
+    this.backdropCache.clear();
   }
 
   getRepeatInstruction(): string {
@@ -208,43 +211,119 @@ export class MusicalBlobsScene implements Scene {
 
   render(ctx: CanvasRenderingContext2D, time: number): void {
     const b = getVisibleWorldBounds();
-    fillLinenBackdrop(ctx, b, 'morning');
+    const rowLabels = ['La', 'Sol', 'Mi', 'Rê', 'Đô', 'Gõ'];
+    const stateKey = `${this.state.timbre}|${this.state.activePresetIndex}|${this.state.playing ? 1 : 0}|${this.state.bpm}`;
 
-    TIMBRES.forEach((t, i) => {
-      const tx = 148 + i * 116;
-      const active = this.state.timbre === t.id;
-      drawWoodPanel(ctx, tx, 68, 106, 38, 14, {
-        fill: active ? POK_PALETTE.ochre : POK_PALETTE.feltCream,
-        shadowOffset: active ? 2 : 3,
-        depth: active ? 2 : 4,
-        borderWidth: 2.5,
-      });
-      drawCrispText(ctx, t.label, tx + 53, 88, { size: 14, weight: 800, font: FONT_DISPLAY, color: INK });
-    });
+    this.app.drawStaticLayer(ctx, this.backdropCache, stateKey, (octx) => {
+      fillLinenBackdrop(octx, b, 'morning');
 
-    MELODY_PRESETS.forEach((preset, i) => {
-      const px = 540 + i * 148;
-      const active = this.state.activePresetIndex === i;
-      drawWoodPanel(ctx, px, 68, 138, 38, 14, {
-        fill: active ? POK_PALETTE.sage : POK_PALETTE.feltBlue,
-        shadowOffset: active ? 2 : 3,
-        depth: active ? 2 : 4,
-        borderWidth: 2.4,
+      TIMBRES.forEach((t, i) => {
+        const tx = 148 + i * 116;
+        const active = this.state.timbre === t.id;
+        drawWoodPanel(octx, tx, 68, 106, 38, 14, {
+          fill: active ? POK_PALETTE.ochre : POK_PALETTE.feltCream,
+          shadowOffset: active ? 2 : 3,
+          depth: active ? 2 : 4,
+          borderWidth: 2.5,
+        });
+        drawCrispText(octx, t.label, tx + 53, 88, { size: 14, weight: 800, font: FONT_DISPLAY, color: INK });
       });
-      drawCrispText(ctx, preset.label, px + 69, 88, {
-        size: 14,
+
+      MELODY_PRESETS.forEach((preset, i) => {
+        const px = 540 + i * 148;
+        const active = this.state.activePresetIndex === i;
+        drawWoodPanel(octx, px, 68, 138, 38, 14, {
+          fill: active ? POK_PALETTE.sage : POK_PALETTE.feltBlue,
+          shadowOffset: active ? 2 : 3,
+          depth: active ? 2 : 4,
+          borderWidth: 2.4,
+        });
+        drawCrispText(octx, preset.label, px + 69, 88, {
+          size: 14,
+          weight: 800,
+          font: FONT_DISPLAY,
+          color: active ? '#FFFDF7' : INK,
+        });
+      });
+
+      // Warm 2.5D wooden stage ledge under choir + note labels
+      drawWoodPanel(octx, 136, 272, 1008, 36, 14, {
+        fill: POK_PALETTE.woodDark,
+        shadowOffset: 5,
+        depth: 5,
+        borderWidth: 2.8,
+      });
+      BLOB_SPECS.forEach((blob, i) => {
+        drawCrispText(octx, blob.name, this.getBlobPos(i).x, 293, {
+          size: 13,
+          weight: 800,
+          color: '#FFFDF7',
+        });
+      });
+
+      // Sequencer wooden pegboard + felt pad + row labels + 48 empty holes
+      drawWoodPanel(octx, 136, 326, 1008, 290, 22, {
+        fill: POK_PALETTE.woodMid,
+        shadowOffset: 6,
+        depth: 6,
+        borderWidth: 3.2,
+        screws: true,
+      });
+      drawFeltPatch(octx, GRID_X - 8, GRID_Y - 6, CELL_W * SEQ_STEPS + 16, CELL_H * SEQ_ROWS + 12, 14, POK_PALETTE.paper);
+
+      octx.fillStyle = '#D5C7B2';
+      for (let r = 0; r < SEQ_ROWS; r++) {
+        const cy = GRID_Y + r * CELL_H + CELL_H * 0.5;
+        drawCrispText(octx, rowLabels[r], 188, cy, {
+          size: 16,
+          weight: 800,
+          font: FONT_DISPLAY,
+          color: r < 5 ? adjustHex(BLOB_SPECS[4 - r].color, 0.62) : POK_PALETTE.walnutDeep,
+          outlineColor: 'rgba(255,253,247,0.75)',
+          outlineWidth: 3,
+        });
+        for (let c = 0; c < SEQ_STEPS; c++) {
+          const cx = GRID_X + c * CELL_W + CELL_W * 0.5;
+          octx.beginPath();
+          octx.arc(cx, cy, 7.5, 0, Math.PI * 2);
+          octx.fill();
+        }
+      }
+
+      // Bottom control buttons
+      drawWoodPanel(octx, 240, 626, 154, 48, 16, {
+        fill: this.state.playing ? POK_PALETTE.sage : POK_PALETTE.ochre,
+        shadowOffset: 3,
+        depth: 4,
+        borderWidth: 2.6,
+      });
+      drawCrispText(octx, this.state.playing ? 'Tạm dừng' : 'Phát nhạc', 317, 650, {
+        size: 17,
         weight: 800,
         font: FONT_DISPLAY,
-        color: active ? '#FFFDF7' : INK,
+        color: this.state.playing ? '#FFFDF7' : INK,
       });
-    });
 
-    // Warm 2.5D wooden stage ledge under choir
-    drawWoodPanel(ctx, 136, 272, 1008, 36, 14, {
-      fill: POK_PALETTE.woodDark,
-      shadowOffset: 5,
-      depth: 5,
-      borderWidth: 2.8,
+      drawWoodPanel(octx, 412, 626, 148, 48, 16, {
+        fill: POK_PALETTE.feltCream,
+        shadowOffset: 3,
+        depth: 4,
+        borderWidth: 2.6,
+      });
+      drawCrispText(octx, this.state.bpm < 110 ? 'Nhịp chậm' : 'Nhịp vui', 486, 650, {
+        size: 16,
+        weight: 800,
+        font: FONT_DISPLAY,
+        color: INK,
+      });
+
+      drawWoodPanel(octx, 910, 626, 162, 48, 16, {
+        fill: POK_PALETTE.feltRose,
+        shadowOffset: 3,
+        depth: 4,
+        borderWidth: 2.6,
+      });
+      drawCrispText(octx, 'Xoá ghim', 991, 650, { size: 16, weight: 800, font: FONT_DISPLAY, color: INK });
     });
 
     // Clay-shaded 3D squishy Musical Blobs with little feet & expressive faces!
@@ -318,6 +397,8 @@ export class MusicalBlobsScene implements Scene {
       ctx.fillStyle = 'rgba(255,220,210,0.45)';
       ctx.beginPath();
       ctx.ellipse(-18, 4, 6.5, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
       ctx.ellipse(18, 4, 6.5, 4, 0, 0, Math.PI * 2);
       ctx.fill();
 
@@ -333,19 +414,7 @@ export class MusicalBlobsScene implements Scene {
         ctx.stroke();
       }
       ctx.restore();
-
-      drawCrispText(ctx, blob.name, p.x, 293, { size: 13, weight: 800, color: '#FFFDF7' });
     });
-
-    // Sequencer wooden pegboard
-    drawWoodPanel(ctx, 136, 326, 1008, 290, 22, {
-      fill: POK_PALETTE.woodMid,
-      shadowOffset: 6,
-      depth: 6,
-      borderWidth: 3.2,
-      screws: true,
-    });
-    drawFeltPatch(ctx, GRID_X - 8, GRID_Y - 6, CELL_W * SEQ_STEPS + 16, CELL_H * SEQ_ROWS + 12, 14, POK_PALETTE.paper);
 
     if (this.state.playing) {
       ctx.save();
@@ -355,71 +424,22 @@ export class MusicalBlobsScene implements Scene {
       ctx.restore();
     }
 
-    const rowLabels = ['La', 'Sol', 'Mi', 'Rê', 'Đô', 'Gõ'];
+    // Active lit pegs only (blitted from sprite cache!)
     for (let r = 0; r < SEQ_ROWS; r++) {
       const cy = GRID_Y + r * CELL_H + CELL_H * 0.5;
-      drawCrispText(ctx, rowLabels[r], 188, cy, {
-        size: 16,
-        weight: 800,
-        font: FONT_DISPLAY,
-        color: r < 5 ? adjustHex(BLOB_SPECS[4 - r].color, 0.62) : POK_PALETTE.walnutDeep,
-        outlineColor: 'rgba(255,253,247,0.75)',
-        outlineWidth: 3,
-      });
       for (let c = 0; c < SEQ_STEPS; c++) {
+        if (!this.state.grid[r][c]) continue;
         const cx = GRID_X + c * CELL_W + CELL_W * 0.5;
-        const on = this.state.grid[r][c];
-        if (on) {
-          const col = r < 5 ? BLOB_SPECS[4 - r].color : POK_PALETTE.walnut;
-          drawGlossySphere(
-            ctx,
-            cx,
-            cy,
-            c === this.state.currentStep && this.state.playing ? 17 : 14.5,
-            col,
-            'wood'
-          );
-        } else {
-          ctx.fillStyle = '#D5C7B2';
-          ctx.beginPath();
-          ctx.arc(cx, cy, 7.5, 0, Math.PI * 2);
-          ctx.fill();
-        }
+        const col = r < 5 ? BLOB_SPECS[4 - r].color : POK_PALETTE.walnut;
+        drawGlossySphere(
+          ctx,
+          cx,
+          cy,
+          c === this.state.currentStep && this.state.playing ? 17 : 14.5,
+          col,
+          'wood'
+        );
       }
     }
-
-    drawWoodPanel(ctx, 240, 626, 154, 48, 16, {
-      fill: this.state.playing ? POK_PALETTE.sage : POK_PALETTE.ochre,
-      shadowOffset: 3,
-      depth: 4,
-      borderWidth: 2.6,
-    });
-    drawCrispText(ctx, this.state.playing ? 'Tạm dừng' : 'Phát nhạc', 317, 650, {
-      size: 17,
-      weight: 800,
-      font: FONT_DISPLAY,
-      color: this.state.playing ? '#FFFDF7' : INK,
-    });
-
-    drawWoodPanel(ctx, 412, 626, 148, 48, 16, {
-      fill: POK_PALETTE.feltCream,
-      shadowOffset: 3,
-      depth: 4,
-      borderWidth: 2.6,
-    });
-    drawCrispText(ctx, this.state.bpm < 110 ? 'Nhịp chậm' : 'Nhịp vui', 486, 650, {
-      size: 16,
-      weight: 800,
-      font: FONT_DISPLAY,
-      color: INK,
-    });
-
-    drawWoodPanel(ctx, 910, 626, 162, 48, 16, {
-      fill: POK_PALETTE.feltRose,
-      shadowOffset: 3,
-      depth: 4,
-      borderWidth: 2.6,
-    });
-    drawCrispText(ctx, 'Xoá ghim', 991, 650, { size: 16, weight: 800, font: FONT_DISPLAY, color: INK });
   }
 }
