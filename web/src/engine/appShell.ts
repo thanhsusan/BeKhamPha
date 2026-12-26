@@ -613,7 +613,7 @@ export class GameApp {
 
     // 5. Quiet Floating Subtitle Pill (only while voice is active and not sfx_only)
     if (this.speakState.text && store.getState().voiceMode !== 'sfx_only') {
-      this.drawTopSubtitlePill(ctx, LOGICAL_W / 2, 18, this.speakState.text);
+      this.drawTopSubtitlePill(ctx, LOGICAL_W / 2, 12, this.speakState.text);
     }
   }
 
@@ -624,48 +624,36 @@ export class GameApp {
     text: string
   ): void {
     ctx.save();
-    ctx.font = `700 16px ${FONT_BODY}`;
-    const maxW = 580;
-    const words = text.split(' ');
-    const lines: string[] = [];
-    let current = '';
-    for (const w of words) {
-      const test = current ? `${current} ${w}` : w;
-      if (ctx.measureText(test).width > maxW - 40 && current) {
-        lines.push(current);
-        current = w;
-      } else {
-        current = test;
+    ctx.font = `700 14px ${FONT_BODY}`;
+    const maxW = 860;
+    const innerMax = maxW - 36;
+    let display = text.trim();
+    if (ctx.measureText(display).width > innerMax) {
+      while (display.length > 8 && ctx.measureText(`${display}…`).width > innerMax) {
+        display = display.slice(0, -1).trimEnd();
       }
+      display = `${display}…`;
     }
-    if (current) lines.push(current);
-    const clampedLines = lines.slice(0, 2);
 
-    const lineH = 21;
-    const w = Math.min(
-      maxW,
-      Math.max(180, ...clampedLines.map((l) => ctx.measureText(l).width)) + 42
-    );
-    const h = clampedLines.length * lineH + 14;
+    const w = Math.min(maxW, Math.max(180, ctx.measureText(display).width + 38));
+    const h = 34;
     const leftX = cx - w / 2;
 
     ctx.fillStyle = 'rgba(60, 49, 43, 0.1)';
-    roundRectPath(ctx, leftX, topY + 2, w, h, 16);
+    roundRectPath(ctx, leftX, topY + 2, w, h, 17);
     ctx.fill();
 
-    ctx.fillStyle = 'rgba(251, 247, 240, 0.94)';
+    ctx.fillStyle = 'rgba(251, 247, 240, 0.95)';
     ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.2;
-    roundRectPath(ctx, leftX, topY, w, h, 16);
+    ctx.lineWidth = 2.1;
+    roundRectPath(ctx, leftX, topY, w, h, 17);
     ctx.fill();
     ctx.stroke();
 
     ctx.fillStyle = INK;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    clampedLines.forEach((line, idx) => {
-      ctx.fillText(line, cx, topY + 17 + idx * lineH);
-    });
+    ctx.fillText(display, cx, topY + h * 0.5 + 0.5);
     ctx.restore();
   }
 }

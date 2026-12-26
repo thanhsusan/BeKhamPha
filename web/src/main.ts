@@ -45,15 +45,27 @@ async function bootstrap(): Promise<void> {
     closeModal: () => parentOverlay.close(),
   });
 
+  const blocksScene = new WoodenBlocksScene();
+  const params = new URLSearchParams(window.location.search);
+  const startScene = params.get('scene');
+  const startSub = params.get('sub');
+  if (startSub) {
+    blocksScene.setInitialSubMode(startSub);
+  }
+
   app.registerScene(new PlayroomShelfScene());
   app.registerScene(new MarbleMachineScene());
   app.registerScene(new BusyBoardScene());
   app.registerScene(new MegaTrainScene());
   app.registerScene(new MusicalBlobsScene());
   app.registerScene(new CozyKitchenScene());
-  app.registerScene(new WoodenBlocksScene());
+  app.registerScene(blocksScene);
 
-  app.switchScene('shelf');
+  const allowedScenes = ['shelf', 'marble', 'busyboard', 'train', 'blobs', 'kitchen', 'blocks'] as const;
+  const targetScene = allowedScenes.includes(startScene as (typeof allowedScenes)[number])
+    ? (startScene as (typeof allowedScenes)[number])
+    : 'shelf';
+  app.switchScene(targetScene);
   app.start();
   updateManager.silentAutoCheck();
 }

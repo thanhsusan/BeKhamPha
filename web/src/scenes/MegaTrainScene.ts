@@ -5,11 +5,14 @@ import { store } from '../state/store';
 import { FONT_DISPLAY, INK, drawCrispText, roundRectPath } from '../graphics/uiKit';
 import {
   POK_PALETTE,
+  drawContactShadow,
+  drawGlossySphere,
   drawMontessoriCharacter,
   drawWoodPanel,
   fillLinenBackdrop,
 } from '../graphics/pokArt';
 import {
+  CROSSING_PROGRESS,
   TRAIN_CAR_POOL,
   TrainCarKind,
   TrainState,
@@ -18,6 +21,7 @@ import {
   createTrainState,
   findNearestTrackProgress,
   getTrainPositions,
+  relightCampfire,
   removeTrainCar,
   sampleTrackSpline,
   stepTrainState,
@@ -56,61 +60,59 @@ export class MegaTrainScene implements Scene {
     return 'pok_toy_train';
   }
 
+  private getChimneyWorldPos(): { x: number; y: number } {
+    const head = sampleTrackSpline(this.state.progress);
+    const localX = 18;
+    const localY = -4;
+    return {
+      x: head.x + Math.cos(head.angle) * localX - Math.sin(head.angle) * localY,
+      y: head.y + Math.sin(head.angle) * localX + Math.cos(head.angle) * localY,
+    };
+  }
+
   update(dt: number): void {
     const res = stepTrainState(this.state, dt);
     if (res.passedWash) {
       soundEngine.playWashFoam();
       const washPt = sampleTrackSpline(0.62);
-      for (let i = 0; i < 6; i++) {
-        this.app.particles.spawn({
-          x: washPt.x + (Math.random() - 0.5) * 40,
-          y: washPt.y + (Math.random() - 0.5) * 30,
-          vx: (Math.random() - 0.5) * 50,
-          vy: -40 - Math.random() * 50,
-          size: 11,
-          color: '#FFFFFF',
-          kind: 'bubble',
-          maxLife: 0.9,
-          gravity: -15,
-        });
-      }
+      this.app.particles.emitFoam(washPt.x, washPt.y - 10, 10);
     }
 
-    const head = sampleTrackSpline(this.state.progress);
-    if (this.state.speedSetting > 0 || this.state.whistleTimer > 0) {
+    if ((this.state.speedSetting > 0 && !this.state.waitingAtCrossing) || this.state.whistleTimer > 0) {
       this.smokeTimer += dt;
       if (this.smokeTimer > (this.state.whistleTimer > 0 ? 0.08 : 0.28)) {
         this.smokeTimer = 0;
-        this.app.particles.emitSmoke(head.x, head.y - 26);
+        const ch = this.getChimneyWorldPos();
+        this.app.particles.emitSteam(ch.x, ch.y, 1);
       }
     }
   }
 
   onPointerDown(ev: PointerEventData): void {
-    // 1. Speed lever buttons bottom-left (x=152..424, y=626..678)
+    // 1. Speed lever buttons
     const speeds: Array<0 | 1 | 2> = [0, 1, 2];
     for (let i = 0; i < 3; i++) {
       const bx = 148 + i * 94;
-      if (ev.x >= bx && ev.x <= bx + 84 && ev.y >= 626 && ev.y <= 678) {
+      if (ev.x >= bx && ev.x <= bx + 84 && ev.y >= 624 && ev.y <= 676) {
         this.state.speedSetting = speeds[i];
         soundEngine.playToggleClick(speeds[i] > 0);
         return;
       }
     }
 
-    // 2. Whistle cord pull (x=446..540, y=626..678)
-    if (ev.x >= 446 && ev.x <= 548 && ev.y >= 626 && ev.y <= 678) {
+    // 2. Whistle cord pull
+    if (ev.x >= 446 && ev.x <= 548 && ev.y >= 624 && ev.y <= 676) {
       this.state.whistleTimer = 0.9;
       soundEngine.playTrainWhistle();
-      const head = sampleTrackSpline(this.state.progress);
-      this.app.particles.emitRipple(head.x, head.y, '#F2C14E');
+      const ch = this.getChimneyWorldPos();
+      this.app.particles.emitSteam(ch.x, ch.y, 3);
       return;
     }
 
-    // 3. Add train car buttons bottom-right
+    // 3. Add / remove train cars
     for (let i = 0; i < TRAIN_CAR_POOL.length; i++) {
       const cx = 610 + i * 114;
-      if (ev.x >= cx && ev.x <= cx + 104 && ev.y >= 626 && ev.y <= 678) {
+      if (ev.x >= cx && ev.x <= cx + 104 && ev.y >= 624 && ev.y <= 676) {
         if (addTrainCar(this.state, TRAIN_CAR_POOL[i].kind)) {
           soundEngine.playSnap();
         } else {
@@ -119,18 +121,18 @@ export class MegaTrainScene implements Scene {
         return;
       }
     }
-    if (ev.x >= 1076 && ev.x <= 1168 && ev.y >= 626 && ev.y <= 678) {
+    if (ev.x >= 1076 && ev.x <= 1168 && ev.y >= 624 && ev.y <= 676) {
       if (removeTrainCar(this.state)) {
         soundEngine.playPop(0.85);
       }
       return;
     }
 
-    // 4. Waiting passengers at station (bottom-center of village)
+    // 4. Waiting passengers at station
     const waitingPositions: Array<[number, number]> = [
-      [582, 488],
-      [636, 488],
-      [690, 488],
+      [584, 488],
+      [638, 488],
+      [692, 488],
     ];
     for (let i = 0; i < this.state.passengersWaiting.length; i++) {
       const [px, py] = waitingPositions[i] ?? waitingPositions[0];
@@ -138,40 +140,54 @@ export class MegaTrainScene implements Scene {
         const who = this.state.passengersWaiting[i];
         if (boardPassenger(this.state, who)) {
           soundEngine.playPop(1.25);
-          this.app.particles.emitRipple(px, py, '#81B29A');
         }
         return;
       }
     }
 
     // 5. Railroad crossing gate toggle
-    if (Math.hypot(ev.x - 946, ev.y - 246) <= 52) {
+    const crossPt = sampleTrackSpline(CROSSING_PROGRESS);
+    if (Math.hypot(ev.x - crossPt.x, ev.y - crossPt.y) <= 68) {
       this.state.crossingDown = !this.state.crossingDown;
       soundEngine.playBellChime(this.state.crossingDown ? 2 : 5, 0.2);
+      this.app.particles.emitChimeRing(crossPt.x, crossPt.y - 36, POK_PALETTE.ochre);
       return;
     }
 
     // 6. Windmill spin impulse
-    if (Math.hypot(ev.x - 352, ev.y - 344) <= 66) {
-      this.state.windmillVel = Math.min(10, this.state.windmillVel + 4.5);
+    if (Math.hypot(ev.x - 352, ev.y - 344) <= 68) {
+      this.state.windmillVel = Math.min(10, this.state.windmillVel + 4.8);
       soundEngine.playBrushSand();
       return;
     }
 
-    // 7. Garden & Water tower / Campfire spray
-    if (Math.hypot(ev.x - 636, ev.y - 332) <= 70 || Math.hypot(ev.x - 516, ev.y - 338) <= 54) {
+    // 7. Campfire toggle (relight if put out) or water spray tower!
+    if (Math.hypot(ev.x - 512, ev.y - 356) <= 42) {
+      if (!this.state.campfireLit) {
+        relightCampfire(this.state);
+        soundEngine.playToggleClick(true);
+      } else {
+        triggerWaterSpray(this.state);
+        soundEngine.playSplash();
+        for (let i = 0; i < 9; i++) {
+          this.app.particles.emitWater(520, 344, (Math.random() - 0.5) * 90, -60 - Math.random() * 50);
+        }
+      }
+      return;
+    }
+    if (Math.hypot(ev.x - 636, ev.y - 322) <= 72) {
       triggerWaterSpray(this.state);
       soundEngine.playSplash();
-      for (let i = 0; i < 8; i++) {
-        this.app.particles.emitWater(600, 326, (Math.random() - 0.5) * 140, -90 - Math.random() * 60);
+      for (let i = 0; i < 10; i++) {
+        this.app.particles.emitWater(600, 318, (Math.random() - 0.5) * 140, -80 - Math.random() * 50);
       }
       return;
     }
 
     // 8. Duck in river pond
-    if (Math.hypot(ev.x - 842, ev.y - 396) <= 44) {
+    if (Math.hypot(ev.x - 842, ev.y - 394) <= 44) {
       soundEngine.playSqueakDuck();
-      this.app.particles.emitRipple(842, 396, '#6D9DC5');
+      this.app.particles.emitRipple(842, 394, POK_PALETTE.slateBlue);
       return;
     }
 
@@ -196,57 +212,132 @@ export class MegaTrainScene implements Scene {
     const b = getVisibleWorldBounds();
     fillLinenBackdrop(ctx, b, 'morning');
 
-    // Green felt village table mat
-    drawWoodPanel(ctx, 98, 92, 1084, 518, 36, {
+    // Outer walnut diorama playtable with 2.5D thickness
+    drawContactShadow(ctx, 640, 614, 540, 18, 0.2);
+    drawWoodPanel(ctx, 94, 88, 1092, 522, 36, {
       fill: POK_PALETTE.walnut,
       shadowOffset: 8,
+      depth: 7,
       borderWidth: 3.6,
     });
+
+    // Multi-layered meadow felt terrain
+    const meadowG = ctx.createRadialGradient(640, 330, 80, 640, 360, 560);
+    meadowG.addColorStop(0, '#E2E9CF');
+    meadowG.addColorStop(0.65, '#CFDBC0');
+    meadowG.addColorStop(1, '#BAC9AA');
     ctx.save();
-    ctx.fillStyle = '#D7E0C4';
+    ctx.fillStyle = meadowG;
     ctx.strokeStyle = INK;
     ctx.lineWidth = 2.6;
-    roundRectPath(ctx, 118, 112, 1044, 478, 28);
+    roundRectPath(ctx, 114, 108, 1052, 482, 28);
     ctx.fill();
     ctx.stroke();
+
+    // Soft sculpted rolling hills in center
+    ctx.fillStyle = '#C2D2AE';
+    ctx.beginPath();
+    ctx.ellipse(356, 368, 96, 56, -0.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#C8D6B5';
+    ctx.beginPath();
+    ctx.ellipse(620, 344, 128, 62, 0.05, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
 
     this.drawRiverAndPond(ctx, time);
+    this.drawWoodenTrees(ctx);
     this.drawTrack(ctx);
     this.drawVillageProps(ctx, time);
     this.drawTrainCars(ctx, time);
     this.drawCarWashArch(ctx, time);
+    this.drawCrossingGate(ctx, time);
     this.drawControlsBar(ctx);
   }
 
   private drawRiverAndPond(ctx: CanvasRenderingContext2D, time: number): void {
     ctx.save();
-    ctx.fillStyle = '#A6CADF';
+    const wg = ctx.createRadialGradient(846, 384, 16, 846, 392, 130);
+    wg.addColorStop(0, '#B9D9EB');
+    wg.addColorStop(1, '#7FB0CF');
+    ctx.fillStyle = wg;
     ctx.strokeStyle = INK;
     ctx.lineWidth = 2.2;
     ctx.beginPath();
-    ctx.ellipse(846, 392, 118, 62, -0.1, 0, Math.PI * 2);
+    ctx.ellipse(846, 392, 122, 62, -0.08, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    // Little wooden sailboat & squeaky duck
-    const bob = Math.sin(time * 2.2) * 3;
+    // Soft water ripple line
+    ctx.strokeStyle = 'rgba(255,253,247,0.55)';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.ellipse(846, 392, 92 + Math.sin(time * 2) * 4, 42 + Math.sin(time * 2) * 2, -0.08, 0.2, 2.2);
+    ctx.stroke();
+
+    // Little wooden sailboat + rubber duck
+    const bob = Math.sin(time * 2.3) * 3;
+    ctx.fillStyle = '#FFFDF7';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(898, 358 + bob);
+    ctx.lineTo(918, 382 + bob);
+    ctx.lineTo(898, 382 + bob);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    drawWoodPanel(ctx, 882, 382 + bob, 36, 12, 6, { fill: POK_PALETTE.terracotta, shadowOffset: 0, depth: 0, borderWidth: 2 });
+
     ctx.fillStyle = POK_PALETTE.ochre;
     ctx.beginPath();
-    ctx.ellipse(842, 396 + bob, 14, 10, 0, 0, Math.PI * 2);
+    ctx.ellipse(836, 398 + bob, 14, 10, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
     ctx.beginPath();
-    ctx.arc(850, 386 + bob, 8, 0, Math.PI * 2);
+    ctx.arc(846, 388 + bob, 8, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
     ctx.restore();
   }
 
+  private drawWoodenTrees(ctx: CanvasRenderingContext2D): void {
+    const spots: Array<[number, number, number]> = [
+      [238, 304, 0.85],
+      [442, 288, 0.78],
+      [744, 294, 0.82],
+      [294, 424, 0.84],
+      [996, 342, 0.74],
+    ];
+    for (const [tx, ty, sc] of spots) {
+      drawContactShadow(ctx, tx, ty + 20 * sc, 20 * sc, 6 * sc, 0.18);
+      drawWoodPanel(ctx, tx - 5 * sc, ty + 4 * sc, 10 * sc, 18 * sc, 3, {
+        fill: POK_PALETTE.walnut,
+        shadowOffset: 0,
+        depth: 0,
+        borderWidth: 2,
+      });
+      drawGlossySphere(ctx, tx, ty - 6 * sc, 18 * sc, POK_PALETTE.sageDark, 'rubber');
+      drawGlossySphere(ctx, tx, ty - 16 * sc, 13 * sc, POK_PALETTE.sage, 'rubber');
+    }
+  }
+
   private drawTrack(ctx: CanvasRenderingContext2D): void {
     const steps = 120;
-    // Sleepers
     ctx.save();
+    // Wooden railbed shadow
+    ctx.strokeStyle = 'rgba(60,44,28,0.16)';
+    ctx.lineWidth = 42;
+    ctx.beginPath();
+    for (let i = 0; i <= steps; i++) {
+      const p = sampleTrackSpline(i / steps);
+      if (i === 0) ctx.moveTo(p.x, p.y + 4);
+      else ctx.lineTo(p.x, p.y + 4);
+    }
+    ctx.closePath();
+    ctx.stroke();
+
+    // Sleepers
     ctx.strokeStyle = POK_PALETTE.walnutDeep;
     ctx.lineWidth = 7;
     for (let i = 0; i < steps; i += 2) {
@@ -273,7 +364,6 @@ export class MegaTrainScene implements Scene {
       }
       ctx.closePath();
       ctx.stroke();
-
       ctx.strokeStyle = 'rgba(60,49,43,0.45)';
       ctx.lineWidth = 1.6;
       ctx.stroke();
@@ -283,29 +373,25 @@ export class MegaTrainScene implements Scene {
 
   private drawVillageProps(ctx: CanvasRenderingContext2D, time: number): void {
     // 1. Windmill hill on left
+    drawContactShadow(ctx, 352, 418, 36, 9, 0.2);
+    drawWoodPanel(ctx, 326, 328, 52, 86, 12, { fill: POK_PALETTE.paper, shadowOffset: 3, depth: 3, borderWidth: 2.5 });
     ctx.save();
-    drawWoodPanel(ctx, 326, 328, 52, 86, 12, { fill: POK_PALETTE.paper, shadowOffset: 3, borderWidth: 2.6 });
     ctx.translate(352, 344);
     ctx.rotate(this.state.windmillAngle);
     for (let i = 0; i < 4; i++) {
       ctx.rotate(Math.PI / 2);
-      drawWoodPanel(ctx, -7, -56, 14, 52, 5, { fill: POK_PALETTE.terracotta, shadowOffset: 0, borderWidth: 2 });
+      drawWoodPanel(ctx, -7, -56, 14, 52, 5, { fill: POK_PALETTE.terracotta, shadowOffset: 0, depth: 0, borderWidth: 2 });
     }
-    ctx.fillStyle = POK_PALETTE.ochre;
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.arc(0, 0, 10, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+    drawGlossySphere(ctx, 0, 0, 10, POK_PALETTE.ochre, 'wood');
     ctx.restore();
 
-    // 2. Central Water Garden & Blooming Flowers
+    // 2. Water Tower + Garden Flowers + Campfire
+    drawWoodPanel(ctx, 560, 294, 28, 38, 6, { fill: POK_PALETTE.slateBlue, shadowOffset: 2, depth: 2, borderWidth: 2.2 });
     const bloom = this.state.flowerBloom;
     for (let i = 0; i < 5; i++) {
-      const fx = 556 + i * 38;
-      const fy = 336 + (i % 2) * 18;
-      const r = 6 + bloom * 10;
+      const fx = 576 + i * 32;
+      const fy = 342 + (i % 2) * 16;
+      const r = 6 + bloom * 9;
       ctx.fillStyle = i % 2 === 0 ? POK_PALETTE.rose : POK_PALETTE.ochre;
       ctx.strokeStyle = INK;
       ctx.lineWidth = 2;
@@ -313,48 +399,114 @@ export class MegaTrainScene implements Scene {
       ctx.arc(fx, fy, r, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+      ctx.fillStyle = '#FFFDF7';
+      ctx.beginPath();
+      ctx.arc(fx, fy, r * 0.36, 0, Math.PI * 2);
+      ctx.fill();
     }
-    // Campfire beside garden (extinguishable by water spray!)
+
+    // Campfire logs (tap again to relight!)
+    drawWoodPanel(ctx, 492, 356, 40, 10, 4, { fill: POK_PALETTE.walnutDeep, shadowOffset: 0, depth: 0, borderWidth: 2 });
     if (this.state.campfireLit) {
       ctx.fillStyle = POK_PALETTE.terracotta;
       ctx.strokeStyle = INK;
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(498, 356);
-      ctx.quadraticCurveTo(516, 310 + Math.sin(time * 8) * 5, 534, 356);
+      ctx.moveTo(498, 358);
+      ctx.quadraticCurveTo(512, 316 + Math.sin(time * 9) * 5, 526, 358);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
+      ctx.fillStyle = POK_PALETTE.ochre;
+      ctx.beginPath();
+      ctx.moveTo(504, 358);
+      ctx.quadraticCurveTo(512, 334 + Math.sin(time * 12) * 3, 520, 358);
+      ctx.closePath();
+      ctx.fill();
     }
-    drawCrispText(ctx, this.state.campfireLit ? 'Chạm xịt nước' : 'Hoa nở rồi!', 622, 296, {
-      size: 13,
-      weight: 800,
-      color: POK_PALETTE.inkSoft,
-    });
 
-    // 3. Station platform & waiting passengers
-    drawWoodPanel(ctx, 540, 444, 192, 68, 12, { fill: POK_PALETTE.woodLight, shadowOffset: 3, borderWidth: 2.6 });
-    drawCrispText(ctx, 'Nhà Ga', 636, 460, { size: 13, weight: 800, color: POK_PALETTE.ink });
+    // Arcing water spray jet connected to water tower!
+    if (this.state.waterSprayTimer > 0) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(103, 152, 193, 0.85)';
+      ctx.lineWidth = 8;
+      ctx.lineCap = 'round';
+      ctx.setLineDash([12, 10]);
+      ctx.lineDashOffset = -time * 110;
+      ctx.beginPath();
+      ctx.moveTo(574, 304);
+      ctx.quadraticCurveTo(540, 260, 512, 352);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(574, 304);
+      ctx.quadraticCurveTo(618, 262, 650, 342);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 3. Cozy Red-roofed Station platform & waiting passengers
+    drawWoodPanel(ctx, 540, 444, 196, 68, 12, { fill: POK_PALETTE.woodLight, shadowOffset: 3, depth: 4, borderWidth: 2.6 });
+    // Wooden roof support pillars connecting roof cleanly to station platform
+    drawWoodPanel(ctx, 580, 432, 8, 16, 2, { fill: POK_PALETTE.walnut, shadowOffset: 0, depth: 0, borderWidth: 1.8 });
+    drawWoodPanel(ctx, 688, 432, 8, 16, 2, { fill: POK_PALETTE.walnut, shadowOffset: 0, depth: 0, borderWidth: 1.8 });
+    ctx.fillStyle = POK_PALETTE.terracotta;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(568, 434);
+    ctx.lineTo(708, 434);
+    ctx.lineTo(692, 412);
+    ctx.lineTo(584, 412);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    drawCrispText(ctx, 'Nhà Ga', 638, 424, { size: 13, weight: 800, color: '#FFFDF7' });
+
     const waitPos: Array<[number, number]> = [
-      [582, 488],
-      [636, 488],
-      [690, 488],
+      [584, 486],
+      [638, 486],
+      [692, 486],
     ];
     this.state.passengersWaiting.forEach((p, idx) => {
       const [px, py] = waitPos[idx] ?? waitPos[0];
       drawMontessoriCharacter(ctx, p, px, py, 44, { time, happy: true });
     });
+  }
 
-    // 4. Crossing Gate
+  private drawCrossingGate(ctx: CanvasRenderingContext2D, time: number): void {
+    const pt = sampleTrackSpline(CROSSING_PROGRESS);
+    const gx = pt.x - 36;
+    const gy = pt.y - 34;
+
+    drawWoodPanel(ctx, gx - 10, gy - 12, 20, 56, 6, { fill: POK_PALETTE.woodDark, shadowOffset: 2, depth: 2, borderWidth: 2.2 });
+
+    // Signal lights blinking when crossing gate is down
+    const blinkA = this.state.crossingDown && Math.sin(time * 8) > 0;
+    const blinkB = this.state.crossingDown && Math.sin(time * 8) <= 0;
+    ctx.fillStyle = blinkA ? '#E05246' : '#8A7668';
+    ctx.beginPath();
+    ctx.arc(gx - 6, gy - 2, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = blinkB ? '#E05246' : '#8A7668';
+    ctx.beginPath();
+    ctx.arc(gx + 6, gy - 2, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Gate arm: open = vertical (-1.32 rad), closed = horizontal (0 rad) blocking across rails!
+    const armAngle = -1.32 * (1 - this.state.crossingAngle);
     ctx.save();
-    ctx.translate(946, 246);
-    drawWoodPanel(ctx, -10, -28, 20, 54, 6, { fill: POK_PALETTE.woodDark, shadowOffset: 2, borderWidth: 2.2 });
-    ctx.rotate(this.state.crossingAngle * 1.45);
-    drawWoodPanel(ctx, -78, -8, 86, 16, 5, {
-      fill: this.state.crossingDown ? POK_PALETTE.terracotta : POK_PALETTE.paper,
+    ctx.translate(gx, gy + 10);
+    ctx.rotate(armAngle);
+    drawWoodPanel(ctx, -4, -7, 88, 14, 5, {
+      fill: POK_PALETTE.cream,
       shadowOffset: 1,
+      depth: 2,
       borderWidth: 2.2,
     });
+    ctx.fillStyle = POK_PALETTE.terracotta;
+    ctx.fillRect(14, -5, 14, 10);
+    ctx.fillRect(42, -5, 14, 10);
+    ctx.fillRect(70, -5, 10, 10);
     ctx.restore();
   }
 
@@ -362,23 +514,25 @@ export class MegaTrainScene implements Scene {
     const pt = sampleTrackSpline(0.62);
     ctx.save();
     ctx.translate(pt.x, pt.y);
-    drawWoodPanel(ctx, -44, -62, 88, 24, 10, {
+    drawWoodPanel(ctx, -46, -64, 92, 26, 10, {
       fill: POK_PALETTE.slateBlue,
       shadowOffset: 3,
+      depth: 3,
       borderWidth: 2.6,
     });
-    drawCrispText(ctx, 'Rửa xe', 0, -50, { size: 13, weight: 800, color: '#FFFDF7' });
-    // Spinning fabric brushes
+    drawCrispText(ctx, 'Rửa xe', 0, -51, { size: 13, weight: 800, color: '#FFFDF7' });
     for (const bx of [-34, 34]) {
       ctx.save();
       ctx.translate(bx, -22);
       ctx.rotate(time * (this.state.washActive > 0.1 ? 8 : 1.5));
-      ctx.fillStyle = '#FFFDF7';
-      ctx.strokeStyle = INK;
+      drawGlossySphere(ctx, 0, 0, 12, '#FFFDF7', 'rubber');
+      ctx.strokeStyle = POK_PALETTE.slateBlue;
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(0, 0, 12, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.moveTo(-8, 0);
+      ctx.lineTo(8, 0);
+      ctx.moveTo(0, -8);
+      ctx.lineTo(0, 8);
       ctx.stroke();
       ctx.restore();
     }
@@ -387,50 +541,66 @@ export class MegaTrainScene implements Scene {
 
   private drawTrainCars(ctx: CanvasRenderingContext2D, time: number): void {
     const units = getTrainPositions(this.state);
-    // Draw rear-to-front so loco renders on top nicely
+    // Coupling bars between connected cars
+    ctx.save();
+    ctx.strokeStyle = POK_PALETTE.brassDark;
+    ctx.lineWidth = 5;
+    for (let i = 0; i < units.length - 1; i++) {
+      ctx.beginPath();
+      ctx.moveTo(units[i].x, units[i].y);
+      ctx.lineTo(units[i + 1].x, units[i + 1].y);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    let paxIdx = 0;
     for (let i = units.length - 1; i >= 0; i--) {
       const u = units[i];
       ctx.save();
       ctx.translate(u.x, u.y);
       ctx.rotate(u.angle);
       if (u.kind === 'loco') {
-        drawWoodPanel(ctx, -34, -20, 68, 40, 10, {
+        // 2.5D wooden steam locomotive
+        drawWoodPanel(ctx, -38, -22, 76, 44, 11, {
           fill: POK_PALETTE.terracotta,
           shadowOffset: 3,
+          depth: 4,
           borderWidth: 2.8,
         });
-        ctx.fillStyle = POK_PALETTE.walnutDeep;
-        ctx.strokeStyle = INK;
-        ctx.lineWidth = 2.4;
-        ctx.beginPath();
-        ctx.arc(16, 0, 9, 0, Math.PI * 2);
+        // Cab roof
+        drawWoodPanel(ctx, -34, -18, 28, 36, 7, { fill: POK_PALETTE.terracottaDark, shadowOffset: 0, depth: 0, borderWidth: 2.2 });
+        ctx.fillStyle = POK_PALETTE.feltYellow;
+        roundRectPath(ctx, -28, -11, 16, 22, 4);
         ctx.fill();
         ctx.stroke();
-        ctx.fillStyle = POK_PALETTE.ochre;
+        // Rounded boiler nose
+        drawWoodPanel(ctx, -2, -16, 36, 32, 12, { fill: POK_PALETTE.slateBlueDark, shadowOffset: 0, depth: 2, borderWidth: 2.2 });
+        // Brass smokestack chimney
+        drawGlossySphere(ctx, 18, -4, 9.5, POK_PALETTE.brass, 'wood');
+        ctx.fillStyle = POK_PALETTE.ink;
         ctx.beginPath();
-        ctx.arc(-14, 0, 11, 0, Math.PI * 2);
+        ctx.arc(18, -4, 4.5, 0, Math.PI * 2);
         ctx.fill();
-        ctx.stroke();
+        // Front cowcatcher headlight glow
+        drawGlossySphere(ctx, 36, 0, 5.5, POK_PALETTE.ochre, 'glass');
       } else {
         const spec = TRAIN_CAR_POOL.find((c) => c.kind === u.kind) ?? TRAIN_CAR_POOL[0];
-        drawWoodPanel(ctx, -28, -17, 56, 34, 8, {
+        drawWoodPanel(ctx, -29, -18, 58, 36, 9, {
           fill: spec.color,
           shadowOffset: 2,
+          depth: 3,
           borderWidth: 2.5,
         });
-        if (u.kind === 'passenger' && this.state.passengersOnBoard.length > 0) {
-          const pax = this.state.passengersOnBoard[i % this.state.passengersOnBoard.length];
-          drawMontessoriCharacter(ctx, pax, 0, -2, 28, { time, happy: true });
+        if (u.kind === 'passenger' && paxIdx < this.state.passengersOnBoard.length) {
+          const pax = this.state.passengersOnBoard[paxIdx++];
+          drawMontessoriCharacter(ctx, pax, 0, -2, 30, { time, happy: true });
         } else if (u.kind === 'timber') {
-          ctx.fillStyle = POK_PALETTE.woodLight;
-          ctx.strokeStyle = INK;
-          ctx.lineWidth = 2;
-          roundRectPath(ctx, -20, -9, 40, 7, 3);
-          ctx.fill();
-          ctx.stroke();
-          roundRectPath(ctx, -20, 2, 40, 7, 3);
-          ctx.fill();
-          ctx.stroke();
+          drawWoodPanel(ctx, -21, -10, 42, 8, 4, { fill: POK_PALETTE.woodLight, shadowOffset: 0, depth: 0, borderWidth: 2 });
+          drawWoodPanel(ctx, -21, 2, 42, 8, 4, { fill: POK_PALETTE.woodLight, shadowOffset: 0, depth: 0, borderWidth: 2 });
+        } else if (u.kind === 'water') {
+          drawGlossySphere(ctx, 0, 0, 14, '#8BC2E8', 'glass');
+        } else if (u.kind === 'pets') {
+          drawMontessoriCharacter(ctx, 'bibo', 0, -2, 26, { time, happy: true });
         }
       }
       ctx.restore();
@@ -442,25 +612,27 @@ export class MegaTrainScene implements Scene {
     labels.forEach((lbl, i) => {
       const bx = 148 + i * 94;
       const active = this.state.speedSetting === i;
-      drawWoodPanel(ctx, bx, 626, 84, 48, 14, {
+      drawWoodPanel(ctx, bx, 624, 84, 48, 14, {
         fill: active ? POK_PALETTE.ochre : POK_PALETTE.feltCream,
         shadowOffset: active ? 2 : 3,
-        borderWidth: 2.6,
+        depth: active ? 2 : 4,
+        borderWidth: 2.5,
       });
-      drawCrispText(ctx, lbl, bx + 42, 650, { size: 16, weight: 800, font: FONT_DISPLAY, color: INK });
+      drawCrispText(ctx, lbl, bx + 42, 648, { size: 16, weight: 800, font: FONT_DISPLAY, color: INK });
     });
 
-    drawWoodPanel(ctx, 446, 626, 102, 48, 14, {
+    drawWoodPanel(ctx, 446, 624, 102, 48, 14, {
       fill: POK_PALETTE.terracotta,
       shadowOffset: 3,
-      borderWidth: 2.6,
+      depth: 4,
+      borderWidth: 2.5,
     });
-    drawCrispText(ctx, 'Còi tàu', 497, 650, { size: 16, weight: 800, font: FONT_DISPLAY, color: '#FFFDF7' });
+    drawCrispText(ctx, 'Còi tàu', 497, 648, { size: 16, weight: 800, font: FONT_DISPLAY, color: '#FFFDF7' });
 
     TRAIN_CAR_POOL.forEach((car: { kind: TrainCarKind; label: string; color: string }, i) => {
       const cx = 610 + i * 114;
-      drawWoodPanel(ctx, cx, 626, 104, 48, 14, { fill: car.color, shadowOffset: 3, borderWidth: 2.4 });
-      drawCrispText(ctx, `+ ${car.label.replace('Toa ', '')}`, cx + 52, 650, {
+      drawWoodPanel(ctx, cx, 624, 104, 48, 14, { fill: car.color, shadowOffset: 3, depth: 4, borderWidth: 2.4 });
+      drawCrispText(ctx, `+ ${car.label.replace('Toa ', '')}`, cx + 52, 648, {
         size: 14,
         weight: 800,
         font: FONT_DISPLAY,
@@ -468,11 +640,12 @@ export class MegaTrainScene implements Scene {
       });
     });
 
-    drawWoodPanel(ctx, 1076, 626, 92, 48, 14, {
+    drawWoodPanel(ctx, 1076, 624, 92, 48, 14, {
       fill: POK_PALETTE.feltRose,
       shadowOffset: 3,
+      depth: 4,
       borderWidth: 2.4,
     });
-    drawCrispText(ctx, '- Bớt', 1122, 650, { size: 15, weight: 800, font: FONT_DISPLAY, color: INK });
+    drawCrispText(ctx, '- Bớt', 1122, 648, { size: 15, weight: 800, font: FONT_DISPLAY, color: INK });
   }
 }

@@ -11,11 +11,13 @@ export interface TrainState {
   progress: number; // 0..1 continuous spline position
   speedSetting: 0 | 1 | 2; // 0=stop, 1=slow, 2=medium
   manualDragging: boolean;
+  waitingAtCrossing: boolean;
+  wheelAngle: number;
   cars: TrainCarKind[]; // max 4 cars behind locomotive
   passengersOnBoard: PassengerKind[];
   passengersWaiting: PassengerKind[];
   crossingDown: boolean;
-  crossingAngle: number; // 0 open .. 1 closed
+  crossingAngle: number; // 0 open (vertical) .. 1 closed (horizontal across track)
   windmillAngle: number;
   windmillVel: number;
   washActive: number;
@@ -27,10 +29,10 @@ export interface TrainState {
 }
 
 export const TRAIN_CAR_POOL: Array<{ kind: TrainCarKind; label: string; color: string }> = [
-  { kind: 'passenger', label: 'Toa khách', color: '#E07A5F' },
-  { kind: 'timber', label: 'Toa gỗ', color: '#C6955E' },
-  { kind: 'water', label: 'Toa nước', color: '#6D9DC5' },
-  { kind: 'pets', label: 'Toa thú', color: '#81B29A' },
+  { kind: 'passenger', label: 'Toa khách', color: '#DC7558' },
+  { kind: 'timber', label: 'Toa gỗ', color: '#C39058' },
+  { kind: 'water', label: 'Toa nước', color: '#6798C1' },
+  { kind: 'pets', label: 'Toa thú', color: '#7CAE95' },
 ];
 
 export const TRACK_CENTER_X = 640;
@@ -40,11 +42,8 @@ export const WASH_PROGRESS = 0.62;
 export const CROSSING_PROGRESS = 0.88;
 export const GARDEN_PROGRESS = 0.44;
 
-const CAR_SPACING_PROGRESS = 0.046;
+const CAR_SPACING_PROGRESS = 0.048;
 
-/**
- * Smooth closed wooden oval-figure spline around the cozy village table.
- */
 export function sampleTrackSpline(s: number): TrackPoint {
   const u = (((s % 1) + 1) % 1) * Math.PI * 2;
   const rx = 435;
@@ -56,7 +55,7 @@ export function sampleTrackSpline(s: number): TrackPoint {
   return { x, y, angle: Math.atan2(dy, dx) };
 }
 
-export function findNearestTrackProgress(px: number, py: number, samples = 96): number {
+export function findNearestTrackProgress(px: number, py: number, samples = 112): number {
   let bestS = 0;
   let bestDist = Infinity;
   for (let i = 0; i < samples; i++) {
@@ -76,6 +75,8 @@ export function createTrainState(): TrainState {
     progress: 0.16,
     speedSetting: 1,
     manualDragging: false,
+    waitingAtCrossing: false,
+    wheelAngle: 0,
     cars: ['passenger', 'timber'],
     passengersOnBoard: ['cat'],
     passengersWaiting: ['bear', 'bibo'],
@@ -142,9 +143,17 @@ export function boardPassenger(state: TrainState, who: PassengerKind): boolean {
 }
 
 export function triggerWaterSpray(state: TrainState): void {
-  state.waterSprayTimer = 1.6;
+  state.waterSprayTimer = 1.8;
   state.flowerBloom = Math.min(1, state.flowerBloom + 0.35);
   state.campfireLit = false;
+}
+
+export function relightCampfire(state: TrainState): void {
+  state.campfireLit = true;
+}
+
+function forwardDist(from: number, to: number): number {
+  return ((to - from) % 1 + 1) % 1;
 }
 
 export function stepTrainState(
@@ -154,9 +163,24 @@ export function stepTrainState(
   const safeDt = Math.min(0.05, Math.max(0.001, dt));
   const prevP = state.progress;
 
-  if (!state.manualDragging && state.speedSetting > 0) {
+  const distBeforeCrossing = forwardDist(state.progress, CROSSING_PROGRESS);
+  const blockedByGate =
+    state.crossingDown && distBeforeCrossing > 0.015 && distBeforeCrossing < 0.068;
+
+  if (!state.manualDragging && state.speedSetting > 0 && !blockedByGate) {
+    state.waitingAtCrossing = false;
     const speed = state.speedSetting === 1 ? 0.045 : 0.088;
-    state.progress = (state.progress + speed * safeDt) % 1;
+    const nextP = (state.progress + speed * safeDt) % 1;
+    // Clamp gently right before gate if closing mid-step
+    if (state.crossingDown && forwardDist(nextP, CROSSING_PROGRESS) < 0.04 && distBeforeCrossing >= 0.04) {
+      state.progress = (CROSSING_PROGRESS - 0.042 + 1) % 1;
+      state.waitingAtCrossing = true;
+    } else {
+      state.progress = nextP;
+    }
+    state.wheelAngle += speed * safeDt * 180;
+  } else {
+    state.waitingAtCrossing = blockedByGate && state.speedSetting > 0;
   }
 
   const wrappedDist = (a: number, b: number) => {
@@ -191,6 +215,6 @@ export function stepTrainState(
 
   return {
     passedWash,
-    nearCrossing: wrappedDist(state.progress, CROSSING_PROGRESS) < 0.06,
+    nearCrossing: wrappedDist(state.progress, CROSSING_PROGRESS) < 0.068,
   };
 }

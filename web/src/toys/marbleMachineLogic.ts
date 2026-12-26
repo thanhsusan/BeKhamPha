@@ -22,6 +22,7 @@ export interface MarbleSlotModule {
   row: number;
   type: MarbleModuleType;
   angle: number;
+  targetAngle: number;
   angularVel: number;
   seesawDir: 1 | -1;
   flash: number;
@@ -50,15 +51,15 @@ export const MARBLE_COLS = 5;
 export const MARBLE_ROWS = 3;
 export const MARBLE_MAX_BALLS = 16;
 
-export const BOARD_X = 212;
-export const BOARD_Y = 122;
-export const BOARD_W = 730;
-export const BOARD_H = 446;
+export const BOARD_X = 216;
+export const BOARD_Y = 128;
+export const BOARD_W = 720;
+export const BOARD_H = 438;
 
-export const ELEVATOR_X = 148;
+export const ELEVATOR_X = 144;
 export const ELEVATOR_BOTTOM_Y = 588;
 export const ELEVATOR_TOP_Y = 104;
-export const COLLECTOR_FLOOR_Y = 594;
+export const COLLECTOR_FLOOR_Y = 596;
 
 export const MARBLE_PRESETS: MarblePreset[] = [
   {
@@ -123,14 +124,15 @@ export const MARBLE_MODULE_CYCLE: MarbleModuleType[] = [
   'bouncer',
 ];
 
-const GLASS_COLORS = ['#E07A5F', '#F2C14E', '#81B29A', '#6D9DC5', '#9F8DC3', '#D97278'];
+const GLASS_COLORS = ['#DC7558', '#F2C14E', '#7CAE95', '#6798C1', '#9B89C0', '#D97278'];
+const FIXED_STEP = 1 / 120;
 
 export function getPegCenter(col: number, row: number): { x: number; y: number } {
-  const stepX = BOARD_W / (MARBLE_COLS + 0.35);
+  const stepX = BOARD_W / (MARBLE_COLS + 0.3);
   const stepY = BOARD_H / (MARBLE_ROWS + 0.25);
   return {
-    x: BOARD_X + stepX * (col + 0.68),
-    y: BOARD_Y + stepY * (row + 0.62),
+    x: BOARD_X + stepX * (col + 0.65),
+    y: BOARD_Y + stepY * (row + 0.6),
   };
 }
 
@@ -153,12 +155,13 @@ export class MarbleMachineSimulation {
   };
   private hitCooldown = new Map<string, number>();
   private simTime = 0;
+  private accumulator = 0;
 
   constructor(presetId: MarblePreset['id'] = 'chime_cascade') {
     this.engine = Matter.Engine.create({
-      gravity: { x: 0, y: 1.35, scale: 0.001 },
-      positionIterations: 8,
-      velocityIterations: 6,
+      gravity: { x: 0, y: 1.45, scale: 0.001 },
+      positionIterations: 10,
+      velocityIterations: 8,
     });
     this.world = this.engine.world;
     this.buildFrameWalls();
@@ -173,36 +176,41 @@ export class MarbleMachineSimulation {
   private buildFrameWalls(): void {
     const opts: Matter.IBodyDefinition = {
       isStatic: true,
-      restitution: 0.35,
-      friction: 0.04,
+      restitution: 0.3,
+      friction: 0.03,
       label: 'frame',
     };
-    const rightWall = Matter.Bodies.rectangle(BOARD_X + BOARD_W + 18, 360, 28, 560, opts);
-    const leftUpper = Matter.Bodies.rectangle(BOARD_X - 18, 326, 24, 420, opts);
-    // Angled collector ramp guiding marbles leftward into the wooden elevator wheel
-    const collector = Matter.Bodies.rectangle(552, COLLECTOR_FLOOR_Y + 6, 800, 24, {
+    const rightWall = Matter.Bodies.rectangle(BOARD_X + BOARD_W + 18, 360, 28, 540, opts);
+    const leftUpper = Matter.Bodies.rectangle(BOARD_X - 18, 336, 24, 410, opts);
+    // Clear slope guiding marbles smoothly leftward into elevator scoop at (144, 594)
+    const collector = Matter.Bodies.rectangle(552, COLLECTOR_FLOOR_Y + 2, 796, 24, {
       ...opts,
-      angle: -0.055,
-      friction: 0.01,
+      angle: -0.068,
+      friction: 0.008,
     });
-    const liftStop = Matter.Bodies.rectangle(108, 540, 24, 220, opts);
+    const liftStop = Matter.Bodies.rectangle(104, 548, 24, 210, opts);
     Matter.Composite.add(this.world, [rightWall, leftUpper, collector, liftStop]);
+  }
+
+  private registerModuleBody(body: Matter.Body, mod: MarbleSlotModule): void {
+    this.moduleByBody.set(body, mod);
+    if (body.parts && body.parts.length > 1) {
+      for (const part of body.parts) {
+        this.moduleByBody.set(part, mod);
+      }
+    }
   }
 
   private bindCollisions(): void {
     Matter.Events.on(this.engine, 'collisionStart', (ev) => {
       for (const pair of ev.pairs) {
-        const modA = this.moduleByBody.get(pair.bodyA);
-        const modB = this.moduleByBody.get(pair.bodyB);
-        const ballA = this.ballByBody.get(pair.bodyA);
-        const ballB = this.ballByBody.get(pair.bodyB);
-        const mod = modA ?? modB;
-        const ball = ballA ?? ballB;
-        if (!mod || !ball) continue;
+        const mod = this.moduleByBody.get(pair.bodyA) ?? this.moduleByBody.get(pair.bodyB);
+        const ball = this.ballByBody.get(pair.bodyA) ?? this.ballByBody.get(pair.bodyB);
+        if (!mod || !ball || ball.inElevator) continue;
 
         const key = `${mod.id}_${ball.id}`;
         const prev = this.hitCooldown.get(key) ?? -10;
-        if (this.simTime - prev < 0.16) continue;
+        if (this.simTime - prev < 0.14) continue;
         this.hitCooldown.set(key, this.simTime);
 
         const pos = getPegCenter(mod.col, mod.row);
@@ -210,32 +218,32 @@ export class MarbleMachineSimulation {
           mod.flash = 1;
           const noteIndex = (mod.col + (MARBLE_ROWS - 1 - mod.row)) % 7;
           this.pendingEvents.bells.push({ noteIndex, x: pos.x, y: pos.y });
-          // Gentle kick so marbles never stall on top of bells
           const dir = ball.body.position.x >= pos.x ? 1 : -1;
           Matter.Body.setVelocity(ball.body, {
-            x: ball.body.velocity.x + dir * 2.1,
-            y: Math.min(ball.body.velocity.y, -2.6),
+            x: Math.max(-6, Math.min(6, ball.body.velocity.x + dir * 2.2)),
+            y: Math.min(ball.body.velocity.y, -2.9),
           });
         } else if (mod.type === 'gear') {
           mod.flash = 1;
-          mod.angularVel += (ball.body.position.x >= pos.x ? 1 : -1) * 5.2;
+          const hitOffsetX = ball.body.position.x - pos.x;
+          const torqueDir = hitOffsetX >= 0 ? 1 : -1;
+          mod.angularVel += torqueDir * Math.max(3.6, Math.min(9.5, Math.abs(ball.body.velocity.y) * 1.15 + 3.2));
           this.pendingEvents.gears.push({ x: pos.x, y: pos.y });
         } else if (mod.type === 'bouncer') {
           mod.flash = 1;
           this.pendingEvents.bounces.push({ x: pos.x, y: pos.y });
-          const dir = ball.body.position.x >= pos.x ? 0.6 : -0.6;
+          const dir = ball.body.position.x >= pos.x ? 0.65 : -0.65;
           Matter.Body.setVelocity(ball.body, {
-            x: ball.body.velocity.x + dir * 2.8,
-            y: -8.6,
+            x: Math.max(-7, Math.min(7, ball.body.velocity.x + dir * 2.9)),
+            y: -8.2,
           });
         } else if (mod.type === 'seesaw') {
           mod.flash = 1;
           mod.seesawDir = mod.seesawDir === 1 ? -1 : 1;
-          mod.angle = mod.seesawDir * 0.34;
-          if (mod.body) Matter.Body.setAngle(mod.body, mod.angle);
+          mod.targetAngle = mod.seesawDir * 0.34;
           this.pendingEvents.seesaws.push({ x: pos.x, y: pos.y });
           Matter.Body.setVelocity(ball.body, {
-            x: ball.body.velocity.x + mod.seesawDir * 2.4,
+            x: ball.body.velocity.x + mod.seesawDir * 2.3,
             y: ball.body.velocity.y * 0.9,
           });
         }
@@ -248,29 +256,29 @@ export class MarbleMachineSimulation {
     let body: Matter.Body;
     switch (mod.type) {
       case 'ramp_right':
-        body = Matter.Bodies.rectangle(pos.x, pos.y, 122, 16, {
+        body = Matter.Bodies.rectangle(pos.x, pos.y, 120, 16, {
           isStatic: true,
           angle: 0.28,
-          friction: 0.02,
-          restitution: 0.2,
+          friction: 0.015,
+          restitution: 0.18,
           chamfer: { radius: 6 },
         });
         break;
       case 'ramp_left':
-        body = Matter.Bodies.rectangle(pos.x, pos.y, 122, 16, {
+        body = Matter.Bodies.rectangle(pos.x, pos.y, 120, 16, {
           isStatic: true,
           angle: -0.28,
-          friction: 0.02,
-          restitution: 0.2,
+          friction: 0.015,
+          restitution: 0.18,
           chamfer: { radius: 6 },
         });
         break;
       case 'seesaw':
         body = Matter.Bodies.rectangle(pos.x, pos.y, 118, 16, {
           isStatic: true,
-          angle: mod.seesawDir * 0.34,
-          friction: 0.02,
-          restitution: 0.24,
+          angle: mod.angle,
+          friction: 0.018,
+          restitution: 0.22,
           chamfer: { radius: 6 },
         });
         break;
@@ -281,13 +289,26 @@ export class MarbleMachineSimulation {
           friction: 0.01,
         });
         break;
-      case 'gear':
-        body = Matter.Bodies.circle(pos.x, pos.y, 24, {
+      case 'gear': {
+        // Real 6-blade paddle compound collider rotating dynamically on marble impacts!
+        const hub = Matter.Bodies.circle(pos.x, pos.y, 14, { restitution: 0.28, friction: 0.04 });
+        const bladeA = Matter.Bodies.rectangle(pos.x, pos.y, 76, 12, { chamfer: { radius: 4 }, restitution: 0.3 });
+        const bladeB = Matter.Bodies.rectangle(pos.x, pos.y, 76, 12, {
+          angle: Math.PI / 3,
+          chamfer: { radius: 4 },
+          restitution: 0.3,
+        });
+        const bladeC = Matter.Bodies.rectangle(pos.x, pos.y, 76, 12, {
+          angle: (Math.PI * 2) / 3,
+          chamfer: { radius: 4 },
+          restitution: 0.3,
+        });
+        body = Matter.Body.create({
+          parts: [hub, bladeA, bladeB, bladeC],
           isStatic: true,
-          restitution: 0.45,
-          friction: 0.04,
         });
         break;
+      }
       case 'bouncer':
         body = Matter.Bodies.circle(pos.x, pos.y, 25, {
           isStatic: true,
@@ -296,11 +317,11 @@ export class MarbleMachineSimulation {
         });
         break;
     }
-    this.moduleByBody.set(body, mod);
+    this.registerModuleBody(body, mod);
     return body;
   }
 
-  setModule(col: number, row: number, type: MarbleModuleType | null): void {
+  setModule(col: number, row: number, type: MarbleModuleType | null, initialFlash = 0.5): void {
     if (col < 0 || col >= MARBLE_COLS || row < 0 || row >= MARBLE_ROWS) return;
     const key = this.slotKey(col, row);
     const existing = this.modules.get(key);
@@ -311,15 +332,18 @@ export class MarbleMachineSimulation {
       this.modules.delete(key);
       return;
     }
+    const baseAngle =
+      type === 'ramp_right' ? 0.28 : type === 'ramp_left' ? -0.28 : type === 'seesaw' ? 0.32 : 0;
     const mod: MarbleSlotModule = {
       id: key,
       col,
       row,
       type,
-      angle: type === 'ramp_right' ? 0.28 : type === 'ramp_left' ? -0.28 : type === 'seesaw' ? 0.34 : 0,
+      angle: baseAngle,
+      targetAngle: baseAngle,
       angularVel: 0,
       seesawDir: 1,
-      flash: 0.6,
+      flash: initialFlash,
       body: null,
     };
     mod.body = this.createModuleBody(mod);
@@ -331,16 +355,16 @@ export class MarbleMachineSimulation {
     const mod = this.modules.get(this.slotKey(col, row));
     if (!mod) return null;
     if (mod.type === 'ramp_right') {
-      this.setModule(col, row, 'ramp_left');
+      this.setModule(col, row, 'ramp_left', 0.6);
       return 'ramp_left';
     }
     if (mod.type === 'ramp_left') {
-      this.setModule(col, row, 'ramp_right');
+      this.setModule(col, row, 'ramp_right', 0.6);
       return 'ramp_right';
     }
     const idx = MARBLE_MODULE_CYCLE.indexOf(mod.type);
     const next = MARBLE_MODULE_CYCLE[(idx + 1) % MARBLE_MODULE_CYCLE.length];
-    this.setModule(col, row, next);
+    this.setModule(col, row, next, 0.6);
     return next;
   }
 
@@ -355,7 +379,7 @@ export class MarbleMachineSimulation {
     }
     this.modules.clear();
     for (const spec of preset.modules) {
-      this.setModule(spec.col, spec.row, spec.type);
+      this.setModule(spec.col, spec.row, spec.type, 0);
     }
   }
 
@@ -366,17 +390,17 @@ export class MarbleMachineSimulation {
     }
     const clampedX = Math.max(BOARD_X + 26, Math.min(BOARD_X + BOARD_W - 26, x));
     const radius = material === 'steel' ? 16 : material === 'rubber' ? 15 : 15.5;
-    const restitution = material === 'rubber' ? 0.88 : material === 'steel' ? 0.35 : 0.52;
-    const density = material === 'steel' ? 0.008 : material === 'rubber' ? 0.002 : 0.0035;
+    const restitution = material === 'rubber' ? 0.86 : material === 'steel' ? 0.34 : 0.5;
+    const density = material === 'steel' ? 0.0085 : material === 'rubber' ? 0.002 : 0.0036;
     const color =
       material === 'steel'
         ? '#7D8A96'
         : GLASS_COLORS[(this.nextBallId - 1) % GLASS_COLORS.length];
 
-    const body = Matter.Bodies.circle(clampedX, 92, radius, {
+    const body = Matter.Bodies.circle(clampedX, 118, radius, {
       restitution,
-      friction: 0.015,
-      frictionAir: 0.003,
+      friction: 0.012,
+      frictionAir: 0.0025,
       density,
       label: 'marble',
     });
@@ -402,10 +426,87 @@ export class MarbleMachineSimulation {
     this.balls = [];
   }
 
+  private subStep(dt: number): void {
+    this.simTime += dt;
+    this.wheelAngle += dt * 1.35;
+
+    // Smoothly rotate dynamic gear paddles and spring-interpolated seesaws
+    for (const mod of this.modules.values()) {
+      if (mod.flash > 0) mod.flash = Math.max(0, mod.flash - dt * 2.6);
+      if (mod.type === 'gear' && mod.body) {
+        mod.angle += mod.angularVel * dt;
+        mod.angularVel *= Math.exp(-2.1 * dt);
+        Matter.Body.setAngle(mod.body, mod.angle);
+      } else if (mod.type === 'seesaw' && mod.body) {
+        const diff = mod.targetAngle - mod.angle;
+        if (Math.abs(diff) > 0.001) {
+          mod.angle += diff * Math.min(1, dt * 14);
+          Matter.Body.setAngle(mod.body, mod.angle);
+        }
+      }
+    }
+
+    // Move marbles inside the wooden elevator and curve smoothly down the top return chute
+    for (const ball of this.balls) {
+      if (!ball.inElevator) continue;
+      ball.elevatorProgress += dt * 0.52;
+      const p = Math.min(1, ball.elevatorProgress);
+      let x = ELEVATOR_X;
+      let y = ELEVATOR_BOTTOM_Y;
+      if (p < 0.82) {
+        const liftT = p / 0.82;
+        y = ELEVATOR_BOTTOM_Y + (ELEVATOR_TOP_Y - ELEVATOR_BOTTOM_Y) * liftT;
+      } else {
+        // Curved top chute carrying ball smoothly from (144,104) onto pegboard at (256,126)
+        const chuteT = (p - 0.82) / 0.18;
+        x = ELEVATOR_X + (BOARD_X + 42 - ELEVATOR_X) * chuteT;
+        y = ELEVATOR_TOP_Y + Math.sin(chuteT * Math.PI * 0.5) * 24;
+      }
+      Matter.Body.setPosition(ball.body, { x, y });
+      Matter.Body.setVelocity(ball.body, { x: 0, y: 0 });
+      if (p >= 1) {
+        ball.inElevator = false;
+        ball.elevatorProgress = 0;
+        ball.body.isSensor = false;
+        Matter.Body.setVelocity(ball.body, { x: 2.8 + Math.random() * 1.1, y: 0.6 });
+        this.pendingEvents.liftedCount += 1;
+      }
+    }
+
+    Matter.Engine.update(this.engine, dt * 1000);
+
+    // Clamp extreme velocities & catch marbles entering the elevator scoop
+    for (const ball of this.balls) {
+      if (ball.inElevator) continue;
+      const spd = Math.hypot(ball.body.velocity.x, ball.body.velocity.y);
+      if (spd > 14) {
+        const k = 14 / spd;
+        Matter.Body.setVelocity(ball.body, {
+          x: ball.body.velocity.x * k,
+          y: ball.body.velocity.y * k,
+        });
+      }
+
+      const { x, y } = ball.body.position;
+      if (
+        this.autoElevator &&
+        ((x <= ELEVATOR_X + 46 && y >= 522) || y > COLLECTOR_FLOOR_Y + 42)
+      ) {
+        ball.inElevator = true;
+        ball.elevatorProgress = 0;
+        ball.body.isSensor = true;
+        Matter.Body.setVelocity(ball.body, { x: 0, y: 0 });
+        continue;
+      }
+
+      if (y > 538 && Math.abs(ball.body.velocity.x) < 0.3 && Math.abs(ball.body.velocity.y) < 0.3) {
+        Matter.Body.setVelocity(ball.body, { x: -2.4, y: -0.5 });
+      }
+    }
+  }
+
   step(dt: number): MarbleStepEvents {
-    const safeDt = Math.min(0.035, Math.max(0.001, dt));
-    this.simTime += safeDt;
-    this.wheelAngle += safeDt * 1.4;
+    const clampedDt = Math.min(0.04, Math.max(0.001, dt));
     this.pendingEvents = {
       bells: [],
       gears: [],
@@ -413,56 +514,16 @@ export class MarbleMachineSimulation {
       seesaws: [],
       liftedCount: 0,
     };
-
-    // Animate module visuals
-    for (const mod of this.modules.values()) {
-      if (mod.flash > 0) mod.flash = Math.max(0, mod.flash - safeDt * 2.8);
-      if (mod.type === 'gear') {
-        mod.angle += mod.angularVel * safeDt;
-        mod.angularVel *= Math.exp(-2.4 * safeDt);
-      }
+    this.accumulator += clampedDt;
+    let steps = 0;
+    while (this.accumulator >= FIXED_STEP && steps < 4) {
+      this.accumulator -= FIXED_STEP;
+      steps++;
+      this.subStep(FIXED_STEP);
     }
-
-    // Handle balls currently riding the left wooden elevator wheel back up
-    for (const ball of this.balls) {
-      if (ball.inElevator) {
-        ball.elevatorProgress += safeDt * 0.58;
-        const p = Math.min(1, ball.elevatorProgress);
-        const y = ELEVATOR_BOTTOM_Y + (ELEVATOR_TOP_Y - ELEVATOR_BOTTOM_Y) * p;
-        const x = ELEVATOR_X + Math.sin(p * Math.PI) * -10;
-        Matter.Body.setPosition(ball.body, { x, y });
-        Matter.Body.setVelocity(ball.body, { x: 0, y: 0 });
-        if (p >= 1) {
-          ball.inElevator = false;
-          ball.elevatorProgress = 0;
-          Matter.Body.setPosition(ball.body, { x: BOARD_X + 42, y: 92 });
-          Matter.Body.setVelocity(ball.body, { x: 2.8 + Math.random() * 1.4, y: 0.4 });
-          this.pendingEvents.liftedCount += 1;
-        }
-      }
+    if (this.accumulator > FIXED_STEP * 2) {
+      this.accumulator = FIXED_STEP;
     }
-
-    Matter.Engine.update(this.engine, safeDt * 1000);
-
-    // Check balls entering elevator scoop at bottom-left or drifting below frame
-    for (const ball of this.balls) {
-      if (ball.inElevator) continue;
-      const { x, y } = ball.body.position;
-      if (
-        this.autoElevator &&
-        ((x <= ELEVATOR_X + 46 && y >= 520) || y > COLLECTOR_FLOOR_Y + 45)
-      ) {
-        ball.inElevator = true;
-        ball.elevatorProgress = 0;
-        Matter.Body.setVelocity(ball.body, { x: 0, y: 0 });
-        continue;
-      }
-      // Subtle anti-stall nudge if ball sits motionless near bottom collector
-      if (y > 545 && Math.abs(ball.body.velocity.x) < 0.35 && Math.abs(ball.body.velocity.y) < 0.35) {
-        Matter.Body.setVelocity(ball.body, { x: -2.2, y: -0.6 });
-      }
-    }
-
     return this.pendingEvents;
   }
 

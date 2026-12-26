@@ -7,6 +7,7 @@ import {
   POK_PALETTE,
   drawBrassScrew,
   drawFeltPatch,
+  drawGlossySphere,
   drawMontessoriCharacter,
   drawVocabIllustration,
   drawWoodPanel,
@@ -15,12 +16,12 @@ import {
 import {
   BusyBoardState,
   createBusyBoardState,
+  dragAbacusBead,
   getAbacusTotal,
   getBlendedBulbColor,
   getCurrentSurprise,
   getDoorFriend,
   rotateBusyGears,
-  setAbacusRow,
   setDialStep,
   setZipperProgress,
   stepBusyBoard,
@@ -37,14 +38,22 @@ const XYLOPHONE_COLORS = [
   POK_PALETTE.lavender,
 ];
 
+const ABACUS_RAIL_LEFT = 804;
+const ABACUS_RAIL_RIGHT = 1112;
+const ABACUS_RAIL_W = ABACUS_RAIL_RIGHT - ABACUS_RAIL_LEFT;
+
 export class BusyBoardScene implements Scene {
   id: SceneId = 'busyboard';
   title = 'Bảng Bận Rộn Tinh Nghịch';
 
   private app!: GameApp;
   private state: BusyBoardState = createBusyBoardState();
-  private activeDrag: 'crank' | 'zipper' | 'dial' | 'slider' | 'xylo' | 'abacus1' | 'abacus2' | null = null;
+  private activeDrag:
+    | { kind: 'crank' | 'zipper' | 'dial' | 'slider' | 'xylo' | 'latch' }
+    | { kind: 'abacus'; row: 1 | 2; beadIndex: number }
+    | null = null;
   private lastDragAngle = 0;
+  private lastXyloPlayed = -1;
 
   enter(app: GameApp): void {
     this.app = app;
@@ -78,7 +87,7 @@ export class BusyBoardScene implements Scene {
     // 1. 3 Toggle Switches (top-left panel)
     for (let i = 0; i < 3; i++) {
       const sx = 188 + i * 74;
-      if (ev.x >= sx - 28 && ev.x <= sx + 28 && ev.y >= 242 && ev.y <= 326) {
+      if (ev.x >= sx - 28 && ev.x <= sx + 28 && ev.y >= 242 && ev.y <= 328) {
         const on = toggleBusySwitch(this.state, i as 0 | 1 | 2);
         soundEngine.playToggleClick(on);
         narration.triggerHaptic(10);
@@ -86,38 +95,52 @@ export class BusyBoardScene implements Scene {
       }
     }
 
-    // 2. 3 Linked Gears + Crank (center-top)
-    if (Math.hypot(ev.x - 538, ev.y - 228) <= 78 || Math.hypot(ev.x - 636, ev.y - 262) <= 58) {
-      this.activeDrag = 'crank';
-      this.lastDragAngle = Math.atan2(ev.y - 228, ev.x - 538);
+    // 2. 3 Properly Meshing Gears + Crank
+    if (
+      Math.hypot(ev.x - 542, ev.y - 224) <= 72 ||
+      Math.hypot(ev.x - 636, ev.y - 254) <= 52 ||
+      Math.hypot(ev.x - 458, ev.y - 272) <= 46
+    ) {
+      this.activeDrag = { kind: 'crank' };
+      this.lastDragAngle = Math.atan2(ev.y - 224, ev.x - 542);
+      this.state.crankVel = 0;
       return;
     }
 
-    // 3. Abacus beads (top-right panel)
-    if (ev.x >= 780 && ev.x <= 1126 && ev.y >= 170 && ev.y <= 236) {
-      this.activeDrag = 'abacus1';
-      this.updateAbacusFromX(1, ev.x);
-      return;
-    }
-    if (ev.x >= 780 && ev.x <= 1126 && ev.y >= 246 && ev.y <= 312) {
-      this.activeDrag = 'abacus2';
-      this.updateAbacusFromX(2, ev.x);
-      return;
-    }
-
-    // 4. Felt Zipper Pocket (bottom-left)
-    if (ev.x >= 136 && ev.x <= 346 && ev.y >= 384 && ev.y <= 606) {
-      if (this.state.zipperProgress > 0.65 && Math.hypot(ev.x - 241, ev.y - 510) <= 50) {
-        soundEngine.playGiggle();
-        this.app.particles.emitRipple(241, 510, '#F2C14E');
+    // 3. Physical push-along Abacus beads (left -> right matches finger!)
+    for (const row of [1, 2] as const) {
+      const ry = row === 1 ? 214 : 282;
+      if (ev.x >= ABACUS_RAIL_LEFT - 24 && ev.x <= ABACUS_RAIL_RIGHT + 24 && Math.abs(ev.y - ry) <= 32) {
+        const arr = this.state.abacusBeadX[row === 1 ? 0 : 1];
+        const normX = (ev.x - ABACUS_RAIL_LEFT) / ABACUS_RAIL_W;
+        let bestIdx = 0;
+        let bestDist = Infinity;
+        for (let i = 0; i < 5; i++) {
+          const d = Math.abs(arr[i] - normX);
+          if (d < bestDist) {
+            bestDist = d;
+            bestIdx = i;
+          }
+        }
+        this.activeDrag = { kind: 'abacus', row, beadIndex: bestIdx };
+        this.applyAbacusDrag(row, bestIdx, ev.x);
         return;
       }
-      this.activeDrag = 'zipper';
+    }
+
+    // 4. Felt Zipper Pocket
+    if (ev.x >= 134 && ev.x <= 352 && ev.y >= 366 && ev.y <= 610) {
+      if (this.state.zipperProgress > 0.65 && Math.hypot(ev.x - 243, ev.y - 504) <= 48) {
+        soundEngine.playGiggle();
+        this.app.particles.emitNote(243, 466, POK_PALETTE.terracotta);
+        return;
+      }
+      this.activeDrag = { kind: 'zipper' };
       this.updateZipperFromY(ev.y);
       return;
     }
 
-    // 5. Brass Latch & Secret Door (bottom-center-left)
+    // 5. Brass Latch & Secret Door
     if (ev.x >= 382 && ev.x <= 574 && ev.y >= 364 && ev.y <= 414) {
       const open = toggleDoorLatch(this.state);
       soundEngine.playToggleClick(open);
@@ -127,11 +150,7 @@ export class BusyBoardScene implements Scene {
       const ok = toggleSecretDoor(this.state);
       if (ok) {
         soundEngine.playWoodClack(0.75, this.state.doorTargetOpen ? 1.25 : 0.9);
-        if (this.state.doorTargetOpen) {
-          this.app.particles.emitRipple(477, 506, '#81B29A');
-        }
       } else {
-        // Gentle reminder wobble sound: slide the latch first
         soundEngine.playGentleTryAgain();
       }
       return;
@@ -141,43 +160,51 @@ export class BusyBoardScene implements Scene {
     if (Math.hypot(ev.x - 696, ev.y - 492) <= 34) {
       this.state.bellRing = 1;
       soundEngine.playBellChime(4, 0.28);
-      this.app.particles.emitRipple(696, 492, '#F2C14E');
+      this.app.particles.emitChimeRing(696, 492, POK_PALETTE.ochre);
+      this.app.particles.emitNote(696, 456, POK_PALETTE.ochreDark);
       return;
     }
-    if (Math.hypot(ev.x - 696, ev.y - 492) <= 84) {
-      this.activeDrag = 'dial';
+    if (Math.hypot(ev.x - 696, ev.y - 492) <= 86) {
+      this.activeDrag = { kind: 'dial' };
       this.updateDialFromPos(ev.x, ev.y);
       return;
     }
 
-    // 7. Rocket Zig-Zag Slider Track (right-middle)
-    if (ev.x >= 826 && ev.x <= 1138 && ev.y >= 352 && ev.y <= 446) {
-      this.activeDrag = 'slider';
+    // 7. Rocket Zig-Zag Slider Track
+    if (ev.x >= 816 && ev.x <= 1144 && ev.y >= 360 && ev.y <= 452) {
+      this.activeDrag = { kind: 'slider' };
       this.updateSliderFromX(ev.x);
       return;
     }
 
-    // 8. 5-bar Wooden Xylophone (bottom-right)
-    if (ev.x >= 824 && ev.x <= 1134 && ev.y >= 468 && ev.y <= 604) {
-      this.activeDrag = 'xylo';
+    // 8. 5-bar Wooden Xylophone
+    if (ev.x >= 820 && ev.x <= 1140 && ev.y >= 468 && ev.y <= 608) {
+      this.activeDrag = { kind: 'xylo' };
       this.playXyloAt(ev.x);
     }
   }
 
   onPointerMove(ev: PointerEventData): void {
     if (!this.activeDrag) return;
-    switch (this.activeDrag) {
+    if (this.activeDrag.kind === 'abacus') {
+      this.applyAbacusDrag(this.activeDrag.row, this.activeDrag.beadIndex, ev.x);
+      return;
+    }
+    switch (this.activeDrag.kind) {
       case 'crank': {
-        const angle = Math.atan2(ev.y - 228, ev.x - 538);
+        const angle = Math.atan2(ev.y - 224, ev.x - 542);
         let delta = angle - this.lastDragAngle;
         if (delta > Math.PI) delta -= Math.PI * 2;
         if (delta < -Math.PI) delta += Math.PI * 2;
         this.lastDragAngle = angle;
+        this.state.crankVel = Math.max(-10, Math.min(10, delta * 24));
         const chirped = rotateBusyGears(this.state, delta);
-        if (Math.abs(delta) > 0.04) soundEngine.playDialDetent(Math.round(this.state.crankAngle * 4));
+        if (Math.abs(delta) > 0.045) {
+          soundEngine.playDialDetent(Math.round(this.state.crankAngle * 4));
+        }
         if (chirped) {
           soundEngine.playBellChime(6, 0.22);
-          this.app.particles.emitRipple(692, 174, '#F2C14E');
+          this.app.particles.emitNote(692, 152, POK_PALETTE.ochreDark);
         }
         break;
       }
@@ -190,12 +217,6 @@ export class BusyBoardScene implements Scene {
       case 'slider':
         this.updateSliderFromX(ev.x);
         break;
-      case 'abacus1':
-        this.updateAbacusFromX(1, ev.x);
-        break;
-      case 'abacus2':
-        this.updateAbacusFromX(2, ev.x);
-        break;
       case 'xylo':
         this.playXyloAt(ev.x);
         break;
@@ -205,10 +226,25 @@ export class BusyBoardScene implements Scene {
   onPointerUp(): void {
     this.activeDrag = null;
     this.state.lastXylophoneBar = -1;
+    this.lastXyloPlayed = -1;
+  }
+
+  private applyAbacusDrag(row: 1 | 2, beadIndex: number, x: number): void {
+    const prevTotal = getAbacusTotal(this.state);
+    const normX = (x - ABACUS_RAIL_LEFT) / ABACUS_RAIL_W;
+    const nextTotal = dragAbacusBead(this.state, row, beadIndex, normX);
+    if (nextTotal !== prevTotal) {
+      soundEngine.playWoodClack(0.65, 1.0 + nextTotal * 0.05);
+      narration.speak(String(nextTotal), {
+        clipId: `num_${nextTotal}`,
+        interrupt: true,
+        priority: 'essential',
+      });
+    }
   }
 
   private updateZipperFromY(y: number): void {
-    const prog = (y - 406) / 172;
+    const prog = (y - 404) / 172;
     const res = setZipperProgress(this.state, prog);
     if (res.changedTooth) {
       soundEngine.playZipperTick(this.state.zipperProgress);
@@ -217,7 +253,7 @@ export class BusyBoardScene implements Scene {
 
   private updateDialFromPos(x: number, y: number): void {
     const a = Math.atan2(y - 492, x - 696);
-    const step = Math.round(((a + Math.PI / 2 + Math.PI * 2) % (Math.PI * 2)) / (Math.PI * 2 / 12));
+    const step = Math.round(((a + Math.PI / 2 + Math.PI * 2) % (Math.PI * 2)) / ((Math.PI * 2) / 12));
     if (setDialStep(this.state, step)) {
       soundEngine.playDialDetent(this.state.dialStep);
     }
@@ -231,114 +267,90 @@ export class BusyBoardScene implements Scene {
     }
   }
 
-  private updateAbacusFromX(row: 1 | 2, x: number): void {
-    const prevTotal = getAbacusTotal(this.state);
-    const frac = 1 - Math.max(0, Math.min(1, (x - 806) / 280));
-    const nextTotal = setAbacusRow(this.state, row, Math.round(frac * 5));
-    if (nextTotal !== prevTotal) {
-      soundEngine.playWoodClack(0.65, 1.0 + nextTotal * 0.05);
-      narration.speak(String(nextTotal), {
-        clipId: `num_${nextTotal}`,
-        interrupt: true,
-        priority: 'essential',
-      });
-    }
-  }
-
   private playXyloAt(x: number): void {
     const idx = Math.max(0, Math.min(4, Math.floor((x - 828) / 60)));
-    if (idx === this.state.lastXylophoneBar) return;
+    if (idx === this.lastXyloPlayed) return;
+    this.lastXyloPlayed = idx;
     this.state.lastXylophoneBar = idx;
+    this.state.malletTimer = 1;
     soundEngine.playMarimba(idx, 0.28);
-    this.app.particles.emitRipple(858 + idx * 60, 536, XYLOPHONE_COLORS[idx]);
+    this.app.particles.emitNote(858 + idx * 60, 496, XYLOPHONE_COLORS[idx]);
   }
 
   render(ctx: CanvasRenderingContext2D, time: number): void {
     const b = getVisibleWorldBounds();
     fillLinenBackdrop(ctx, b, 'morning');
 
-    // Main heavy Montessori activity board
-    drawWoodPanel(ctx, 102, 102, 1076, 536, 28, {
+    drawWoodPanel(ctx, 102, 96, 1076, 544, 28, {
       fill: POK_PALETTE.woodMid,
       shadowOffset: 8,
-      borderWidth: 3.6,
+      depth: 7,
+      borderWidth: 3.4,
       screws: true,
     });
 
     this.drawSwitchesPanel(ctx);
-    this.drawGearsPanel(ctx, time);
+    this.drawGearsPanel(ctx);
     this.drawAbacusPanel(ctx);
     this.drawZipperPocket(ctx, time);
     this.drawSecretDoor(ctx, time);
     this.drawSafeDial(ctx);
-    this.drawRocketSlider(ctx, time);
+    this.drawRocketSlider(ctx);
     this.drawXylophone(ctx);
   }
 
   private drawSwitchesPanel(ctx: CanvasRenderingContext2D): void {
-    drawFeltPatch(ctx, 134, 132, 256, 210, 18, POK_PALETTE.paper);
+    drawFeltPatch(ctx, 134, 130, 256, 214, 18, POK_PALETTE.paper);
     const bulb = getBlendedBulbColor(this.state.switches);
 
-    // Blended warm glass dome bulb
+    // Warm glass dome lamp with soft radial bloom + filament
     ctx.save();
     if (bulb.lit) {
-      ctx.fillStyle = bulb.hex;
-      ctx.globalAlpha = 0.28;
+      const bloom = ctx.createRadialGradient(262, 186, 8, 262, 186, 62);
+      bloom.addColorStop(0, bulb.hex);
+      bloom.addColorStop(1, 'rgba(255,253,247,0)');
+      ctx.globalAlpha = 0.55;
+      ctx.fillStyle = bloom;
       ctx.beginPath();
-      ctx.arc(262, 186, 48, 0, Math.PI * 2);
+      ctx.arc(262, 186, 62, 0, Math.PI * 2);
       ctx.fill();
       ctx.globalAlpha = 1;
     }
-    ctx.fillStyle = bulb.hex;
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(262, 186, 32, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    drawCrispText(ctx, bulb.label, 262, 232, { size: 13, weight: 800, color: POK_PALETTE.inkSoft });
+    drawGlossySphere(ctx, 262, 186, 32, bulb.hex, 'glass');
+    drawWoodPanel(ctx, 244, 214, 36, 12, 4, { fill: POK_PALETTE.brassDark, shadowOffset: 0, depth: 0, borderWidth: 2 });
+    drawCrispText(ctx, bulb.label, 262, 238, { size: 12, weight: 800, color: POK_PALETTE.inkSoft });
     ctx.restore();
 
     const cols = [POK_PALETTE.terracotta, POK_PALETTE.ochre, POK_PALETTE.slateBlue];
     for (let i = 0; i < 3; i++) {
       const sx = 188 + i * 74;
       const on = this.state.switches[i];
-      ctx.save();
-      ctx.fillStyle = on ? cols[i] : '#DDD5C7';
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 2.6;
-      roundRectPath(ctx, sx - 20, 254, 40, 68, 20);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = POK_PALETTE.cream;
-      ctx.beginPath();
-      ctx.arc(sx, on ? 274 : 302, 15, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
+      drawWoodPanel(ctx, sx - 20, 254, 40, 68, 20, {
+        fill: on ? cols[i] : '#DDD5C7',
+        shadowOffset: 2,
+        depth: 2,
+        borderWidth: 2.4,
+      });
+      drawGlossySphere(ctx, sx, on ? 274 : 302, 14, POK_PALETTE.cream, 'rubber');
     }
   }
 
-  private drawGearsPanel(ctx: CanvasRenderingContext2D, _time: number): void {
-    drawFeltPatch(ctx, 412, 132, 336, 210, 18, POK_PALETTE.paper);
+  private drawGearsPanel(ctx: CanvasRenderingContext2D): void {
+    drawFeltPatch(ctx, 412, 130, 336, 214, 18, POK_PALETTE.paper);
 
-    // Pop-up wooden bird
-    const birdY = 182 - this.state.birdPop * 42;
-    if (this.state.birdPop > 0.05) {
+    // Pop-up wooden cuckoo bird
+    if (this.state.birdPop > 0.04) {
+      const birdY = 188 - this.state.birdPop * 42;
       ctx.save();
       ctx.translate(692, birdY);
-      ctx.fillStyle = POK_PALETTE.ochre;
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      ctx.arc(0, 0, 18, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      drawGlossySphere(ctx, 0, 0, 17, POK_PALETTE.ochre, 'wood');
       ctx.fillStyle = POK_PALETTE.terracotta;
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.moveTo(16, -4);
-      ctx.lineTo(28, 2);
-      ctx.lineTo(16, 7);
+      ctx.moveTo(15, -4);
+      ctx.lineTo(27, 2);
+      ctx.lineTo(15, 7);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
@@ -349,10 +361,13 @@ export class BusyBoardScene implements Scene {
       ctx.restore();
     }
 
-    this.drawGearWheel(ctx, 538, 228, 56, 8, this.state.gearAngles[0], POK_PALETTE.sage, true);
-    this.drawGearWheel(ctx, 636, 260, 42, 7, this.state.gearAngles[1], POK_PALETTE.ochre, false);
-    this.drawGearWheel(ctx, 462, 290, 34, 6, this.state.gearAngles[2], POK_PALETTE.slateBlue, false);
-    drawCrispText(ctx, 'Quay bánh răng', 650, 324, { size: 13, weight: 800, color: POK_PALETTE.inkSoft });
+    // Exact tangent pitch-circle positions:
+    // dist(0,1) = hypot(94,30) ≈ 98.7 ≈ R0(52) + R1(39) + tooth half (~8)
+    // dist(0,2) = hypot(-84,48) ≈ 96.7 ≈ R0(52) + R2(34.7) + tooth half (~10)
+    this.drawGearWheel(ctx, 542, 224, 52, 12, this.state.gearAngles[0], POK_PALETTE.sage, true);
+    this.drawGearWheel(ctx, 636, 254, 39, 9, this.state.gearAngles[1], POK_PALETTE.ochre, false);
+    this.drawGearWheel(ctx, 458, 272, 34.7, 8, this.state.gearAngles[2], POK_PALETTE.slateBlue, false);
+    drawCrispText(ctx, 'Xoay tay quay gỗ', 648, 326, { size: 12, weight: 800, color: POK_PALETTE.inkSoft });
   }
 
   private drawGearWheel(
@@ -370,139 +385,207 @@ export class BusyBoardScene implements Scene {
     ctx.rotate(angle);
     ctx.fillStyle = color;
     ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.6;
+    ctx.lineWidth = 2.2;
+    const toothW = Math.max(8, (Math.PI * r) / (teeth * 1.45));
     for (let i = 0; i < teeth; i++) {
       ctx.save();
       ctx.rotate((Math.PI * 2 * i) / teeth);
-      roundRectPath(ctx, -8, -r - 12, 16, 22, 4);
+      roundRectPath(ctx, -toothW * 0.5, -r - 8, toothW, 14, 3);
       ctx.fill();
       ctx.stroke();
       ctx.restore();
     }
     ctx.beginPath();
-    ctx.arc(0, 0, r * 0.86, 0, Math.PI * 2);
+    ctx.arc(0, 0, r * 0.9, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
+    ctx.fillStyle = 'rgba(255,253,247,0.22)';
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.56, 0, Math.PI * 2);
+    ctx.fill();
     drawBrassScrew(ctx, 0, 0, 7);
     if (hasHandle) {
-      ctx.fillStyle = POK_PALETTE.terracotta;
-      ctx.beginPath();
-      ctx.arc(r * 0.56, 0, 12, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      drawGlossySphere(ctx, r * 0.54, 0, 12, POK_PALETTE.terracotta, 'wood');
     }
     ctx.restore();
   }
 
   private drawAbacusPanel(ctx: CanvasRenderingContext2D): void {
-    drawFeltPatch(ctx, 770, 132, 376, 210, 18, POK_PALETTE.paper);
+    drawFeltPatch(ctx, 770, 130, 376, 214, 18, POK_PALETTE.paper);
     const total = getAbacusTotal(this.state);
     drawCrispText(ctx, `Bàn tính: ${total}`, 958, 158, {
-      size: 18,
+      size: 19,
       weight: 800,
       font: FONT_DISPLAY,
       color: INK,
     });
 
-    const rows: Array<{ y: number; rightCount: number; color: string }> = [
-      { y: 214, rightCount: this.state.abacusRow1Right, color: POK_PALETTE.terracotta },
-      { y: 282, rightCount: this.state.abacusRow2Right, color: POK_PALETTE.slateBlue },
+    // Subtle center counting divider guide
+    ctx.save();
+    ctx.strokeStyle = 'rgba(130,98,66,0.22)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo((ABACUS_RAIL_LEFT + ABACUS_RAIL_RIGHT) * 0.5, 186);
+    ctx.lineTo((ABACUS_RAIL_LEFT + ABACUS_RAIL_RIGHT) * 0.5, 314);
+    ctx.stroke();
+    ctx.restore();
+
+    const rows: Array<{ idx: 0 | 1; y: number; color: string }> = [
+      { idx: 0, y: 214, color: POK_PALETTE.terracotta },
+      { idx: 1, y: 282, color: POK_PALETTE.slateBlue },
     ];
     for (const row of rows) {
       ctx.strokeStyle = POK_PALETTE.brassDark;
       ctx.lineWidth = 7;
+      ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(800, row.y);
-      ctx.lineTo(1116, row.y);
+      ctx.moveTo(ABACUS_RAIL_LEFT - 8, row.y);
+      ctx.lineTo(ABACUS_RAIL_RIGHT + 8, row.y);
       ctx.stroke();
+
       for (let i = 0; i < 5; i++) {
-        const isRight = i >= 5 - row.rightCount;
-        const bx = isRight ? 968 + (i - (5 - row.rightCount)) * 34 : 822 + i * 34;
-        ctx.fillStyle = row.color;
-        ctx.strokeStyle = INK;
-        ctx.lineWidth = 2.4;
-        ctx.beginPath();
-        ctx.arc(bx, row.y, 15, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
+        const bx = ABACUS_RAIL_LEFT + this.state.abacusBeadX[row.idx][i] * ABACUS_RAIL_W;
+        drawGlossySphere(ctx, bx, row.y, 16, row.color, 'wood');
       }
     }
+    drawCrispText(ctx, 'Kéo hạt sang phải để đếm', 958, 326, {
+      size: 12,
+      weight: 800,
+      color: POK_PALETTE.inkSoft,
+    });
   }
 
   private drawZipperPocket(ctx: CanvasRenderingContext2D, time: number): void {
     drawFeltPatch(ctx, 134, 366, 218, 244, 18, POK_PALETTE.feltBlue, 'rgba(60,49,43,0.32)');
     const open = this.state.zipperProgress;
-    const gapW = open * 92;
+    const topY = 404;
+    const botY = 578;
 
-    // Hidden pocket interior with surprise wooden toy
-    ctx.fillStyle = '#3B4856';
-    roundRectPath(ctx, 243 - gapW * 0.5 - 6, 408, gapW + 12, 174, 12);
-    ctx.fill();
-    if (open > 0.25) {
-      const surprise = getCurrentSurprise(this.state);
+    // Draw interior lining ONLY when unzipped (ZERO gap when closed!)
+    if (open > 0.04) {
+      const gapW = open * 96;
+      const openBottomY = topY + open * (botY - topY);
       ctx.save();
-      ctx.globalAlpha = Math.min(1, (open - 0.2) * 1.6);
-      drawVocabIllustration(ctx, surprise === 'duck' ? 'chicken' : surprise === 'bear' ? 'teddy' : surprise, 243, 502, 74, time);
+      ctx.fillStyle = '#384654';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(243 - gapW * 0.5, topY);
+      ctx.lineTo(243 + gapW * 0.5, topY);
+      ctx.quadraticCurveTo(243 + gapW * 0.14, openBottomY, 243, openBottomY);
+      ctx.quadraticCurveTo(243 - gapW * 0.14, openBottomY, 243 - gapW * 0.5, topY);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
       ctx.restore();
+
+      if (open > 0.28) {
+        const surprise = getCurrentSurprise(this.state);
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, (open - 0.24) * 1.6);
+        drawVocabIllustration(
+          ctx,
+          surprise === 'duck' ? 'chicken' : surprise === 'bear' ? 'teddy' : surprise,
+          243,
+          492,
+          72,
+          time
+        );
+        ctx.restore();
+      }
+    } else {
+      // Closed seam line
+      ctx.strokeStyle = 'rgba(60,49,43,0.4)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(243, topY);
+      ctx.lineTo(243, botY);
+      ctx.stroke();
     }
 
-    // Zipper metal teeth
-    const toothCount = 12;
+    // Brass zipper teeth parting cleanly along the V curve
+    const toothCount = 13;
+    const pullY = topY + open * (botY - topY - 12);
     for (let i = 0; i < toothCount; i++) {
-      const ty = 412 + i * 14;
-      const spread = ty < 408 + open * 168 ? open * 42 * (1 - i / (toothCount + 2)) : 0;
+      const ty = topY + 6 + i * 13;
+      const ratio = Math.max(0, (pullY - ty) / Math.max(1, pullY - topY));
+      const spread = ty < pullY ? open * 46 * Math.pow(ratio, 0.85) : 0;
       ctx.fillStyle = POK_PALETTE.brass;
-      ctx.fillRect(239 - spread, ty, 8, 6);
-      ctx.fillRect(241 + spread, ty + 3, 8, 6);
+      ctx.fillRect(237 - spread, ty, 6, 6);
+      ctx.fillRect(243 + spread, ty + 3, 6, 6);
     }
 
-    // Zipper pull handle
-    const py = 408 + open * 166;
-    drawWoodPanel(ctx, 225, py - 10, 36, 26, 8, {
+    // Pull tab
+    drawWoodPanel(ctx, 226, pullY - 10, 34, 24, 8, {
       fill: POK_PALETTE.ochre,
       shadowOffset: 2,
-      borderWidth: 2.4,
+      depth: 3,
+      borderWidth: 2.3,
     });
   }
 
   private drawSecretDoor(ctx: CanvasRenderingContext2D, time: number): void {
-    // Dark recessed doorway behind door
-    drawWoodPanel(ctx, 378, 366, 200, 244, 18, { fill: POK_PALETTE.walnutDeep, shadowOffset: 0, borderWidth: 3 });
+    // Cozy lit doorway alcove behind door
+    drawWoodPanel(ctx, 378, 366, 200, 244, 18, {
+      fill: POK_PALETTE.walnutDeep,
+      shadowOffset: 0,
+      depth: 0,
+      borderWidth: 3,
+    });
+    drawFeltPatch(ctx, 394, 424, 168, 168, 10, '#F6ECD9', 'rgba(130,98,66,0.16)');
 
-    // Friend waving inside when door swings open
     if (this.state.doorOpen > 0.08) {
-      drawMontessoriCharacter(ctx, getDoorFriend(this.state), 478, 514, 108, {
+      drawMontessoriCharacter(ctx, getDoorFriend(this.state), 478, 514, 104, {
         time,
         happy: true,
       });
     }
 
-    // Sliding wooden door leaf shrinks horizontally to simulate hinged swing (NO clip!)
-    const closedFrac = Math.max(0.14, 1 - this.state.doorOpen * 0.86);
-    const dw = 184 * closedFrac;
-    drawWoodPanel(ctx, 386, 418, dw, 180, 12, {
-      fill: POK_PALETTE.woodLight,
-      shadowOffset: 3,
-      borderWidth: 2.8,
-      verticalGrain: true,
-    });
-    if (closedFrac > 0.4) {
-      ctx.fillStyle = POK_PALETTE.brass;
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      ctx.arc(386 + dw - 24, 510, 10, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-    }
+    // 2.5D hinged perspective door polygon swinging open toward the left
+    const open = this.state.doorOpen;
+    const hingeX = 386;
+    const topY = 418;
+    const botY = 598;
+    const doorW = Math.max(26, 184 * (1 - open * 0.82));
+    const skew = open * 24;
 
-    // Brass sliding latch above door
-    drawWoodPanel(ctx, 386, 374, 184, 34, 10, { fill: POK_PALETTE.woodDark, shadowOffset: 1, borderWidth: 2.2 });
-    const latchX = this.state.latchOpen ? 488 : 400;
+    ctx.save();
+    ctx.fillStyle = POK_PALETTE.woodLight;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.moveTo(hingeX, topY);
+    ctx.lineTo(hingeX + doorW, topY - skew * 0.5);
+    ctx.lineTo(hingeX + doorW, botY + skew * 0.5);
+    ctx.lineTo(hingeX, botY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Brass doorknob
+    if (open < 0.72) {
+      drawGlossySphere(ctx, hingeX + doorW - 22, (topY + botY) * 0.5, 9, POK_PALETTE.brass, 'wood');
+    }
+    // Two brass hinges along left edge
+    drawWoodPanel(ctx, hingeX - 4, topY + 24, 10, 26, 3, { fill: POK_PALETTE.brassDark, shadowOffset: 0, depth: 0, borderWidth: 1.8 });
+    drawWoodPanel(ctx, hingeX - 4, botY - 50, 10, 26, 3, { fill: POK_PALETTE.brassDark, shadowOffset: 0, depth: 0, borderWidth: 1.8 });
+    ctx.restore();
+
+    // Brass sliding latch above door (shakes if locked when child taps door!)
+    const shake = Math.sin(this.state.latchShake * Math.PI * 6) * this.state.latchShake * 8;
+    drawWoodPanel(ctx, 386, 374, 184, 34, 10, { fill: POK_PALETTE.woodDark, shadowOffset: 1, depth: 2, borderWidth: 2.2 });
+    const latchX = (this.state.latchOpen ? 488 : 400) + shake;
     drawWoodPanel(ctx, latchX, 379, 70, 24, 8, {
       fill: this.state.latchOpen ? POK_PALETTE.sage : POK_PALETTE.brass,
       shadowOffset: 1,
+      depth: 2,
       borderWidth: 2.2,
+    });
+    drawCrispText(ctx, this.state.latchOpen ? 'Mở' : 'Chốt', latchX + 35, 391, {
+      size: 12,
+      weight: 800,
+      color: this.state.latchOpen ? '#FFFDF7' : INK,
     });
   }
 
@@ -512,7 +595,6 @@ export class BusyBoardScene implements Scene {
     const cy = 492;
     const angle = (this.state.dialStep / 12) * Math.PI * 2;
 
-    // 12 tick dots
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * Math.PI * 2 - Math.PI / 2;
       ctx.fillStyle = i === this.state.dialStep ? POK_PALETTE.terracotta : '#B5A89A';
@@ -524,42 +606,25 @@ export class BusyBoardScene implements Scene {
     ctx.save();
     ctx.translate(cx, cy);
     ctx.rotate(angle);
-    ctx.fillStyle = POK_PALETTE.woodDark;
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(0, 0, 62, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = POK_PALETTE.terracotta;
-    ctx.beginPath();
-    ctx.arc(0, -44, 9, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+    drawGlossySphere(ctx, 0, 0, 62, POK_PALETTE.woodDark, 'wood');
+    drawGlossySphere(ctx, 0, -44, 9, POK_PALETTE.terracotta, 'wood');
     ctx.restore();
 
-    // Center brass desk bell
     const bellSc = 1 + this.state.bellRing * 0.14;
     ctx.save();
     ctx.translate(cx, cy);
     ctx.scale(bellSc, bellSc);
-    ctx.fillStyle = POK_PALETTE.ochre;
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.8;
-    ctx.beginPath();
-    ctx.arc(0, 0, 30, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+    drawGlossySphere(ctx, 0, 0, 30, POK_PALETTE.ochre, 'glass');
     ctx.fillStyle = INK;
     ctx.beginPath();
     ctx.arc(0, 0, 7, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
-    drawCrispText(ctx, 'Chuông & Núm xoay', cx, 586, { size: 12, weight: 800, color: POK_PALETTE.inkSoft });
+    drawCrispText(ctx, 'Chuông & Núm xoay', cx, 588, { size: 12, weight: 800, color: POK_PALETTE.inkSoft });
   }
 
-  private drawRocketSlider(ctx: CanvasRenderingContext2D, _time: number): void {
+  private drawRocketSlider(ctx: CanvasRenderingContext2D): void {
     drawFeltPatch(ctx, 814, 366, 332, 86, 16, POK_PALETTE.feltYellow);
     ctx.save();
     ctx.strokeStyle = POK_PALETTE.walnutDeep;
@@ -573,18 +638,11 @@ export class BusyBoardScene implements Scene {
     ctx.stroke();
 
     const p = this.state.sliderProgress;
-    let rx = 848 + p * 266;
+    const rx = 848 + p * 266;
     let ry = 412;
-    if (p < 0.27) {
-      const k = p / 0.27;
-      ry = 412 + (392 - 412) * k;
-    } else if (p < 0.57) {
-      const k = (p - 0.27) / 0.3;
-      ry = 392 + (424 - 392) * k;
-    } else {
-      const k = (p - 0.57) / 0.43;
-      ry = 424 + (396 - 424) * k;
-    }
+    if (p < 0.27) ry = 412 + (392 - 412) * (p / 0.27);
+    else if (p < 0.57) ry = 392 + (424 - 392) * ((p - 0.27) / 0.3);
+    else ry = 424 + (396 - 424) * ((p - 0.57) / 0.43);
     drawVocabIllustration(ctx, 'rocket', rx, ry - 4, 42);
     ctx.restore();
   }
@@ -599,7 +657,8 @@ export class BusyBoardScene implements Scene {
       drawWoodPanel(ctx, bx, by + (active ? 3 : 0), 50, bh, 10, {
         fill: XYLOPHONE_COLORS[i],
         shadowOffset: active ? 1 : 4,
-        borderWidth: 2.6,
+        depth: active ? 2 : 4,
+        borderWidth: 2.5,
         verticalGrain: true,
       });
       drawBrassScrew(ctx, bx + 25, by + 16, 4.5);

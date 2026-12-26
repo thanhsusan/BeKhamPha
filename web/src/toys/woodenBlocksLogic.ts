@@ -11,6 +11,7 @@ export interface BalanceScaleState {
   right: ScaleBlock[];
   angle: number; // radians
   angularVel: number;
+  celebratedBalance: boolean;
   nextUid: number;
 }
 
@@ -20,6 +21,7 @@ export function createBalanceScaleState(): BalanceScaleState {
     right: [],
     angle: -0.18,
     angularVel: 0,
+    celebratedBalance: false,
     nextUid: 2,
   };
 }
@@ -47,6 +49,7 @@ export function addScaleBlock(
   const pan = side === 'left' ? state.left : state.right;
   if (pan.length >= 6) return false;
   pan.push({ uid: state.nextUid++, value: v, side });
+  state.celebratedBalance = false;
   return true;
 }
 
@@ -56,6 +59,7 @@ export function removeScaleBlock(state: BalanceScaleState, uid: number): ScaleBl
     const idx = pan.findIndex((b) => b.uid === uid);
     if (idx !== -1) {
       const [removed] = pan.splice(idx, 1);
+      state.celebratedBalance = false;
       return removed;
     }
   }
@@ -65,28 +69,111 @@ export function removeScaleBlock(state: BalanceScaleState, uid: number): ScaleBl
 export function clearScale(state: BalanceScaleState): void {
   state.left = [];
   state.right = [];
+  state.celebratedBalance = false;
 }
 
+/**
+ * Steps the damped spring balance beam.
+ * Fires `justBalanced = true` EXACTLY ONCE per balanced configuration (no spam loops!).
+ */
 export function stepBalanceScale(state: BalanceScaleState, dt: number): {
   balanced: boolean;
   justBalanced: boolean;
 } {
   const safeDt = Math.min(0.05, Math.max(0.001, dt));
-  const wasBalanced = Math.abs(state.angle) < 0.025 && getScaleSums(state).balanced;
   const { leftSum, rightSum, balanced } = getScaleSums(state);
+  if (!balanced) {
+    state.celebratedBalance = false;
+  }
+
   const diff = rightSum - leftSum; // positive tilts right pan down
   const targetAngle = Math.max(-0.34, Math.min(0.34, diff * 0.065));
 
   const stiffness = 36;
-  const damping = 5.5;
+  const damping = 5.8;
   const accel = (targetAngle - state.angle) * stiffness - state.angularVel * damping;
   state.angularVel += accel * safeDt;
   state.angle += state.angularVel * safeDt;
 
-  const isNowBalanced = balanced && Math.abs(targetAngle) < 0.001;
+  let justBalanced = false;
+  if (
+    balanced &&
+    !state.celebratedBalance &&
+    Math.abs(state.angle) < 0.035 &&
+    Math.abs(state.angularVel) < 0.25
+  ) {
+    state.celebratedBalance = true;
+    justBalanced = true;
+  }
+
+  return { balanced, justBalanced };
+}
+
+/**
+ * Projects a pointer position onto a stroke polyline continuously so even 2-point straight
+ * segments (like A, I, L, T, V, X) fill smoothly pixel-by-pixel!
+ */
+export function computeProjectedStrokeProgress(
+  stroke: Array<[number, number]>,
+  normX: number,
+  normY: number,
+  currentProgress: number,
+  hitRadiusNorm = 0.17
+): { nextProgress: number; advanced: boolean; tipX: number; tipY: number } {
+  if (stroke.length < 2) {
+    return { nextProgress: 1, advanced: false, tipX: normX, tipY: normY };
+  }
+
+  const segLens: number[] = [];
+  let totalLen = 0;
+  for (let i = 0; i < stroke.length - 1; i++) {
+    const len = Math.hypot(stroke[i + 1][0] - stroke[i][0], stroke[i + 1][1] - stroke[i][1]);
+    segLens.push(len);
+    totalLen += len;
+  }
+  if (totalLen < 1e-4) {
+    return { nextProgress: 1, advanced: false, tipX: stroke[0][0], tipY: stroke[0][1] };
+  }
+
+  const curDist = Math.max(0, Math.min(1, currentProgress)) * totalLen;
+  let bestProg = currentProgress;
+  let bestX = stroke[0][0];
+  let bestY = stroke[0][1];
+  let accDist = 0;
+
+  for (let i = 0; i < stroke.length - 1; i++) {
+    const [ax, ay] = stroke[i];
+    const [bx, by] = stroke[i + 1];
+    const dx = bx - ax;
+    const dy = by - ay;
+    const segLen = segLens[i];
+    const lenSq = dx * dx + dy * dy;
+    const t = lenSq > 1e-6 ? Math.max(0, Math.min(1, ((normX - ax) * dx + (normY - ay) * dy) / lenSq)) : 0;
+    const px = ax + dx * t;
+    const py = ay + dy * t;
+    const distToSeg = Math.hypot(normX - px, normY - py);
+    const candidateDist = accDist + t * segLen;
+    const candidateProg = candidateDist / totalLen;
+
+    // Allow smooth forward progression without skipping disconnected portions of the stroke
+    if (
+      distToSeg <= hitRadiusNorm &&
+      candidateDist >= curDist - 0.14 * totalLen &&
+      candidateDist <= curDist + Math.max(0.28 * totalLen, segLen + 0.08 * totalLen) &&
+      candidateProg > bestProg
+    ) {
+      bestProg = candidateProg >= 0.9 ? 1 : candidateProg;
+      bestX = px;
+      bestY = py;
+    }
+    accDist += segLen;
+  }
+
   return {
-    balanced: isNowBalanced,
-    justBalanced: isNowBalanced && !wasBalanced && Math.abs(state.angle) < 0.05,
+    nextProgress: bestProg,
+    advanced: bestProg > currentProgress + 0.01,
+    tipX: bestX,
+    tipY: bestY,
   };
 }
 
@@ -110,12 +197,10 @@ export function createWordBoardState(puzzleIndex = 0): WordBoardState {
   const idx = ((puzzleIndex % WORD_PUZZLES.length) + WORD_PUZZLES.length) % WORD_PUZZLES.length;
   const puzzle = WORD_PUZZLES[idx];
   const letters = [...puzzle.letters];
-  // Add 1 gentle distractor tile for Montessori self-correction
   const pool = ['A', 'O', 'M', 'C', 'N', 'T', 'B', 'E'];
   const extra = pool.find((ch) => !letters.includes(ch)) ?? 'A';
   letters.push(extra);
 
-  // Deterministic friendly shuffle
   for (let i = letters.length - 1; i > 0; i--) {
     const j = (i + idx + 1) % (i + 1);
     [letters[i], letters[j]] = [letters[j], letters[i]];
@@ -139,9 +224,6 @@ export function createWordBoardState(puzzleIndex = 0): WordBoardState {
   };
 }
 
-/**
- * Self-correcting Montessori magnetic placement: returns true ONLY when the letter matches the slot!
- */
 export function tryPlaceWordTile(
   state: WordBoardState,
   tileUid: number,

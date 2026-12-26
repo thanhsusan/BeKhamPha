@@ -1,40 +1,63 @@
 import { INK, roundRectPath } from './uiKit';
+import type { IngredientId } from '../toys/cozyKitchenLogic';
 
 export const POK_PALETTE = {
-  linen: '#F6EFE2',
+  linen: '#F5EDE0',
   paper: '#FBF7F0',
   cream: '#FFFDF7',
-  woodLight: '#E8C69B',
-  woodMid: '#DEB482',
-  woodDark: '#C6955E',
-  walnut: '#9E6E42',
-  walnutDeep: '#764E2C',
+  woodLight: '#ECD0A8',
+  woodMid: '#DEB683',
+  woodDark: '#C39058',
+  walnut: '#9A693E',
+  walnutDeep: '#6D4626',
   ink: '#3C312B',
   inkSoft: '#6E5E53',
-  terracotta: '#E07A5F',
+  terracotta: '#DC7558',
+  terracottaDark: '#B35339',
   ochre: '#F2C14E',
-  sage: '#81B29A',
-  sageDark: '#5A8D76',
-  slateBlue: '#6D9DC5',
-  slateBlueDark: '#4D7AA0',
+  ochreDark: '#CC9729',
+  sage: '#7CAE95',
+  sageDark: '#517E68',
+  slateBlue: '#6798C1',
+  slateBlueDark: '#477296',
   rose: '#D97278',
-  lavender: '#9F8DC3',
-  brass: '#D8A94A',
-  brassDark: '#A97C28',
+  roseDark: '#B14F55',
+  lavender: '#9B89C0',
+  lavenderDark: '#75639B',
+  brass: '#DFB150',
+  brassDark: '#A87C26',
   feltCream: '#EFE6D5',
-  feltSage: '#B7D3C4',
-  feltRose: '#EBC2C4',
-  feltBlue: '#BDD4E7',
-  feltYellow: '#F7E1A4',
+  feltSage: '#BDD7C8',
+  feltRose: '#EFC9CB',
+  feltBlue: '#C4D9EA',
+  feltYellow: '#F8E3AB',
 } as const;
 
 export type RoomMood = 'morning' | 'sunset' | 'night';
 
 const patternCache = new Map<string, CanvasPattern | null>();
 const gradientCache = new Map<string, CanvasGradient>();
+const shadeCache = new Map<string, string>();
 
 function canUseOffscreenCanvas(): boolean {
   return typeof document !== 'undefined' && typeof document.createElement === 'function';
+}
+
+export function adjustHex(hex: string, factor: number): string {
+  const key = `${hex}_${factor.toFixed(2)}`;
+  const cached = shadeCache.get(key);
+  if (cached) return cached;
+  if (!hex.startsWith('#') || (hex.length !== 7 && hex.length !== 4)) return hex;
+  const full =
+    hex.length === 4
+      ? `#${hex[1]}${hex[1]}${hex[2]}${hex[2]}${hex[3]}${hex[3]}`
+      : hex;
+  const r = Math.min(255, Math.max(0, Math.round(parseInt(full.slice(1, 3), 16) * factor)));
+  const g = Math.min(255, Math.max(0, Math.round(parseInt(full.slice(3, 5), 16) * factor)));
+  const b = Math.min(255, Math.max(0, Math.round(parseInt(full.slice(5, 7), 16) * factor)));
+  const out = `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
+  shadeCache.set(key, out);
+  return out;
 }
 
 function getLinenPattern(ctx: CanvasRenderingContext2D, mood: RoomMood): CanvasPattern | null {
@@ -43,33 +66,34 @@ function getLinenPattern(ctx: CanvasRenderingContext2D, mood: RoomMood): CanvasP
   if (!canUseOffscreenCanvas()) return null;
 
   const off = document.createElement('canvas');
-  off.width = 64;
-  off.height = 64;
+  off.width = 96;
+  off.height = 96;
   const octx = off.getContext('2d');
   if (!octx) return null;
 
   const base =
-    mood === 'night' ? '#2A3348' : mood === 'sunset' ? '#F3DFC8' : POK_PALETTE.linen;
+    mood === 'night' ? '#252E44' : mood === 'sunset' ? '#F2DBC0' : POK_PALETTE.linen;
   const weaveA =
-    mood === 'night' ? 'rgba(255,244,214,0.035)' : 'rgba(130,98,66,0.045)';
+    mood === 'night' ? 'rgba(255,244,214,0.03)' : 'rgba(130,98,66,0.04)';
   const weaveB =
-    mood === 'night' ? 'rgba(16,22,36,0.08)' : 'rgba(255,253,247,0.08)';
+    mood === 'night' ? 'rgba(16,22,36,0.07)' : 'rgba(255,253,247,0.11)';
 
   octx.fillStyle = base;
-  octx.fillRect(0, 0, 64, 64);
+  octx.fillRect(0, 0, 96, 96);
 
   octx.fillStyle = weaveA;
-  for (let y = 0; y < 64; y += 8) {
-    octx.fillRect(0, y, 64, 1);
+  for (let y = 0; y < 96; y += 6) {
+    octx.fillRect(0, y, 96, 1);
   }
-  for (let x = 0; x < 64; x += 12) {
-    octx.fillRect(x, 0, 1, 64);
+  for (let x = 0; x < 96; x += 10) {
+    octx.fillRect(x, 0, 1, 96);
   }
+  // Subtle watercolor paper flecks
   octx.fillStyle = weaveB;
-  for (let i = 0; i < 40; i++) {
-    const px = (i * 29) % 64;
-    const py = (i * 17) % 64;
-    octx.fillRect(px, py, 2, 1);
+  for (let i = 0; i < 65; i++) {
+    const px = (i * 37) % 96;
+    const py = (i * 23) % 96;
+    octx.fillRect(px, py, 2 + (i % 2), 1 + (i % 2));
   }
 
   const pat = ctx.createPattern(off, 'repeat');
@@ -88,7 +112,7 @@ export function fillLinenBackdrop(
     ctx.fillRect(bounds.left, bounds.top, bounds.width, bounds.height);
   } else {
     ctx.fillStyle =
-      mood === 'night' ? '#2A3348' : mood === 'sunset' ? '#F3DFC8' : POK_PALETTE.linen;
+      mood === 'night' ? '#252E44' : mood === 'sunset' ? '#F2DBC0' : POK_PALETTE.linen;
     ctx.fillRect(bounds.left, bounds.top, bounds.width, bounds.height);
   }
 
@@ -98,22 +122,38 @@ export function fillLinenBackdrop(
     if (gradientCache.size > 32) gradientCache.clear();
     g = ctx.createLinearGradient(0, bounds.top, 0, bounds.top + bounds.height);
     if (mood === 'night') {
-      g.addColorStop(0, 'rgba(20, 28, 48, 0.35)');
-      g.addColorStop(0.6, 'rgba(42, 51, 72, 0.05)');
-      g.addColorStop(1, 'rgba(18, 22, 34, 0.42)');
+      g.addColorStop(0, 'rgba(18, 25, 45, 0.36)');
+      g.addColorStop(0.55, 'rgba(42, 51, 72, 0.04)');
+      g.addColorStop(1, 'rgba(16, 20, 32, 0.45)');
     } else if (mood === 'sunset') {
-      g.addColorStop(0, 'rgba(242, 193, 78, 0.16)');
-      g.addColorStop(0.55, 'rgba(224, 122, 95, 0.08)');
-      g.addColorStop(1, 'rgba(158, 110, 66, 0.14)');
+      g.addColorStop(0, 'rgba(242, 193, 78, 0.2)');
+      g.addColorStop(0.5, 'rgba(224, 122, 95, 0.09)');
+      g.addColorStop(1, 'rgba(154, 105, 62, 0.16)');
     } else {
-      g.addColorStop(0, 'rgba(255, 253, 245, 0.42)');
-      g.addColorStop(0.55, 'rgba(246, 239, 226, 0.02)');
-      g.addColorStop(1, 'rgba(198, 149, 94, 0.16)');
+      g.addColorStop(0, 'rgba(255, 253, 245, 0.46)');
+      g.addColorStop(0.55, 'rgba(245, 237, 224, 0.02)');
+      g.addColorStop(1, 'rgba(195, 144, 88, 0.16)');
     }
     gradientCache.set(gradKey, g);
   }
   ctx.fillStyle = g;
   ctx.fillRect(bounds.left, bounds.top, bounds.width, bounds.height);
+}
+
+export function drawContactShadow(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number,
+  alpha = 0.2
+): void {
+  ctx.save();
+  ctx.fillStyle = `rgba(52, 38, 28, ${alpha})`;
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, Math.max(4, rx), Math.max(2, ry), 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
 }
 
 export interface WoodPanelOpts {
@@ -122,11 +162,16 @@ export interface WoodPanelOpts {
   borderColor?: string;
   borderWidth?: number;
   shadowOffset?: number;
+  depth?: number;
   verticalGrain?: boolean;
   screws?: boolean;
   grainSeed?: number;
 }
 
+/**
+ * 2.5D handcrafted wooden panel with soft contact shadow, darker extruded front thickness lip,
+ * multi-stop gouache vertical gradient, organic grain lines, top bevel highlight, and zero clipping.
+ */
 export function drawWoodPanel(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -137,81 +182,98 @@ export function drawWoodPanel(
   opts?: WoodPanelOpts
 ): void {
   const fill = opts?.fill ?? POK_PALETTE.woodMid;
-  const grainColor = opts?.grainColor ?? 'rgba(118, 78, 44, 0.13)';
+  const grainColor = opts?.grainColor ?? 'rgba(104, 66, 34, 0.12)';
   const borderColor = opts?.borderColor ?? POK_PALETTE.ink;
-  const borderWidth = opts?.borderWidth ?? 2.8;
+  const borderWidth = opts?.borderWidth ?? 2.6;
   const shadowOffset = opts?.shadowOffset ?? 5;
+  const depth = opts?.depth ?? (shadowOffset > 0 ? Math.min(7, Math.max(2, Math.round(shadowOffset * 0.85))) : 0);
   const seed = opts?.grainSeed ?? 1;
 
   ctx.save();
+  // Ambient soft drop shadow
   if (shadowOffset > 0) {
-    ctx.fillStyle = 'rgba(60, 49, 43, 0.18)';
-    roundRectPath(ctx, x, y + shadowOffset, w, h, r);
+    ctx.fillStyle = 'rgba(54, 38, 26, 0.16)';
+    roundRectPath(ctx, x + 1, y + shadowOffset + depth * 0.65, w, h, r);
     ctx.fill();
   }
 
-  ctx.fillStyle = fill;
+  // Extruded 2.5D wooden front edge lip
+  if (depth > 0) {
+    ctx.fillStyle = adjustHex(fill, 0.78);
+    roundRectPath(ctx, x, y + depth, w, h, r);
+    ctx.fill();
+    ctx.strokeStyle = borderColor;
+    ctx.lineWidth = borderWidth;
+    roundRectPath(ctx, x, y + depth, w, h, r);
+    ctx.stroke();
+  }
+
+  // Multi-stop gouache top face gradient
+  if (w > 4 && h > 4 && fill.startsWith('#')) {
+    const faceG = ctx.createLinearGradient(x, y, x, y + h);
+    faceG.addColorStop(0, adjustHex(fill, 1.07));
+    faceG.addColorStop(0.55, fill);
+    faceG.addColorStop(1, adjustHex(fill, 0.92));
+    ctx.fillStyle = faceG;
+  } else {
+    ctx.fillStyle = fill;
+  }
   roundRectPath(ctx, x, y, w, h, r);
   ctx.fill();
 
-  // Gentle hand-drawn wood grain lines kept strictly inside panel margins (NO ctx.clip!)
+  // Hand-drawn organic wood grain lines strictly inside panel margins
   ctx.strokeStyle = grainColor;
-  ctx.lineWidth = 1.6;
+  ctx.lineWidth = 1.5;
   ctx.lineCap = 'round';
-  const padX = Math.min(r * 0.5 + 4, w * 0.12);
-  const padY = Math.min(r * 0.5 + 4, h * 0.12);
-  if (opts?.verticalGrain) {
-    const count = Math.max(2, Math.min(10, Math.floor(w / 28)));
-    for (let i = 1; i <= count; i++) {
-      const gx = x + padX + ((w - padX * 2) * i) / (count + 1);
-      const wave = Math.sin(i * 1.9 + seed) * Math.min(4, w * 0.04);
-      ctx.beginPath();
-      ctx.moveTo(gx, y + padY);
-      ctx.bezierCurveTo(
-        gx + wave,
-        y + h * 0.35,
-        gx - wave,
-        y + h * 0.65,
-        gx,
-        y + h - padY
-      );
-      ctx.stroke();
-    }
-  } else {
-    const count = Math.max(2, Math.min(9, Math.floor(h / 24)));
-    for (let i = 1; i <= count; i++) {
-      const gy = y + padY + ((h - padY * 2) * i) / (count + 1);
-      const wave = Math.sin(i * 2.1 + seed) * Math.min(4, h * 0.05);
-      ctx.beginPath();
-      ctx.moveTo(x + padX, gy);
-      ctx.bezierCurveTo(
-        x + w * 0.34,
-        gy + wave,
-        x + w * 0.66,
-        gy - wave,
-        x + w - padX,
-        gy
-      );
-      ctx.stroke();
+  const padX = Math.min(r * 0.55 + 4, w * 0.13);
+  const padY = Math.min(r * 0.55 + 4, h * 0.13);
+  if (w > 22 && h > 22) {
+    if (opts?.verticalGrain) {
+      const count = Math.max(2, Math.min(9, Math.floor(w / 28)));
+      for (let i = 1; i <= count; i++) {
+        const gx = x + padX + ((w - padX * 2) * i) / (count + 1);
+        const wave = Math.sin(i * 1.9 + seed) * Math.min(4, w * 0.045);
+        ctx.beginPath();
+        ctx.moveTo(gx, y + padY);
+        ctx.bezierCurveTo(
+          gx + wave,
+          y + h * 0.34,
+          gx - wave,
+          y + h * 0.68,
+          gx,
+          y + h - padY
+        );
+        ctx.stroke();
+      }
+    } else {
+      const count = Math.max(2, Math.min(8, Math.floor(h / 26)));
+      for (let i = 1; i <= count; i++) {
+        const gy = y + padY + ((h - padY * 2) * i) / (count + 1);
+        const wave = Math.sin(i * 2.1 + seed) * Math.min(4, h * 0.055);
+        ctx.beginPath();
+        ctx.moveTo(x + padX, gy);
+        ctx.bezierCurveTo(
+          x + w * 0.32,
+          gy + wave,
+          x + w * 0.68,
+          gy - wave,
+          x + w - padX,
+          gy
+        );
+        ctx.stroke();
+      }
     }
   }
 
-  // Soft top bevel highlight
-  ctx.fillStyle = 'rgba(255, 250, 238, 0.28)';
-  roundRectPath(ctx, x + 4, y + 3, Math.max(4, w - 8), Math.min(14, h * 0.2), Math.max(3, r - 4));
-  ctx.fill();
-
-  // Warm bottom inner shade
-  ctx.fillStyle = 'rgba(92, 58, 30, 0.14)';
-  roundRectPath(
-    ctx,
-    x + 4,
-    y + h - Math.min(12, h * 0.16),
-    Math.max(4, w - 8),
-    Math.min(10, h * 0.13),
-    Math.max(3, r - 4)
-  );
-  ctx.fill();
+  // Glossy top-edge chamfer highlight
+  if (w > 16 && h > 10) {
+    ctx.strokeStyle = 'rgba(255, 252, 244, 0.42)';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(x + Math.max(6, r * 0.75), y + 2.8);
+    ctx.lineTo(x + w - Math.max(6, r * 0.75), y + 2.8);
+    ctx.stroke();
+  }
 
   ctx.strokeStyle = borderColor;
   ctx.lineWidth = borderWidth;
@@ -225,6 +287,81 @@ export function drawWoodPanel(
     drawBrassScrew(ctx, x + inset, y + h - inset, 6);
     drawBrassScrew(ctx, x + w - inset, y + h - inset, 6);
   }
+  ctx.restore();
+}
+
+export function drawGlossySphere(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  r: number,
+  color: string,
+  material: 'glass' | 'steel' | 'rubber' | 'wood' = 'glass'
+): void {
+  ctx.save();
+  // Soft floor/board drop shadow
+  ctx.fillStyle = 'rgba(48, 34, 24, 0.22)';
+  ctx.beginPath();
+  ctx.ellipse(cx + r * 0.14, cy + r * 0.24, r * 0.96, r * 0.9, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const g = ctx.createRadialGradient(
+    cx - r * 0.34,
+    cy - r * 0.36,
+    r * 0.08,
+    cx,
+    cy,
+    r
+  );
+  if (material === 'steel') {
+    g.addColorStop(0, '#FFFFFF');
+    g.addColorStop(0.28, '#C9D3DC');
+    g.addColorStop(0.7, '#707F8C');
+    g.addColorStop(1, '#44505B');
+  } else if (material === 'glass') {
+    g.addColorStop(0, '#FFFDF9');
+    g.addColorStop(0.22, adjustHex(color, 1.24));
+    g.addColorStop(0.72, color);
+    g.addColorStop(1, adjustHex(color, 0.68));
+  } else {
+    g.addColorStop(0, adjustHex(color, 1.18));
+    g.addColorStop(0.55, color);
+    g.addColorStop(1, adjustHex(color, 0.78));
+  }
+
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Glass internal ribbon swirl
+  if (material === 'glass') {
+    ctx.strokeStyle = 'rgba(255, 253, 247, 0.5)';
+    ctx.lineWidth = Math.max(2, r * 0.22);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(cx + r * 0.06, cy + r * 0.08, r * 0.52, -0.5, 1.65);
+    ctx.stroke();
+  }
+
+  // Rim bounce light at bottom-right
+  ctx.strokeStyle = 'rgba(255, 252, 240, 0.32)';
+  ctx.lineWidth = Math.max(1.4, r * 0.1);
+  ctx.beginPath();
+  ctx.arc(cx, cy, r * 0.82, 0.35 * Math.PI, 0.85 * Math.PI);
+  ctx.stroke();
+
+  // Crisp specular glint top-left
+  ctx.fillStyle = material === 'rubber' ? 'rgba(255,253,247,0.45)' : 'rgba(255,255,255,0.88)';
+  ctx.beginPath();
+  ctx.ellipse(cx - r * 0.32, cy - r * 0.34, r * 0.28, r * 0.18, -0.65, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = POK_PALETTE.ink;
+  ctx.lineWidth = Math.max(2, r * 0.15);
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.stroke();
   ctx.restore();
 }
 
@@ -244,90 +381,110 @@ export function drawWoodBlockShape(
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   ctx.strokeStyle = POK_PALETTE.ink;
-  ctx.lineWidth = 2.8;
+  ctx.lineWidth = 2.6;
 
   if (shape === 'circle') {
-    const rad = Math.min(w, h) * 0.5;
-    ctx.fillStyle = fill;
-    ctx.beginPath();
-    ctx.arc(0, 0, rad, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(255,253,245,0.28)';
-    ctx.beginPath();
-    ctx.arc(-rad * 0.2, -rad * 0.25, rad * 0.42, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(0, 0, rad, 0, Math.PI * 2);
-    ctx.stroke();
+    drawGlossySphere(ctx, 0, 0, Math.min(w, h) * 0.5, fill, 'rubber');
   } else if (shape === 'triangle') {
-    ctx.fillStyle = fill;
+    // Matches Matter.Bodies.fromVertices exact centroid-centered triangle (0,-h*0.67) to (±w/2, h*0.33)
+    const topY = -h * 0.667;
+    const botY = h * 0.333;
+    const g = ctx.createLinearGradient(0, topY, 0, botY);
+    g.addColorStop(0, adjustHex(fill, 1.1));
+    g.addColorStop(1, adjustHex(fill, 0.86));
+    ctx.fillStyle = g;
     ctx.beginPath();
-    ctx.moveTo(0, -h * 0.5);
-    ctx.lineTo(w * 0.5, h * 0.5);
-    ctx.lineTo(-w * 0.5, h * 0.5);
+    ctx.moveTo(0, topY);
+    ctx.lineTo(w * 0.5, botY);
+    ctx.lineTo(-w * 0.5, botY);
     ctx.closePath();
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255,253,245,0.35)';
+
+    // Inner wood chamfer highlight
+    ctx.strokeStyle = 'rgba(255,252,244,0.42)';
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.moveTo(-w * 0.34, h * 0.38);
-    ctx.lineTo(0, -h * 0.34);
+    ctx.moveTo(-w * 0.32, botY - 8);
+    ctx.lineTo(0, topY + 12);
     ctx.stroke();
+
     ctx.strokeStyle = POK_PALETTE.ink;
-    ctx.lineWidth = 2.8;
+    ctx.lineWidth = 2.6;
     ctx.beginPath();
-    ctx.moveTo(0, -h * 0.5);
-    ctx.lineTo(w * 0.5, h * 0.5);
-    ctx.lineTo(-w * 0.5, h * 0.5);
+    ctx.moveTo(0, topY);
+    ctx.lineTo(w * 0.5, botY);
+    ctx.lineTo(-w * 0.5, botY);
     ctx.closePath();
     ctx.stroke();
   } else if (shape === 'arch') {
+    // Fits exact w x h bounding box matching the compound Matter.js arch body!
     const hw = w * 0.5;
     const hh = h * 0.5;
-    ctx.fillStyle = fill;
+    const innerW = w * 0.44;
+    const topBarH = h * 0.34;
+    const g = ctx.createLinearGradient(0, -hh, 0, hh);
+    g.addColorStop(0, adjustHex(fill, 1.09));
+    g.addColorStop(1, adjustHex(fill, 0.86));
+    ctx.fillStyle = g;
     ctx.beginPath();
     ctx.moveTo(-hw, hh);
-    ctx.lineTo(-hw, -hh * 0.05);
-    ctx.arc(0, -hh * 0.05, hw, Math.PI, 0, false);
+    ctx.lineTo(-hw, -hh + 10);
+    ctx.quadraticCurveTo(-hw, -hh, -hw + 10, -hh);
+    ctx.lineTo(hw - 10, -hh);
+    ctx.quadraticCurveTo(hw, -hh, hw, -hh + 10);
     ctx.lineTo(hw, hh);
-    ctx.lineTo(hw * 0.42, hh);
-    ctx.lineTo(hw * 0.42, hh * 0.08);
-    ctx.arc(0, hh * 0.08, hw * 0.42, 0, Math.PI, true);
-    ctx.lineTo(-hw * 0.42, hh);
+    ctx.lineTo(innerW * 0.5, hh);
+    ctx.lineTo(innerW * 0.5, -hh + topBarH + 8);
+    ctx.quadraticCurveTo(0, -hh + topBarH - 6, -innerW * 0.5, -hh + topBarH + 8);
+    ctx.lineTo(-innerW * 0.5, hh);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,252,244,0.38)';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(-hw + 12, -hh + 4);
+    ctx.lineTo(hw - 12, -hh + 4);
+    ctx.stroke();
   } else {
-    drawWoodPanel(ctx, -w * 0.5, -h * 0.5, w, h, shape === 'pillar' ? Math.min(w, h) * 0.35 : 9, {
-      fill,
-      shadowOffset: 0,
-      borderWidth: 2.8,
-      verticalGrain: h > w,
-    });
+    drawWoodPanel(
+      ctx,
+      -w * 0.5,
+      -h * 0.5,
+      w,
+      h,
+      shape === 'pillar' ? Math.min(w, h) * 0.28 : 9,
+      {
+        fill,
+        shadowOffset: 0,
+        depth: 0,
+        borderWidth: 2.6,
+        verticalGrain: h > w,
+      }
+    );
   }
   ctx.restore();
 }
 
 export function drawBrassScrew(ctx: CanvasRenderingContext2D, x: number, y: number, r = 6): void {
   ctx.save();
-  ctx.fillStyle = POK_PALETTE.brass;
+  const g = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r);
+  g.addColorStop(0, '#FBE29D');
+  g.addColorStop(0.55, POK_PALETTE.brass);
+  g.addColorStop(1, POK_PALETTE.brassDark);
+  ctx.fillStyle = g;
   ctx.strokeStyle = POK_PALETTE.ink;
-  ctx.lineWidth = 1.8;
+  ctx.lineWidth = 1.7;
   ctx.beginPath();
   ctx.arc(x, y, r, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
-  ctx.fillStyle = 'rgba(255,252,235,0.45)';
-  ctx.beginPath();
-  ctx.arc(x - r * 0.28, y - r * 0.28, r * 0.3, 0, Math.PI * 2);
-  ctx.fill();
-
   ctx.strokeStyle = POK_PALETTE.walnutDeep;
   ctx.lineWidth = 1.6;
   ctx.beginPath();
-  ctx.moveTo(x - r * 0.52, y - r * 0.3);
-  ctx.lineTo(x + r * 0.52, y + r * 0.3);
+  ctx.moveTo(x - r * 0.52, y - r * 0.28);
+  ctx.lineTo(x + r * 0.52, y + r * 0.28);
   ctx.stroke();
   ctx.restore();
 }
@@ -340,26 +497,37 @@ export function drawFeltPatch(
   h: number,
   r: number,
   fill: string,
-  stitchColor = 'rgba(60, 49, 43, 0.28)'
+  stitchColor = 'rgba(60, 49, 43, 0.25)'
 ): void {
   ctx.save();
-  ctx.fillStyle = 'rgba(60, 49, 43, 0.14)';
+  // Recessed soft shadow beneath felt pad
+  ctx.fillStyle = 'rgba(60, 49, 43, 0.12)';
   roundRectPath(ctx, x, y + 3, w, h, r);
   ctx.fill();
 
-  ctx.fillStyle = fill;
+  const g = ctx.createLinearGradient(x, y, x, y + h);
+  g.addColorStop(0, adjustHex(fill, 1.03));
+  g.addColorStop(1, adjustHex(fill, 0.95));
+  ctx.fillStyle = g;
   roundRectPath(ctx, x, y, w, h, r);
   ctx.fill();
 
   ctx.strokeStyle = POK_PALETTE.ink;
-  ctx.lineWidth = 2.6;
+  ctx.lineWidth = 2.4;
   roundRectPath(ctx, x, y, w, h, r);
   ctx.stroke();
 
   ctx.strokeStyle = stitchColor;
-  ctx.lineWidth = 1.8;
+  ctx.lineWidth = 1.7;
   ctx.setLineDash([5, 5]);
-  roundRectPath(ctx, x + 6, y + 6, Math.max(4, w - 12), Math.max(4, h - 12), Math.max(3, r - 5));
+  roundRectPath(
+    ctx,
+    x + 6,
+    y + 6,
+    Math.max(4, w - 12),
+    Math.max(4, h - 12),
+    Math.max(3, r - 5)
+  );
   ctx.stroke();
   ctx.restore();
 }
@@ -393,185 +561,265 @@ export function drawMontessoriCharacter(
   ctx.translate(cx, cy);
   ctx.scale(s * facing, s);
   ctx.strokeStyle = INK;
-  ctx.lineWidth = 3.2;
+  ctx.lineWidth = 3;
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
 
+  // Soft floor contact shadow
+  ctx.fillStyle = 'rgba(54, 38, 26, 0.16)';
+  ctx.beginPath();
+  ctx.ellipse(0, 56, 36, 10, 0, 0, Math.PI * 2);
+  ctx.fill();
+
   const cheekPuff = chew > 0 ? Math.abs(Math.sin(chew * 12)) * 5 : 0;
+  const armWave = Math.sin(t * 3.4) * 0.16 + mouthOpen * 0.45;
 
   if (kind === 'bibo') {
-    // Gentle wooden dinosaur friend with warm sage & cream belly
-    ctx.fillStyle = POK_PALETTE.sageDark;
+    const tailG = ctx.createLinearGradient(-56, -4, -14, 34);
+    tailG.addColorStop(0, POK_PALETTE.sageDark);
+    tailG.addColorStop(1, POK_PALETTE.sage);
+    ctx.fillStyle = tailG;
     ctx.beginPath();
-    ctx.moveTo(-22, 18);
-    ctx.quadraticCurveTo(-56, 12, -58, -6);
-    ctx.quadraticCurveTo(-40, 32, -12, 34);
+    ctx.moveTo(-20, 18);
+    ctx.quadraticCurveTo(-56, 12, -58, -8);
+    ctx.quadraticCurveTo(-40, 34, -10, 36);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
-    // Soft back crests
-    ctx.fillStyle = POK_PALETTE.ochre;
-    for (const [bx, by] of [[-12, -46], [-26, -34], [-34, -14]]) {
+    // Soft ochre back crests
+    for (const [bx, by] of [[-12, -46], [-27, -33], [-36, -13]]) {
+      ctx.fillStyle = POK_PALETTE.ochre;
       ctx.beginPath();
-      ctx.arc(bx, by, 7, 0, Math.PI * 2);
+      ctx.arc(bx, by, 7.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     }
 
-    // Body
-    ctx.fillStyle = POK_PALETTE.sage;
-    ctx.beginPath();
-    ctx.ellipse(-2, 24, 30, 30, -0.05, 0, Math.PI * 2);
+    // Little feet
+    ctx.fillStyle = POK_PALETTE.sageDark;
+    roundRectPath(ctx, -20, 42, 18, 14, 7);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = '#E8F2EC';
-    ctx.beginPath();
-    ctx.ellipse(8, 28, 16, 20, 0.08, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Head
-    ctx.fillStyle = POK_PALETTE.sage;
-    ctx.beginPath();
-    ctx.ellipse(6, -16, 36 + cheekPuff * 0.4, 29, 0, 0, Math.PI * 2);
+    roundRectPath(ctx, 8, 42, 18, 14, 7);
     ctx.fill();
     ctx.stroke();
 
-    // Eye
+    // Gouache shaded body
+    const bodyG = ctx.createRadialGradient(-10, 10, 6, 0, 24, 38);
+    bodyG.addColorStop(0, '#9AD0B4');
+    bodyG.addColorStop(0.65, POK_PALETTE.sage);
+    bodyG.addColorStop(1, POK_PALETTE.sageDark);
+    ctx.fillStyle = bodyG;
+    ctx.beginPath();
+    ctx.ellipse(-2, 24, 31, 30, -0.05, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#ECF5EE';
+    ctx.beginPath();
+    ctx.ellipse(9, 28, 16, 20, 0.08, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Waving tiny hand
+    ctx.save();
+    ctx.translate(22, 18);
+    ctx.rotate(-0.4 - armWave);
+    ctx.fillStyle = POK_PALETTE.sage;
+    ctx.beginPath();
+    ctx.ellipse(10, 0, 12, 7.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // Gouache shaded head
+    const headG = ctx.createRadialGradient(-6, -32, 6, 6, -16, 42);
+    headG.addColorStop(0, '#A6D7BE');
+    headG.addColorStop(0.65, POK_PALETTE.sage);
+    headG.addColorStop(1, POK_PALETTE.sageDark);
+    ctx.fillStyle = headG;
+    ctx.beginPath();
+    ctx.ellipse(6, -16, 37 + cheekPuff * 0.4, 30, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
     if (blink || happy) {
       ctx.beginPath();
-      ctx.arc(14, -22, 6, Math.PI * 1.15, Math.PI * 1.85);
+      ctx.arc(14, -22, 6.2, Math.PI * 1.15, Math.PI * 1.85);
       ctx.stroke();
     } else {
       ctx.fillStyle = INK;
       ctx.beginPath();
-      ctx.arc(14, -22, 5, 0, Math.PI * 2);
+      ctx.arc(14, -22, 5.4, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#FFFDF7';
       ctx.beginPath();
-      ctx.arc(15.6, -23.6, 1.8, 0, Math.PI * 2);
+      ctx.arc(15.8, -23.8, 2, 0, Math.PI * 2);
+      ctx.arc(12.2, -20.2, 1, 0, Math.PI * 2);
       ctx.fill();
     }
-    // Rosy cheek
-    ctx.fillStyle = 'rgba(224,122,95,0.42)';
+    ctx.fillStyle = 'rgba(220,117,88,0.44)';
     ctx.beginPath();
-    ctx.ellipse(0 - cheekPuff * 0.2, -10, 7 + cheekPuff * 0.5, 4.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(-1 - cheekPuff * 0.2, -10, 7.5 + cheekPuff * 0.5, 4.8, 0, 0, Math.PI * 2);
     ctx.fill();
     drawMouth(ctx, 20, -6, mouthOpen, chew, 11);
   } else if (kind === 'bear') {
-    // Round wooden bear buddy
-    ctx.fillStyle = '#A67247';
+    const furG = ctx.createRadialGradient(-12, -30, 8, 0, -14, 48);
+    furG.addColorStop(0, '#D4A578');
+    furG.addColorStop(0.65, '#B27C50');
+    furG.addColorStop(1, '#8A5A35');
+
+    ctx.fillStyle = '#99643C';
     ctx.beginPath();
-    ctx.arc(-28, -40, 13, 0, Math.PI * 2);
-    ctx.arc(28, -40, 13, 0, Math.PI * 2);
+    ctx.arc(-28, -40, 14, 0, Math.PI * 2);
+    ctx.arc(28, -40, 14, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = '#DFBA94';
+    ctx.fillStyle = '#E6C29D';
     ctx.beginPath();
-    ctx.arc(-28, -40, 6.5, 0, Math.PI * 2);
-    ctx.arc(28, -40, 6.5, 0, Math.PI * 2);
+    ctx.arc(-28, -40, 7, 0, Math.PI * 2);
+    ctx.arc(28, -40, 7, 0, Math.PI * 2);
     ctx.fill();
 
-    // Shoulders
-    ctx.fillStyle = '#A67247';
+    // Little arms
+    for (const dir of [-1, 1]) {
+      ctx.save();
+      ctx.translate(dir * 28, 18);
+      ctx.rotate(dir * (-0.35 - armWave));
+      ctx.fillStyle = '#A67247';
+      ctx.beginPath();
+      ctx.ellipse(dir * 10, 0, 12, 8.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    ctx.fillStyle = furG;
     ctx.beginPath();
-    ctx.ellipse(0, 28, 34, 26, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 28, 34, 27, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = POK_PALETTE.feltCream;
-    roundRectPath(ctx, -20, 10, 40, 38, 12);
+    roundRectPath(ctx, -20, 10, 40, 40, 14);
     ctx.fill();
     ctx.stroke();
 
-    // Head
-    ctx.fillStyle = '#B88459';
+    ctx.fillStyle = furG;
     ctx.beginPath();
     ctx.ellipse(0, -14, 38 + cheekPuff * 0.5, 33, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    // Muzzle
-    ctx.fillStyle = '#F2DCC0';
+    ctx.fillStyle = '#F4DFC4';
     ctx.beginPath();
-    ctx.ellipse(0, -2, 18, 13, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, -2, 19, 13.5, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Eyes
     drawPairEyes(ctx, -14, 14, -20, blink, happy);
-    // Nose
     ctx.fillStyle = INK;
     ctx.beginPath();
-    ctx.ellipse(0, -7, 6, 4.2, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, -7, 6.2, 4.4, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = 'rgba(217,114,120,0.38)';
+    ctx.fillStyle = 'rgba(255,253,247,0.45)';
     ctx.beginPath();
-    ctx.ellipse(-22, -6, 6.5 + cheekPuff * 0.4, 4, 0, 0, Math.PI * 2);
-    ctx.ellipse(22, -6, 6.5 + cheekPuff * 0.4, 4, 0, 0, Math.PI * 2);
+    ctx.ellipse(-2, -8.5, 2.2, 1.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(217,114,120,0.4)';
+    ctx.beginPath();
+    ctx.ellipse(-22, -6, 6.8 + cheekPuff * 0.4, 4.2, 0, 0, Math.PI * 2);
+    ctx.ellipse(22, -6, 6.8 + cheekPuff * 0.4, 4.2, 0, 0, Math.PI * 2);
     ctx.fill();
     drawMouth(ctx, 0, 4, mouthOpen, chew, 10);
   } else if (kind === 'cat') {
-    // Cozy orange calico cat
+    const catG = ctx.createRadialGradient(-10, -28, 6, 0, -14, 44);
+    catG.addColorStop(0, '#F5C49E');
+    catG.addColorStop(0.65, '#E49B6B');
+    catG.addColorStop(1, '#C5764A');
+
     ctx.fillStyle = POK_PALETTE.terracotta;
     ctx.beginPath();
     ctx.moveTo(-28, -28);
-    ctx.lineTo(-33, -55);
+    ctx.lineTo(-34, -56);
     ctx.lineTo(-8, -42);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
     ctx.beginPath();
     ctx.moveTo(28, -28);
-    ctx.lineTo(33, -55);
+    ctx.lineTo(34, -56);
     ctx.lineTo(8, -42);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
-    // Body + slate scarf
-    ctx.fillStyle = '#E8A87C';
+    // Inner pink ears
+    ctx.fillStyle = POK_PALETTE.feltRose;
     ctx.beginPath();
-    ctx.ellipse(0, 28, 30, 26, 0, 0, Math.PI * 2);
+    ctx.moveTo(-26, -34);
+    ctx.lineTo(-29, -49);
+    ctx.lineTo(-14, -40);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(26, -34);
+    ctx.lineTo(29, -49);
+    ctx.lineTo(14, -40);
+    ctx.closePath();
+    ctx.fill();
+
+    // Little paws
+    for (const dir of [-1, 1]) {
+      ctx.save();
+      ctx.translate(dir * 26, 20);
+      ctx.rotate(dir * (-0.3 - armWave));
+      ctx.fillStyle = '#E49B6B';
+      ctx.beginPath();
+      ctx.ellipse(dir * 9, 0, 11, 7.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    ctx.fillStyle = catG;
+    ctx.beginPath();
+    ctx.ellipse(0, 28, 30, 27, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = POK_PALETTE.slateBlue;
-    roundRectPath(ctx, -20, 8, 40, 12, 6);
+    roundRectPath(ctx, -22, 8, 44, 13, 6.5);
     ctx.fill();
     ctx.stroke();
 
-    // Head
-    ctx.fillStyle = '#E8A87C';
+    ctx.fillStyle = catG;
     ctx.beginPath();
     ctx.ellipse(0, -14, 36 + cheekPuff * 0.5, 31, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
     drawPairEyes(ctx, -14, 14, -20, blink, happy);
-    // Whiskers
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(-22, -7);
-    ctx.lineTo(-40, -10);
+    ctx.lineTo(-42, -10);
     ctx.moveTo(-22, -2);
-    ctx.lineTo(-38, 1);
+    ctx.lineTo(-39, 2);
     ctx.moveTo(22, -7);
-    ctx.lineTo(40, -10);
+    ctx.lineTo(42, -10);
     ctx.moveTo(22, -2);
-    ctx.lineTo(38, 1);
+    ctx.lineTo(39, 2);
     ctx.stroke();
-    ctx.lineWidth = 3.2;
+    ctx.lineWidth = 3;
 
     ctx.fillStyle = POK_PALETTE.rose;
     ctx.beginPath();
-    ctx.arc(0, -8, 4.5, 0, Math.PI * 2);
+    ctx.arc(0, -8, 4.6, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = 'rgba(217,114,120,0.34)';
+    ctx.fillStyle = 'rgba(217,114,120,0.36)';
     ctx.beginPath();
-    ctx.ellipse(-20, -6, 6 + cheekPuff * 0.4, 4, 0, 0, Math.PI * 2);
-    ctx.ellipse(20, -6, 6 + cheekPuff * 0.4, 4, 0, 0, Math.PI * 2);
+    ctx.ellipse(-20, -6, 6.2 + cheekPuff * 0.4, 4, 0, 0, Math.PI * 2);
+    ctx.ellipse(20, -6, 6.2 + cheekPuff * 0.4, 4, 0, 0, Math.PI * 2);
     ctx.fill();
     drawMouth(ctx, 0, 2, mouthOpen, chew, 9);
   } else {
-    // Little wooden peg child figure
     ctx.fillStyle = POK_PALETTE.slateBlue;
     ctx.beginPath();
     ctx.ellipse(0, 28, 28, 26, 0, 0, Math.PI * 2);
@@ -614,14 +862,22 @@ function drawPairEyes(
   }
   ctx.fillStyle = INK;
   ctx.beginPath();
-  ctx.arc(lx, y, 4.6, 0, Math.PI * 2);
-  ctx.arc(rx, y, 4.6, 0, Math.PI * 2);
+  ctx.arc(lx, y, 4.9, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(rx, y, 4.9, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = '#FFFDF7';
-  ctx.beginPath();
-  ctx.arc(lx + 1.5, y - 1.5, 1.6, 0, Math.PI * 2);
-  ctx.arc(rx + 1.5, y - 1.5, 1.6, 0, Math.PI * 2);
-  ctx.fill();
+  for (const [ex, ey, er] of [
+    [lx + 1.6, y - 1.6, 1.8],
+    [rx + 1.6, y - 1.6, 1.8],
+    [lx - 1.3, y + 1.4, 0.9],
+    [rx - 1.3, y + 1.4, 0.9],
+  ]) {
+    ctx.beginPath();
+    ctx.arc(ex, ey, er, 0, Math.PI * 2);
+    ctx.fill();
+  }
 }
 
 function drawMouth(
@@ -633,14 +889,14 @@ function drawMouth(
   width: number
 ): void {
   if (mouthOpen > 0.12) {
-    ctx.fillStyle = '#8F3F43';
+    ctx.fillStyle = '#82343A';
     ctx.beginPath();
-    ctx.ellipse(cx, cy + 2, width * (0.55 + mouthOpen * 0.35), 4 + mouthOpen * 12, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, cy + 2, width * (0.58 + mouthOpen * 0.35), 4 + mouthOpen * 12, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = '#E88B8F';
     ctx.beginPath();
-    ctx.ellipse(cx, cy + 5 + mouthOpen * 6, width * 0.35, 3 + mouthOpen * 3, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, cy + 5 + mouthOpen * 6, width * 0.36, 3 + mouthOpen * 3, 0, 0, Math.PI * 2);
     ctx.fill();
   } else if (chew > 0) {
     const wob = Math.sin(chew * 14) * 3;
@@ -653,6 +909,371 @@ function drawMouth(
     ctx.arc(cx, cy - 2, width * 0.72, 0.15 * Math.PI, 0.85 * Math.PI);
     ctx.stroke();
   }
+}
+
+/**
+ * Distinct 2.5D illustrated wooden-toy foods for Cozy Kitchen (both whole & chopped/cracked states).
+ */
+export function drawDetailedFood(
+  ctx: CanvasRenderingContext2D,
+  id: IngredientId,
+  cx: number,
+  cy: number,
+  scale = 1,
+  cuts = 0
+): void {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(scale, scale);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.4;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+
+  // Soft contact shadow
+  ctx.fillStyle = 'rgba(54, 38, 26, 0.16)';
+  ctx.beginPath();
+  ctx.ellipse(0, 18, cuts > 0 ? 34 : 24, 7, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  if (cuts > 0) {
+    if (id === 'egg') {
+      // Fried sunny-side-up egg!
+      ctx.fillStyle = '#FFFDF7';
+      ctx.beginPath();
+      ctx.moveTo(-28, 2);
+      ctx.bezierCurveTo(-30, -18, -8, -22, 6, -16);
+      ctx.bezierCurveTo(26, -18, 34, 4, 22, 16);
+      ctx.bezierCurveTo(6, 26, -24, 22, -28, 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      drawGlossySphere(ctx, 2, 0, 11.5, '#F4B63A', 'rubber');
+      ctx.restore();
+      return;
+    }
+    const count = Math.min(3, cuts + 1);
+    for (let i = 0; i < count; i++) {
+      const px = (i - (count - 1) * 0.5) * 28;
+      if (id === 'carrot') {
+        ctx.fillStyle = '#E67A47';
+        ctx.beginPath();
+        ctx.ellipse(px, 2, 13, 12, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#F7B079';
+        ctx.beginPath();
+        ctx.ellipse(px, 1, 7, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (id === 'tomato') {
+        ctx.fillStyle = '#DC554D';
+        ctx.beginPath();
+        ctx.ellipse(px, 2, 14, 12, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#F3948B';
+        ctx.beginPath();
+        ctx.arc(px - 4, 0, 4, 0, Math.PI * 2);
+        ctx.arc(px + 4, 3, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#FCE69B';
+        ctx.beginPath();
+        ctx.arc(px - 4, 0, 1.3, 0, Math.PI * 2);
+        ctx.arc(px + 4, 3, 1.3, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (id === 'avocado') {
+        ctx.fillStyle = '#537E5D';
+        ctx.beginPath();
+        ctx.arc(px, 4, 14, Math.PI, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#C9DC95';
+        ctx.beginPath();
+        ctx.arc(px, 4, 10, Math.PI, 0);
+        ctx.closePath();
+        ctx.fill();
+      } else if (id === 'fish') {
+        ctx.fillStyle = '#E39A8B';
+        roundRectPath(ctx, px - 12, -10, 24, 22, 8);
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,253,247,0.65)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(px - 8, -2);
+        ctx.lineTo(px + 8, -2);
+        ctx.moveTo(px - 8, 5);
+        ctx.lineTo(px + 8, 5);
+        ctx.stroke();
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.4;
+      } else if (id === 'banana') {
+        ctx.fillStyle = '#EFC851';
+        ctx.beginPath();
+        ctx.ellipse(px, 2, 13, 12, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#FAF0CB';
+        ctx.beginPath();
+        ctx.ellipse(px, 1, 9.5, 8.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (id === 'berry') {
+        ctx.fillStyle = '#DC5B6D';
+        ctx.beginPath();
+        ctx.ellipse(px, 2, 12, 14, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#F7BCC4';
+        ctx.beginPath();
+        ctx.ellipse(px, 3, 6, 8, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = '#FFFDF7';
+        ctx.beginPath();
+        ctx.ellipse(px, 2, 12, 9, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+    return;
+  }
+
+  // Whole foods with 2.5D shading & distinct silhouettes
+  switch (id) {
+    case 'carrot': {
+      // Leafy green stems
+      ctx.fillStyle = POK_PALETTE.sageDark;
+      ctx.beginPath();
+      ctx.ellipse(22, -16, 12, 5, -0.5, 0, Math.PI * 2);
+      ctx.ellipse(26, -8, 12, 5, 0.15, 0, Math.PI * 2);
+      ctx.ellipse(16, -21, 10, 4.5, -1.05, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      const g = ctx.createLinearGradient(-22, 16, 20, -14);
+      g.addColorStop(0, '#D46134');
+      g.addColorStop(0.55, '#EC834B');
+      g.addColorStop(1, '#F6A970');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(-26, 16);
+      ctx.quadraticCurveTo(8, -22, 22, -10);
+      ctx.quadraticCurveTo(28, 6, -26, 16);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Carrot horizontal ridges
+      ctx.strokeStyle = 'rgba(130, 56, 24, 0.42)';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(-6, 4);
+      ctx.lineTo(-1, 10);
+      ctx.moveTo(4, -5);
+      ctx.lineTo(10, 2);
+      ctx.stroke();
+      break;
+    }
+    case 'tomato': {
+      drawGlossySphere(ctx, 0, 2, 20, '#DC554D', 'rubber');
+      // 5-point green calyx star
+      ctx.fillStyle = POK_PALETTE.sageDark;
+      ctx.beginPath();
+      for (let i = 0; i < 5; i++) {
+        const a = (Math.PI * 2 * i) / 5 - Math.PI / 2;
+        ctx.lineTo(Math.cos(a) * 11, -14 + Math.sin(a) * 5);
+        const b = a + Math.PI / 5;
+        ctx.lineTo(Math.cos(b) * 4, -14 + Math.sin(b) * 2.5);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      break;
+    }
+    case 'avocado': {
+      ctx.fillStyle = '#4B7254';
+      ctx.beginPath();
+      ctx.moveTo(0, -24);
+      ctx.bezierCurveTo(20, -20, 24, 18, 0, 22);
+      ctx.bezierCurveTo(-24, 18, -20, -20, 0, -24);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#C8DC8F';
+      ctx.beginPath();
+      ctx.moveTo(0, -18);
+      ctx.bezierCurveTo(15, -14, 18, 14, 0, 17);
+      ctx.bezierCurveTo(-18, 14, -15, -14, 0, -18);
+      ctx.closePath();
+      ctx.fill();
+      drawGlossySphere(ctx, 0, 6, 9, '#8D5B34', 'wood');
+      break;
+    }
+    case 'egg': {
+      const g = ctx.createRadialGradient(-5, -8, 3, 0, 0, 24);
+      g.addColorStop(0, '#FFFDF7');
+      g.addColorStop(0.65, '#F4E4C4');
+      g.addColorStop(1, '#DBC39A');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(0, -21);
+      ctx.bezierCurveTo(16, -20, 19, 10, 0, 19);
+      ctx.bezierCurveTo(-19, 10, -16, -20, 0, -21);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.6)';
+      ctx.beginPath();
+      ctx.ellipse(-6, -8, 4.5, 2.5, -0.5, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+    case 'rice': {
+      // Fluffy rice mound with sesame seeds inside a cobalt-rimmed ceramic bowl
+      ctx.fillStyle = '#FFFDF7';
+      ctx.beginPath();
+      ctx.ellipse(0, -2, 22, 13, 0, Math.PI, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Sesame seeds
+      ctx.fillStyle = POK_PALETTE.walnutDeep;
+      for (const [sx, sy] of [[-8, -6], [2, -9], [10, -4], [-2, -2]]) {
+        ctx.beginPath();
+        ctx.arc(sx, sy, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Small wooden chopsticks leaning on top
+      ctx.strokeStyle = POK_PALETTE.walnut;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-14, -4);
+      ctx.lineTo(22, -16);
+      ctx.stroke();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.4;
+      // Ceramic bowl
+      const bg = ctx.createLinearGradient(0, -2, 0, 19);
+      bg.addColorStop(0, POK_PALETTE.slateBlue);
+      bg.addColorStop(1, POK_PALETTE.slateBlueDark);
+      ctx.fillStyle = bg;
+      ctx.beginPath();
+      ctx.arc(0, -2, 22, 0, Math.PI, false);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = '#FFFDF7';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-18, 5);
+      ctx.lineTo(18, 5);
+      ctx.stroke();
+      break;
+    }
+    case 'fish': {
+      // Tail fin
+      ctx.fillStyle = '#5386B0';
+      ctx.beginPath();
+      ctx.moveTo(18, 0);
+      ctx.lineTo(32, -13);
+      ctx.lineTo(30, 0);
+      ctx.lineTo(32, 13);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Dorsal fin
+      ctx.beginPath();
+      ctx.moveTo(-6, -12);
+      ctx.quadraticCurveTo(4, -22, 12, -10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Silver-blue shaded body
+      const fg = ctx.createLinearGradient(0, -14, 0, 14);
+      fg.addColorStop(0, '#5E93BE');
+      fg.addColorStop(0.55, '#8EBAD9');
+      fg.addColorStop(1, '#E7F1F7');
+      ctx.fillStyle = fg;
+      ctx.beginPath();
+      ctx.ellipse(-2, 0, 24, 14, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // Gill curve & scales
+      ctx.strokeStyle = 'rgba(60,49,43,0.45)';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(-8, 0, 7, -0.7, 0.7);
+      ctx.stroke();
+      ctx.fillStyle = INK;
+      ctx.beginPath();
+      ctx.arc(-15, -3, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath();
+      ctx.arc(-14.2, -4, 1, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+    case 'banana': {
+      const bg = ctx.createLinearGradient(-22, -10, 22, 18);
+      bg.addColorStop(0, '#FCE07A');
+      bg.addColorStop(0.55, '#F2C14E');
+      bg.addColorStop(1, '#DDA232');
+      ctx.fillStyle = bg;
+      ctx.beginPath();
+      ctx.moveTo(-26, -12);
+      ctx.quadraticCurveTo(-2, 28, 27, -6);
+      ctx.quadraticCurveTo(22, 2, 10, 4);
+      ctx.quadraticCurveTo(-6, 5, -18, -14);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Subtle curved inner highlight ridge
+      ctx.strokeStyle = '#FFF0AF';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-18, -6);
+      ctx.quadraticCurveTo(-1, 14, 19, -2);
+      ctx.stroke();
+      // Brown stem tip
+      ctx.fillStyle = POK_PALETTE.walnutDeep;
+      ctx.fillRect(-29, -15, 7, 6);
+      ctx.fillRect(24, -9, 5, 5);
+      break;
+    }
+    case 'berry': {
+      const sg = ctx.createRadialGradient(-6, -6, 3, 0, 2, 24);
+      sg.addColorStop(0, '#F08390');
+      sg.addColorStop(0.55, '#D84E61');
+      sg.addColorStop(1, '#A53445');
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.moveTo(0, 20);
+      ctx.bezierCurveTo(-22, 8, -22, -16, 0, -14);
+      ctx.bezierCurveTo(22, -16, 22, 8, 0, 20);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Tiny golden seeds
+      ctx.fillStyle = '#F8DF8A';
+      for (const [sx, sy] of [[-7, -2], [0, 3], [7, -2], [-4, 9], [4, 9]]) {
+        ctx.beginPath();
+        ctx.ellipse(sx, sy, 1.6, 2.3, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Leafy green cap
+      ctx.fillStyle = POK_PALETTE.sageDark;
+      ctx.beginPath();
+      ctx.ellipse(-7, -14, 7, 4, -0.35, 0, Math.PI * 2);
+      ctx.ellipse(7, -14, 7, 4, 0.35, 0, Math.PI * 2);
+      ctx.ellipse(0, -16, 5, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      break;
+    }
+  }
+  ctx.restore();
 }
 
 /**
@@ -672,7 +1293,7 @@ export function drawVocabIllustration(
   ctx.translate(cx, cy + bob);
   ctx.scale(s, s);
   ctx.strokeStyle = INK;
-  ctx.lineWidth = 3;
+  ctx.lineWidth = 2.8;
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
 
@@ -699,27 +1320,30 @@ export function drawVocabIllustration(
       roundRectPath(ctx, -26, 6, 52, 34, 16);
       ctx.fill();
       ctx.stroke();
+      const headR = artKey === 'baby' ? 22 : 24;
       ctx.fillStyle = '#F3CAA3';
       ctx.beginPath();
-      ctx.arc(0, -10, artKey === 'baby' ? 22 : 24, 0, Math.PI * 2);
+      ctx.arc(0, -10, headR, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = hair;
+      const ha = Math.PI * 0.14;
       ctx.beginPath();
-      ctx.arc(0, -16, 24, Math.PI * 0.96, Math.PI * 2.04);
+      ctx.arc(0, -10, headR, Math.PI + ha, Math.PI * 2 - ha);
+      ctx.quadraticCurveTo(0, -13, -Math.cos(ha) * headR, -10 - Math.sin(ha) * headR);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
-      drawPairEyes(ctx, -9, 9, -11, false, false);
-      drawMouth(ctx, 0, -2, 0, 0, 8);
+      drawPairEyes(ctx, -9, 9, -7, false, false);
+      drawMouth(ctx, 0, 2, 0, 0, 8);
       if (artKey === 'grandpa' || artKey === 'grandma') {
         ctx.strokeStyle = POK_PALETTE.brassDark;
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.arc(-9, -11, 7, 0, Math.PI * 2);
+        ctx.arc(-9, -7, 7, 0, Math.PI * 2);
         ctx.stroke();
         ctx.beginPath();
-        ctx.arc(9, -11, 7, 0, Math.PI * 2);
+        ctx.arc(9, -7, 7, 0, Math.PI * 2);
         ctx.stroke();
       }
       break;
@@ -727,13 +1351,8 @@ export function drawVocabIllustration(
     case 'car':
     case 'firetruck': {
       const bodyColor = artKey === 'firetruck' ? POK_PALETTE.terracotta : POK_PALETTE.ochre;
-      ctx.fillStyle = bodyColor;
-      roundRectPath(ctx, -38, -2, 76, 26, 8);
-      ctx.fill();
-      ctx.stroke();
-      roundRectPath(ctx, -20, -22, 42, 24, 8);
-      ctx.fill();
-      ctx.stroke();
+      drawWoodPanel(ctx, -38, -2, 76, 26, 8, { fill: bodyColor, shadowOffset: 0, depth: 3 });
+      drawWoodPanel(ctx, -20, -22, 42, 24, 8, { fill: adjustHex(bodyColor, 1.06), shadowOffset: 0, depth: 2 });
       ctx.fillStyle = POK_PALETTE.feltBlue;
       roundRectPath(ctx, -13, -16, 28, 13, 4);
       ctx.fill();
@@ -758,29 +1377,23 @@ export function drawVocabIllustration(
       break;
     }
     case 'train': {
-      ctx.fillStyle = POK_PALETTE.slateBlue;
-      roundRectPath(ctx, -36, -6, 52, 28, 6);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = POK_PALETTE.terracotta;
-      roundRectPath(ctx, 2, -26, 30, 48, 6);
-      ctx.fill();
-      ctx.stroke();
+      drawWoodPanel(ctx, -36, -6, 52, 28, 6, { fill: POK_PALETTE.slateBlue, shadowOffset: 0, depth: 2 });
+      drawWoodPanel(ctx, 2, -26, 30, 48, 6, { fill: POK_PALETTE.terracotta, shadowOffset: 0, depth: 2 });
       ctx.fillStyle = POK_PALETTE.walnutDeep;
       roundRectPath(ctx, -26, -24, 12, 18, 3);
       ctx.fill();
       ctx.stroke();
       for (const wx of [-22, 2, 22]) {
-        ctx.fillStyle = POK_PALETTE.ochre;
-        ctx.beginPath();
-        ctx.arc(wx, 24, 10, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
+        drawGlossySphere(ctx, wx, 24, 10, POK_PALETTE.ochre, 'wood');
       }
       break;
     }
     case 'rocket': {
-      ctx.fillStyle = POK_PALETTE.cream;
+      const rg = ctx.createLinearGradient(-16, 0, 16, 0);
+      rg.addColorStop(0, '#FFFFFF');
+      rg.addColorStop(0.6, '#F4EBDC');
+      rg.addColorStop(1, '#DCD0BC');
+      ctx.fillStyle = rg;
       ctx.beginPath();
       ctx.ellipse(0, -4, 16, 34, 0, 0, Math.PI * 2);
       ctx.fill();
@@ -807,11 +1420,7 @@ export function drawVocabIllustration(
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = POK_PALETTE.slateBlue;
-      ctx.beginPath();
-      ctx.arc(0, -6, 7, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      drawGlossySphere(ctx, 0, -6, 7.5, POK_PALETTE.slateBlue, 'glass');
       break;
     }
     case 'dino':
@@ -824,13 +1433,16 @@ export function drawVocabIllustration(
       drawMontessoriCharacter(ctx, 'bear', 0, 4, 92, { time });
       break;
     case 'puppy': {
-      ctx.fillStyle = '#D9A76A';
+      ctx.fillStyle = '#C9965E';
       ctx.beginPath();
       ctx.ellipse(-26, -6, 9, 18, 0.35, 0, Math.PI * 2);
       ctx.ellipse(26, -6, 9, 18, -0.35, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = '#E8C69B';
+      const dg = ctx.createRadialGradient(-8, -14, 4, 0, -4, 30);
+      dg.addColorStop(0, '#F5DEC0');
+      dg.addColorStop(1, '#DDA872');
+      ctx.fillStyle = dg;
       ctx.beginPath();
       ctx.arc(0, -4, 26, 0, Math.PI * 2);
       ctx.fill();
@@ -847,26 +1459,9 @@ export function drawVocabIllustration(
       ctx.stroke();
       break;
     }
-    case 'fish': {
-      ctx.fillStyle = POK_PALETTE.terracotta;
-      ctx.beginPath();
-      ctx.moveTo(20, 0);
-      ctx.lineTo(38, -16);
-      ctx.lineTo(38, 16);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = POK_PALETTE.ochre;
-      ctx.beginPath();
-      ctx.ellipse(-4, 0, 28, 18, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = INK;
-      ctx.beginPath();
-      ctx.arc(-18, -4, 4, 0, Math.PI * 2);
-      ctx.fill();
+    case 'fish':
+      drawDetailedFood(ctx, 'fish', 0, 0, 1.38, 0);
       break;
-    }
     case 'chicken': {
       ctx.fillStyle = POK_PALETTE.terracotta;
       ctx.beginPath();
@@ -874,16 +1469,12 @@ export function drawVocabIllustration(
       ctx.arc(5, -30, 7, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = '#F7E1A4';
-      ctx.beginPath();
-      ctx.arc(0, 0, 26, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      drawGlossySphere(ctx, 0, 0, 25, '#F5DD96', 'rubber');
       ctx.fillStyle = POK_PALETTE.terracotta;
       ctx.beginPath();
-      ctx.moveTo(24, -4);
+      ctx.moveTo(22, -4);
       ctx.lineTo(38, 2);
-      ctx.lineTo(24, 8);
+      ctx.lineTo(22, 8);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
@@ -917,10 +1508,7 @@ export function drawVocabIllustration(
       break;
     }
     case 'house': {
-      ctx.fillStyle = POK_PALETTE.paper;
-      roundRectPath(ctx, -28, -4, 56, 38, 4);
-      ctx.fill();
-      ctx.stroke();
+      drawWoodPanel(ctx, -28, -4, 56, 38, 4, { fill: POK_PALETTE.paper, shadowOffset: 0, depth: 2 });
       ctx.fillStyle = POK_PALETTE.terracotta;
       ctx.beginPath();
       ctx.moveTo(-36, -2);
@@ -929,24 +1517,14 @@ export function drawVocabIllustration(
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = POK_PALETTE.woodDark;
-      roundRectPath(ctx, -10, 10, 20, 24, 4);
-      ctx.fill();
-      ctx.stroke();
+      drawWoodPanel(ctx, -10, 10, 20, 24, 4, { fill: POK_PALETTE.woodDark, shadowOffset: 0, depth: 0 });
       break;
     }
     case 'tree': {
-      ctx.fillStyle = POK_PALETTE.walnut;
-      roundRectPath(ctx, -9, 6, 18, 30, 5);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = POK_PALETTE.sage;
-      ctx.beginPath();
-      ctx.arc(-14, -4, 18, 0, Math.PI * 2);
-      ctx.arc(14, -4, 18, 0, Math.PI * 2);
-      ctx.arc(0, -18, 20, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      drawWoodPanel(ctx, -9, 6, 18, 30, 5, { fill: POK_PALETTE.walnut, shadowOffset: 0, depth: 0 });
+      drawGlossySphere(ctx, -14, -4, 18, POK_PALETTE.sageDark, 'rubber');
+      drawGlossySphere(ctx, 14, -4, 18, POK_PALETTE.sageDark, 'rubber');
+      drawGlossySphere(ctx, 0, -18, 20, POK_PALETTE.sage, 'rubber');
       break;
     }
     case 'flower': {
@@ -957,7 +1535,7 @@ export function drawVocabIllustration(
       ctx.lineTo(0, 36);
       ctx.stroke();
       ctx.strokeStyle = INK;
-      ctx.lineWidth = 2.6;
+      ctx.lineWidth = 2.4;
       for (let i = 0; i < 6; i++) {
         const a = (Math.PI * 2 * i) / 6;
         ctx.fillStyle = i % 2 === 0 ? POK_PALETTE.rose : '#F1A6AA';
@@ -966,11 +1544,7 @@ export function drawVocabIllustration(
         ctx.fill();
         ctx.stroke();
       }
-      ctx.fillStyle = POK_PALETTE.ochre;
-      ctx.beginPath();
-      ctx.arc(0, -8, 10, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      drawGlossySphere(ctx, 0, -8, 10, POK_PALETTE.ochre, 'rubber');
       break;
     }
     case 'star':
@@ -1061,82 +1635,32 @@ export function drawVocabIllustration(
       drawMouth(ctx, 0, 6, 0, 0, 14);
       break;
     }
-    case 'avocado': {
-      ctx.fillStyle = POK_PALETTE.sageDark;
-      ctx.beginPath();
-      ctx.ellipse(0, 2, 24, 32, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#C9DC98';
-      ctx.beginPath();
-      ctx.ellipse(0, 3, 18, 26, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = POK_PALETTE.walnut;
-      ctx.beginPath();
-      ctx.arc(0, 10, 11, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+    case 'avocado':
+      drawDetailedFood(ctx, 'avocado', 0, 0, 1.4, 0);
       break;
-    }
-    case 'ball': {
-      ctx.fillStyle = POK_PALETTE.slateBlue;
-      ctx.beginPath();
-      ctx.arc(0, 0, 28, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = POK_PALETTE.ochre;
-      ctx.beginPath();
-      ctx.arc(-8, -8, 12, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+    case 'rice':
+      drawDetailedFood(ctx, 'rice', 0, 2, 1.4, 0);
       break;
-    }
-    case 'rice': {
-      ctx.fillStyle = POK_PALETTE.terracotta;
-      ctx.beginPath();
-      ctx.arc(0, 4, 28, 0, Math.PI, false);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#FFFDF7';
-      ctx.beginPath();
-      ctx.ellipse(0, 2, 26, 12, 0, Math.PI, 0, false);
-      ctx.fill();
-      ctx.stroke();
+    case 'ball':
+      drawGlossySphere(ctx, 0, 0, 28, POK_PALETTE.slateBlue, 'glass');
       break;
-    }
     case 'teapot': {
-      ctx.fillStyle = POK_PALETTE.slateBlue;
+      drawGlossySphere(ctx, 0, 6, 22, POK_PALETTE.slateBlue, 'glass');
       ctx.beginPath();
-      ctx.ellipse(0, 6, 24, 20, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(22, 0);
+      ctx.moveTo(20, 0);
       ctx.lineTo(36, -12);
       ctx.lineTo(34, -2);
-      ctx.lineTo(22, 10);
+      ctx.lineTo(20, 10);
       ctx.stroke();
       ctx.beginPath();
-      ctx.arc(-24, 4, 10, Math.PI * 0.5, Math.PI * 1.5);
+      ctx.arc(-22, 4, 10, Math.PI * 0.5, Math.PI * 1.5);
       ctx.stroke();
-      ctx.fillStyle = POK_PALETTE.ochre;
-      ctx.beginPath();
-      ctx.arc(0, -16, 6, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      drawGlossySphere(ctx, 0, -16, 6, POK_PALETTE.ochre, 'wood');
       break;
     }
     case 'elephant': {
-      ctx.fillStyle = '#9EB3C8';
-      ctx.beginPath();
-      ctx.arc(-20, -4, 18, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(4, -2, 22, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      drawGlossySphere(ctx, -20, -4, 17, '#9EB3C8', 'rubber');
+      drawGlossySphere(ctx, 4, -2, 22, '#9EB3C8', 'rubber');
       ctx.beginPath();
       ctx.moveTo(22, -2);
       ctx.quadraticCurveTo(38, 12, 28, 28);
@@ -1180,10 +1704,7 @@ export function drawVocabIllustration(
       break;
     }
     case 'crane': {
-      ctx.fillStyle = POK_PALETTE.ochre;
-      roundRectPath(ctx, -30, 8, 52, 20, 6);
-      ctx.fill();
-      ctx.stroke();
+      drawWoodPanel(ctx, -30, 8, 52, 20, 6, { fill: POK_PALETTE.ochre, shadowOffset: 0, depth: 2 });
       ctx.lineWidth = 6;
       ctx.strokeStyle = POK_PALETTE.ochre;
       ctx.beginPath();
@@ -1199,10 +1720,7 @@ export function drawVocabIllustration(
       break;
     }
     case 'campfire': {
-      ctx.fillStyle = POK_PALETTE.walnut;
-      roundRectPath(ctx, -28, 14, 56, 12, 5);
-      ctx.fill();
-      ctx.stroke();
+      drawWoodPanel(ctx, -28, 14, 56, 12, 5, { fill: POK_PALETTE.walnut, shadowOffset: 0, depth: 0 });
       ctx.fillStyle = POK_PALETTE.terracotta;
       ctx.beginPath();
       ctx.moveTo(-18, 14);
@@ -1219,13 +1737,8 @@ export function drawVocabIllustration(
       break;
     }
     case 'boots': {
-      ctx.fillStyle = POK_PALETTE.ochre;
-      roundRectPath(ctx, -18, -28, 22, 48, 6);
-      ctx.fill();
-      ctx.stroke();
-      roundRectPath(ctx, -18, 10, 42, 18, 8);
-      ctx.fill();
-      ctx.stroke();
+      drawWoodPanel(ctx, -18, -28, 22, 48, 6, { fill: POK_PALETTE.ochre, shadowOffset: 0, depth: 2 });
+      drawWoodPanel(ctx, -18, 10, 42, 18, 8, { fill: POK_PALETTE.ochre, shadowOffset: 0, depth: 2 });
       break;
     }
     case 'footprint': {

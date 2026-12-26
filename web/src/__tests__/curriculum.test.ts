@@ -10,6 +10,7 @@ import { computeRenderDpr } from '../engine/appShell';
 import { MarbleMachineSimulation } from '../toys/marbleMachineLogic';
 import {
   createBusyBoardState,
+  dragAbacusBead,
   getAbacusTotal,
   getBlendedBulbColor,
   getCurrentSurprise,
@@ -21,10 +22,12 @@ import {
   toggleSecretDoor,
 } from '../toys/busyBoardLogic';
 import {
+  CROSSING_PROGRESS,
   addTrainCar,
   boardPassenger,
   createTrainState,
   getTrainPositions,
+  relightCampfire,
   removeTrainCar,
   sampleTrackSpline,
   stepTrainState,
@@ -49,6 +52,7 @@ import {
 } from '../toys/cozyKitchenLogic';
 import {
   addScaleBlock,
+  computeProjectedStrokeProgress,
   createBalanceScaleState,
   createWordBoardState,
   getScaleSums,
@@ -161,9 +165,15 @@ describe('Pok Pok Montessori Toys (v5.0.0)', () => {
 
     const chirped = rotateBusyGears(st, Math.PI * 2.1);
     expect(chirped).toBe(true);
-    expect(st.gearAngles[1]).toBeCloseTo(-st.gearAngles[0] * 1.4, 3);
-    expect(st.gearAngles[2]).toBeCloseTo(st.gearAngles[0] * 1.8, 3);
+    // Both driven gears MUST rotate OPPOSITE to driver gear 0 per real spur-gear physics!
+    const delta0 = st.gearAngles[0];
+    expect(st.gearAngles[1] - 0.25).toBeCloseTo(-delta0 * (12 / 9), 3);
+    expect(st.gearAngles[2] - 0.12).toBeCloseTo(-delta0 * (12 / 8), 3);
 
+    // Dragging an abacus bead rightward increases its x position & pushes neighbors cleanly
+    const beforeX = st.abacusBeadX[0][2];
+    dragAbacusBead(st, 1, 2, 0.72);
+    expect(st.abacusBeadX[0][2]).toBeGreaterThan(beforeX);
     expect(setAbacusRow(st, 1, 4) + 0).toBe(getAbacusTotal(st));
     expect(setAbacusRow(st, 2, 3)).toBe(7);
 
@@ -196,6 +206,20 @@ describe('Pok Pok Montessori Toys (v5.0.0)', () => {
     triggerWaterSpray(st);
     expect(st.campfireLit).toBe(false);
     expect(st.flowerBloom).toBeGreaterThan(0.5);
+    relightCampfire(st);
+    expect(st.campfireLit).toBe(true);
+
+    // Train MUST stop before a closed railroad crossing gate, then resume once opened!
+    st.speedSetting = 2;
+    st.progress = CROSSING_PROGRESS - 0.05;
+    st.crossingDown = true;
+    for (let i = 0; i < 40; i++) stepTrainState(st, 0.04);
+    expect(st.waitingAtCrossing).toBe(true);
+    const stoppedAt = st.progress;
+    st.crossingDown = false;
+    for (let i = 0; i < 20; i++) stepTrainState(st, 0.04);
+    expect(st.progress).not.toBe(stoppedAt);
+    expect(st.waitingAtCrossing).toBe(false);
   });
 
   it('sequences Musical Blobs pegs and triggers singing blobs cleanly', () => {
@@ -255,7 +279,18 @@ describe('Pok Pok Montessori Toys (v5.0.0)', () => {
     addScaleBlock(sc, 'left', 3);
     addScaleBlock(sc, 'right', 5);
     expect(getScaleSums(sc).balanced).toBe(true);
-    for (let i = 0; i < 60; i++) stepBalanceScale(sc, 1 / 60);
+    // MUST celebrate balance EXACTLY ONCE across 180 ticks (zero spam bug!)
+    let justBalancedCount = 0;
+    for (let i = 0; i < 180; i++) {
+      if (stepBalanceScale(sc, 1 / 60).justBalanced) justBalancedCount += 1;
+    }
+    expect(justBalancedCount).toBe(1);
     expect(Math.abs(sc.angle)).toBeLessThan(0.05);
+
+    // Continuous stroke projection fills 2-point straight lines smoothly at midpoint
+    const mid = computeProjectedStrokeProgress([[0.5, 0.2], [0.5, 0.8]], 0.5, 0.35, 0, 0.18);
+    expect(mid.advanced).toBe(true);
+    expect(mid.nextProgress).toBeGreaterThan(0.15);
+    expect(mid.nextProgress).toBeLessThan(0.5);
   });
 });

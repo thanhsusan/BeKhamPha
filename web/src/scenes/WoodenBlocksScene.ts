@@ -8,7 +8,9 @@ import { VIETNAMESE_LETTERS, WORD_PUZZLES } from '../data/vietnameseLetters';
 import { FONT_DISPLAY, INK, drawCrispText, roundRectPath } from '../graphics/uiKit';
 import {
   POK_PALETTE,
+  drawContactShadow,
   drawFeltPatch,
+  drawGlossySphere,
   drawVocabIllustration,
   drawWoodBlockShape,
   drawWoodPanel,
@@ -19,6 +21,7 @@ import {
   WordBoardState,
   addScaleBlock,
   clearScale,
+  computeProjectedStrokeProgress,
   createBalanceScaleState,
   createWordBoardState,
   getScaleSums,
@@ -27,8 +30,8 @@ import {
   tryPlaceWordTile,
 } from '../toys/woodenBlocksLogic';
 
-type BlocksMode = 'tower' | 'letters' | 'balance';
-type LetterSubMode = 'trace' | 'word';
+export type BlocksMode = 'tower' | 'letters' | 'balance';
+export type LetterSubMode = 'trace' | 'word';
 
 export class WoodenBlocksScene implements Scene {
   id: SceneId = 'blocks';
@@ -54,6 +57,20 @@ export class WoodenBlocksScene implements Scene {
   private scaleState: BalanceScaleState = createBalanceScaleState();
   private draggingWeight: number | null = null;
   private dragWeightPos = { x: 0, y: 0 };
+
+  setInitialSubMode(sub: string): void {
+    if (sub === 'trace') {
+      this.mode = 'letters';
+      this.letterSub = 'trace';
+    } else if (sub === 'word') {
+      this.mode = 'letters';
+      this.letterSub = 'word';
+    } else if (sub === 'balance') {
+      this.mode = 'balance';
+    } else {
+      this.mode = 'tower';
+    }
+  }
 
   enter(app: GameApp): void {
     this.app = app;
@@ -90,15 +107,18 @@ export class WoodenBlocksScene implements Scene {
     this.sandbox = new PhysicsSandbox({
       gravityY: 1.55,
       particles: this.app?.particles,
-      bounds: { left: 96, top: 82, right: 1184, bottom: 586 },
+      bounds: { left: 96, top: 82, right: 1184, bottom: 578 },
       enableFoley: true,
     });
     this.blockCount = 0;
-    // Starter friendly wooden arch + blocks
-    this.spawnWoodBlock('rect', 540, 520, '#E07A5F');
-    this.spawnWoodBlock('rect', 700, 520, '#6D9DC5');
-    this.spawnWoodBlock('pillar', 620, 444, '#DEB482');
-    this.spawnWoodBlock('triangle', 620, 386, '#F2C14E');
+    // Starter castle seated EXACTLY flush on floor y=578 (zero drop collapse!)
+    this.spawnWoodBlock('rect', 566, 544, POK_PALETTE.terracotta);
+    this.spawnWoodBlock('rect', 674, 544, POK_PALETTE.slateBlue);
+    this.spawnWoodBlock('pillar', 620, 492, POK_PALETTE.woodDark);
+    this.spawnWoodBlock('triangle', 620, 450, POK_PALETTE.ochre);
+    // Decorative hollow wooden arch beside castle
+    this.spawnWoodBlock('arch', 418, 546, POK_PALETTE.sage);
+    this.spawnWoodBlock('circle', 816, 550, POK_PALETTE.rose);
   }
 
   private spawnWoodBlock(
@@ -110,19 +130,32 @@ export class WoodenBlocksScene implements Scene {
     if (!this.sandbox || this.blockCount >= 22) return;
     let body: Matter.Body;
     const opts: Matter.IBodyDefinition = {
-      restitution: shape === 'circle' ? 0.58 : 0.08,
-      friction: 0.72,
-      frictionStatic: 0.9,
+      restitution: shape === 'circle' ? 0.56 : 0.04,
+      friction: 0.78,
+      frictionStatic: 0.95,
       density: shape === 'circle' ? 0.004 : 0.0028,
     };
     if (shape === 'circle') {
       body = Matter.Bodies.circle(x, y, 28, opts);
     } else if (shape === 'triangle') {
-      body = Matter.Bodies.polygon(x, y, 3, 44, opts);
+      // Exact upward-pointing isosceles triangle matching rendered shape pixel-for-pixel!
+      body = Matter.Bodies.fromVertices(
+        x,
+        y,
+        [[{ x: 0, y: -48 }, { x: 42, y: 24 }, { x: -42, y: 24 }]],
+        opts
+      );
     } else if (shape === 'pillar') {
       body = Matter.Bodies.rectangle(x, y, 180, 36, opts);
     } else if (shape === 'arch') {
-      body = Matter.Bodies.rectangle(x, y, 96, 62, { ...opts, chamfer: { radius: 18 } });
+      // Real hollow compound arch body (96x64 outer bbox) so balls roll right underneath!
+      const topBar = Matter.Bodies.rectangle(x, y - 21, 96, 22, opts);
+      const legL = Matter.Bodies.rectangle(x - 34, y + 11, 28, 42, opts);
+      const legR = Matter.Bodies.rectangle(x + 34, y + 11, 28, 42, opts);
+      body = Matter.Body.create({
+        parts: [topBar, legL, legR],
+        ...opts,
+      });
     } else {
       body = Matter.Bodies.rectangle(x, y, 68, 68, { ...opts, chamfer: { radius: 8 } });
     }
@@ -158,7 +191,6 @@ export class WoodenBlocksScene implements Scene {
   }
 
   onPointerDown(ev: PointerEventData): void {
-    // Mode switcher tabs at top
     const modes: BlocksMode[] = ['tower', 'letters', 'balance'];
     for (let i = 0; i < 3; i++) {
       const mx = 360 + i * 190;
@@ -179,7 +211,6 @@ export class WoodenBlocksScene implements Scene {
   }
 
   private onTowerDown(ev: PointerEventData): void {
-    // Bottom tray spawns blocks
     const tray: Array<{ shape: 'rect' | 'pillar' | 'triangle' | 'circle' | 'arch'; color: string }> = [
       { shape: 'rect', color: POK_PALETTE.terracotta },
       { shape: 'rect', color: POK_PALETTE.slateBlue },
@@ -196,7 +227,6 @@ export class WoodenBlocksScene implements Scene {
         return;
       }
     }
-    // Reset button
     if (ev.x >= 1006 && ev.x <= 1134 && ev.y >= 608 && ev.y <= 662) {
       this.initTowerSandbox();
       soundEngine.playPop(0.9);
@@ -206,7 +236,6 @@ export class WoodenBlocksScene implements Scene {
   }
 
   private onLettersDown(ev: PointerEventData): void {
-    // Sub-toggle: Tô chữ | Ghép từ
     if (ev.x >= 146 && ev.x <= 274 && ev.y >= 136 && ev.y <= 178) {
       this.letterSub = 'trace';
       soundEngine.playWoodClack(0.5, 1.2);
@@ -219,7 +248,6 @@ export class WoodenBlocksScene implements Scene {
     }
 
     if (this.letterSub === 'trace') {
-      // Prev / Next letter arrows
       if (Math.hypot(ev.x - 196, ev.y - 386) <= 38) {
         this.letterIdx = (this.letterIdx - 1 + VIETNAMESE_LETTERS.length) % VIETNAMESE_LETTERS.length;
         this.resetLetterTrace();
@@ -232,16 +260,13 @@ export class WoodenBlocksScene implements Scene {
         this.speakCurrentLetter();
         return;
       }
-      // Tap vocab picture to hear pronunciation
       if (Math.hypot(ev.x - 892, ev.y - 360) <= 104) {
         this.speakCurrentLetter();
         return;
       }
-      // Trace wooden letter grooves
       this.isTracing = true;
       this.advanceTrace(ev.x, ev.y);
     } else {
-      // Prev / Next word puzzle
       if (Math.hypot(ev.x - 196, ev.y - 336) <= 38) {
         this.wordState = createWordBoardState(this.wordState.puzzleIndex - 1);
         soundEngine.playCardFlip();
@@ -252,7 +277,6 @@ export class WoodenBlocksScene implements Scene {
         soundEngine.playCardFlip();
         return;
       }
-      // Grab unplaced magnetic letter tile from bottom tray
       for (const tile of this.wordState.tiles) {
         if (tile.placedSlotIndex !== null) continue;
         if (Math.hypot(ev.x - tile.trayX, ev.y - tile.trayY) <= 50) {
@@ -262,7 +286,6 @@ export class WoodenBlocksScene implements Scene {
           return;
         }
       }
-      // Tap illustration to hear word
       if (Math.hypot(ev.x - 640, ev.y - 238) <= 84) {
         narration.speak(this.wordState.puzzle.spokenWord, {
           clipId: `word_${this.wordState.puzzleIndex}`,
@@ -288,46 +311,39 @@ export class WoodenBlocksScene implements Scene {
     const boxX = 360;
     const boxY = 200;
     const boxS = 320;
+    const normX = (x - boxX) / boxS;
+    const normY = (y - boxY) / boxS;
+
+    // Continuous segment projection tracing on current active stroke
     for (let s = 0; s < entry.strokes.length; s++) {
       if (this.traceProgress[s] >= 1) continue;
-      const stroke = entry.strokes[s];
-      const nextPtIdx = Math.min(
-        stroke.length - 1,
-        Math.floor(this.traceProgress[s] * (stroke.length - 1)) + (this.traceProgress[s] > 0 ? 1 : 0)
-      );
-      const [nx, ny] = stroke[nextPtIdx];
-      const tx = boxX + nx * boxS;
-      const ty = boxY + ny * boxS;
-      if (Math.hypot(x - tx, y - ty) <= 56) {
-        this.traceProgress[s] = nextPtIdx / Math.max(1, stroke.length - 1);
-        if (nextPtIdx === 0) this.traceProgress[s] = 0.01;
+      const res = computeProjectedStrokeProgress(entry.strokes[s], normX, normY, this.traceProgress[s], 0.18);
+      if (res.advanced) {
+        this.traceProgress[s] = res.nextProgress;
         soundEngine.playBrushSand();
-        this.app.particles.emitRipple(tx, ty, POK_PALETTE.ochre);
         if (this.traceProgress.every((p) => p >= 1)) {
           store.markLetterTraced(entry.letter);
           this.app.particles.burstStars(boxX + boxS * 0.5, boxY + boxS * 0.5, 10);
           this.speakCurrentLetter();
         }
-        break;
       }
+      break;
     }
   }
 
   private onBalanceDown(ev: PointerEventData): void {
-    // Clear button
     if (ev.x >= 1030 && ev.x <= 1164 && ev.y >= 134 && ev.y <= 178) {
       clearScale(this.scaleState);
       soundEngine.playPop(0.8);
       return;
     }
 
-    // Remove existing block tapped on left or right pan
     for (const side of ['left', 'right'] as const) {
       const pan = this.scaleState[side];
       const panPos = this.getPanCenter(side);
       for (let i = 0; i < pan.length; i++) {
         const bx = panPos.x + ((i % 3) - 1) * 44;
-        const by = panPos.y - 24 - Math.floor(i / 3) * 42;
+        const by = panPos.y - 26 - Math.floor(i / 3) * 42;
         if (Math.hypot(ev.x - bx, ev.y - by) <= 24) {
           removeScaleBlock(this.scaleState, pan[i].uid);
           soundEngine.playPop(0.85);
@@ -336,7 +352,6 @@ export class WoodenBlocksScene implements Scene {
       }
     }
 
-    // Grab number weight 1..10 from wooden tray
     for (let v = 1; v <= 10; v++) {
       const wx = 196 + (v - 1) * 98;
       if (Math.hypot(ev.x - wx, ev.y - 618) <= 40) {
@@ -378,11 +393,11 @@ export class WoodenBlocksScene implements Scene {
         const startX = 640 - ((count - 1) * 124) * 0.5;
         for (let i = 0; i < count; i++) {
           const sx = startX + i * 124;
-          if (Math.hypot(ev.x - sx, ev.y - 404) <= 64) {
+          if (Math.hypot(ev.x - sx, ev.y - 404) <= 66) {
             const res = tryPlaceWordTile(this.wordState, uid, i);
             if (res.accepted) {
               soundEngine.playSnap();
-              this.app.particles.emitRipple(sx, 404, POK_PALETTE.sage);
+              this.app.particles.emitChimeRing(sx, 404, POK_PALETTE.sage);
               if (res.completedNow) {
                 soundEngine.playBellChime(5, 0.24);
                 narration.speak(this.wordState.puzzle.spokenWord, {
@@ -401,9 +416,16 @@ export class WoodenBlocksScene implements Scene {
     } else if (this.draggingWeight !== null) {
       const val = this.draggingWeight;
       this.draggingWeight = null;
-      if (ev.y < 520) {
-        const side = ev.x < 640 ? 'left' : 'right';
-        if (addScaleBlock(this.scaleState, side, val)) {
+      const leftPan = this.getPanCenter('left');
+      const rightPan = this.getPanCenter('right');
+      const dLeft = Math.hypot(ev.x - leftPan.x, ev.y - leftPan.y);
+      const dRight = Math.hypot(ev.x - rightPan.x, ev.y - rightPan.y);
+      if (dLeft <= 125 && dLeft <= dRight) {
+        if (addScaleBlock(this.scaleState, 'left', val)) {
+          soundEngine.playWoodClack(0.75, 0.9 + val * 0.04);
+        }
+      } else if (dRight <= 125) {
+        if (addScaleBlock(this.scaleState, 'right', val)) {
           soundEngine.playWoodClack(0.75, 0.9 + val * 0.04);
         }
       }
@@ -434,6 +456,7 @@ export class WoodenBlocksScene implements Scene {
       drawWoodPanel(ctx, mx, 64, 176, 40, 14, {
         fill: active ? POK_PALETTE.ochre : POK_PALETTE.feltCream,
         shadowOffset: active ? 2 : 3,
+        depth: active ? 2 : 4,
         borderWidth: 2.5,
       });
       drawCrispText(ctx, tab.label, mx + 88, 84, { size: 15, weight: 800, font: FONT_DISPLAY, color: INK });
@@ -449,29 +472,43 @@ export class WoodenBlocksScene implements Scene {
   }
 
   private renderTower(ctx: CanvasRenderingContext2D): void {
-    // Ground wooden plank
-    drawWoodPanel(ctx, 92, 578, 1096, 20, 8, { fill: POK_PALETTE.walnut, shadowOffset: 2, borderWidth: 2.6 });
+    drawWoodPanel(ctx, 92, 578, 1096, 20, 8, { fill: POK_PALETTE.walnut, shadowOffset: 3, depth: 3, borderWidth: 2.6 });
 
-    // Matter.js bodies
     if (this.sandbox) {
       for (const body of Matter.Composite.allBodies(this.sandbox.world)) {
         if (body.isStatic) continue;
         const meta = getBodyMeta(body);
         const col = meta?.color ?? POK_PALETTE.woodMid;
         const kind = meta?.kind ?? 'rect';
+        if (kind === 'triangle') {
+          // Draw exact Matter.js triangle vertices so physics & visuals match 100%!
+          ctx.save();
+          ctx.fillStyle = col;
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 2.6;
+          ctx.lineJoin = 'round';
+          ctx.beginPath();
+          body.vertices.forEach((v, idx) => {
+            if (idx === 0) ctx.moveTo(v.x, v.y);
+            else ctx.lineTo(v.x, v.y);
+          });
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+          continue;
+        }
         const dims =
           kind === 'pillar'
             ? [180, 36]
             : kind === 'arch'
-              ? [96, 62]
-              : kind === 'triangle'
-                ? [84, 72]
-                : kind === 'circle'
-                  ? [56, 56]
-                  : [68, 68];
+              ? [96, 64]
+              : kind === 'circle'
+                ? [56, 56]
+                : [68, 68];
         drawWoodBlockShape(
           ctx,
-          kind === 'pillar' ? 'pillar' : kind === 'arch' ? 'arch' : kind === 'triangle' ? 'triangle' : kind === 'circle' ? 'circle' : 'rect',
+          kind === 'pillar' ? 'pillar' : kind === 'arch' ? 'arch' : kind === 'circle' ? 'circle' : 'rect',
           body.position.x,
           body.position.y,
           dims[0],
@@ -482,8 +519,7 @@ export class WoodenBlocksScene implements Scene {
       }
     }
 
-    // Bottom spawn tray
-    drawWoodPanel(ctx, 168, 598, 984, 78, 18, { fill: POK_PALETTE.woodLight, shadowOffset: 4, borderWidth: 2.8 });
+    drawWoodPanel(ctx, 168, 598, 984, 78, 18, { fill: POK_PALETTE.woodLight, shadowOffset: 4, depth: 5, borderWidth: 2.8 });
     const tray: Array<{ shape: 'rect' | 'pillar' | 'triangle' | 'circle' | 'arch'; color: string }> = [
       { shape: 'rect', color: POK_PALETTE.terracotta },
       { shape: 'rect', color: POK_PALETTE.slateBlue },
@@ -498,21 +534,21 @@ export class WoodenBlocksScene implements Scene {
         ctx,
         item.shape,
         bx,
-        636,
+        item.shape === 'triangle' ? 644 : 636,
         item.shape === 'pillar' ? 76 : 48,
-        item.shape === 'pillar' ? 24 : 44,
+        item.shape === 'pillar' ? 24 : 42,
         item.color
       );
     });
-    drawWoodPanel(ctx, 1006, 610, 128, 52, 14, { fill: POK_PALETTE.feltRose, shadowOffset: 2, borderWidth: 2.4 });
+    drawWoodPanel(ctx, 1006, 610, 128, 52, 14, { fill: POK_PALETTE.feltRose, shadowOffset: 2, depth: 3, borderWidth: 2.4 });
     drawCrispText(ctx, 'Xếp lại', 1070, 636, { size: 16, weight: 800, font: FONT_DISPLAY, color: INK });
   }
 
   private renderLetters(ctx: CanvasRenderingContext2D, time: number): void {
-    // Sub-tabs
     drawWoodPanel(ctx, 146, 136, 128, 40, 14, {
       fill: this.letterSub === 'trace' ? POK_PALETTE.sage : POK_PALETTE.feltCream,
       shadowOffset: 2,
+      depth: 3,
       borderWidth: 2.4,
     });
     drawCrispText(ctx, 'Tô chữ gỗ', 210, 156, {
@@ -525,6 +561,7 @@ export class WoodenBlocksScene implements Scene {
     drawWoodPanel(ctx, 286, 136, 128, 40, 14, {
       fill: this.letterSub === 'word' ? POK_PALETTE.sage : POK_PALETTE.feltCream,
       shadowOffset: 2,
+      depth: 3,
       borderWidth: 2.4,
     });
     drawCrispText(ctx, 'Ghép từ', 350, 156, {
@@ -536,14 +573,15 @@ export class WoodenBlocksScene implements Scene {
 
     if (this.letterSub === 'trace') {
       const entry = VIETNAMESE_LETTERS[this.letterIdx];
-      drawWoodPanel(ctx, 280, 192, 460, 386, 26, { fill: POK_PALETTE.woodLight, shadowOffset: 6, borderWidth: 3.2, screws: true });
+      drawWoodPanel(ctx, 280, 192, 460, 386, 26, { fill: POK_PALETTE.woodLight, shadowOffset: 6, depth: 6, borderWidth: 3.2, screws: true });
       drawFeltPatch(ctx, 326, 208, 368, 352, 20, POK_PALETTE.paper);
 
-      // Carved letter guide strokes
       const boxX = 360;
       const boxY = 200;
       const boxS = 320;
-      entry.strokes.forEach((stroke, sIdx) => {
+
+      // 1. Recessed wooden grooves
+      entry.strokes.forEach((stroke) => {
         ctx.save();
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
@@ -555,25 +593,49 @@ export class WoodenBlocksScene implements Scene {
           else ctx.lineTo(boxX + nx * boxS, boxY + ny * boxS);
         });
         ctx.stroke();
-
-        const prog = this.traceProgress[sIdx] ?? 0;
-        if (prog > 0) {
-          ctx.strokeStyle = entry.color;
-          ctx.lineWidth = 26;
-          const lastIdx = Math.min(stroke.length - 1, Math.ceil(prog * (stroke.length - 1)));
-          ctx.beginPath();
-          for (let i = 0; i <= lastIdx; i++) {
-            const [nx, ny] = stroke[i];
-            if (i === 0) ctx.moveTo(boxX + nx * boxS, boxY + ny * boxS);
-            else ctx.lineTo(boxX + nx * boxS, boxY + ny * boxS);
-          }
-          ctx.stroke();
-        }
         ctx.restore();
       });
 
-      // Right vocab card
-      drawWoodPanel(ctx, 770, 224, 244, 304, 24, { fill: POK_PALETTE.paper, shadowOffset: 5, borderWidth: 3 });
+      // 2. Smooth partial stroke fills
+      entry.strokes.forEach((stroke, sIdx) => {
+        const prog = this.traceProgress[sIdx] ?? 0;
+        if (prog <= 0) return;
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        const pts = this.slicePolyline(stroke, prog);
+        ctx.strokeStyle = entry.color;
+        ctx.lineWidth = 26;
+        ctx.beginPath();
+        pts.forEach(([nx, ny], i) => {
+          if (i === 0) ctx.moveTo(boxX + nx * boxS, boxY + ny * boxS);
+          else ctx.lineTo(boxX + nx * boxS, boxY + ny * boxS);
+        });
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      // 3. Friendly pulsing guide bead on top of the first incomplete stroke
+      const guideIdx = entry.strokes.findIndex((_, sIdx) => (this.traceProgress[sIdx] ?? 0) < 1);
+      if (guideIdx >= 0) {
+        const gStroke = entry.strokes[guideIdx];
+        const gProg = Math.max(0.001, this.traceProgress[guideIdx] ?? 0);
+        const pts = this.slicePolyline(gStroke, gProg);
+        const [gx, gy] = pts[pts.length - 1];
+        const bx = boxX + gx * boxS;
+        const by = boxY + gy * boxS;
+        const pulse = 1 + Math.sin(time * 5) * 0.14;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(242, 193, 78, 0.55)';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(bx, by, 21 * pulse, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+        drawGlossySphere(ctx, bx, by, 14 * pulse, POK_PALETTE.ochre, 'wood');
+      }
+
+      drawWoodPanel(ctx, 770, 224, 244, 304, 24, { fill: POK_PALETTE.paper, shadowOffset: 5, depth: 5, borderWidth: 3 });
       drawVocabIllustration(ctx, entry.artKey, 892, 344, 134, time);
       drawCrispText(ctx, `${entry.letter} — ${entry.word}`, 892, 468, {
         size: 22,
@@ -582,14 +644,12 @@ export class WoodenBlocksScene implements Scene {
         color: INK,
       });
 
-      // Left/Right arrows
-      drawWoodPanel(ctx, 162, 352, 68, 68, 34, { fill: POK_PALETTE.feltYellow, shadowOffset: 3, borderWidth: 2.8 });
+      drawWoodPanel(ctx, 162, 352, 68, 68, 34, { fill: POK_PALETTE.feltYellow, shadowOffset: 3, depth: 4, borderWidth: 2.8 });
       drawCrispText(ctx, '←', 196, 386, { size: 28, weight: 800, color: INK });
-      drawWoodPanel(ctx, 1050, 352, 68, 68, 34, { fill: POK_PALETTE.feltYellow, shadowOffset: 3, borderWidth: 2.8 });
+      drawWoodPanel(ctx, 1050, 352, 68, 68, 34, { fill: POK_PALETTE.feltYellow, shadowOffset: 3, depth: 4, borderWidth: 2.8 });
       drawCrispText(ctx, '→', 1084, 386, { size: 28, weight: 800, color: INK });
     } else {
-      // Magnetic wooden word puzzle board
-      drawWoodPanel(ctx, 320, 148, 640, 340, 26, { fill: POK_PALETTE.woodLight, shadowOffset: 6, borderWidth: 3.2, screws: true });
+      drawWoodPanel(ctx, 320, 148, 640, 340, 26, { fill: POK_PALETTE.woodLight, shadowOffset: 6, depth: 6, borderWidth: 3.2, screws: true });
       drawVocabIllustration(ctx, this.wordState.puzzle.artKey, 640, 238, 124, time);
 
       const count = this.wordState.puzzle.letters.length;
@@ -600,23 +660,23 @@ export class WoodenBlocksScene implements Scene {
         drawWoodPanel(ctx, sx - 48, 356, 96, 96, 18, {
           fill: filled ? POK_PALETTE.sage : '#E8DEC8',
           shadowOffset: 2,
+          depth: filled ? 4 : 1,
           borderWidth: 2.8,
         });
         drawCrispText(ctx, filled ?? this.wordState.puzzle.letters[i], sx, 405, {
           size: 44,
           weight: 800,
           font: FONT_DISPLAY,
-          color: filled ? '#FFFDF7' : 'rgba(60,49,43,0.22)',
+          color: filled ? '#FFFDF7' : 'rgba(60,49,43,0.24)',
         });
       }
 
-      // Tray of draggable wooden letter tiles
       for (const tile of this.wordState.tiles) {
-        if (tile.placedSlotIndex !== null) continue;
-        if (tile.uid === this.draggingTileUid) continue;
+        if (tile.placedSlotIndex !== null || tile.uid === this.draggingTileUid) continue;
         drawWoodPanel(ctx, tile.trayX - 44, tile.trayY - 44, 88, 88, 16, {
           fill: POK_PALETTE.ochre,
           shadowOffset: 4,
+          depth: 5,
           borderWidth: 2.8,
         });
         drawCrispText(ctx, tile.letter, tile.trayX, tile.trayY + 2, {
@@ -632,6 +692,7 @@ export class WoodenBlocksScene implements Scene {
           drawWoodPanel(ctx, this.dragTilePos.x - 46, this.dragTilePos.y - 46, 92, 92, 16, {
             fill: POK_PALETTE.terracotta,
             shadowOffset: 6,
+            depth: 5,
             borderWidth: 3,
           });
           drawCrispText(ctx, t.letter, this.dragTilePos.x, this.dragTilePos.y + 2, {
@@ -643,10 +704,9 @@ export class WoodenBlocksScene implements Scene {
         }
       }
 
-      // Arrows
-      drawWoodPanel(ctx, 162, 302, 68, 68, 34, { fill: POK_PALETTE.feltYellow, shadowOffset: 3, borderWidth: 2.8 });
+      drawWoodPanel(ctx, 162, 302, 68, 68, 34, { fill: POK_PALETTE.feltYellow, shadowOffset: 3, depth: 4, borderWidth: 2.8 });
       drawCrispText(ctx, '←', 196, 336, { size: 28, weight: 800, color: INK });
-      drawWoodPanel(ctx, 1050, 302, 68, 68, 34, { fill: POK_PALETTE.feltYellow, shadowOffset: 3, borderWidth: 2.8 });
+      drawWoodPanel(ctx, 1050, 302, 68, 68, 34, { fill: POK_PALETTE.feltYellow, shadowOffset: 3, depth: 4, borderWidth: 2.8 });
       drawCrispText(ctx, '→', 1084, 336, { size: 28, weight: 800, color: INK });
       drawCrispText(ctx, `${this.wordState.puzzleIndex + 1}/${WORD_PUZZLES.length}`, 640, 646, {
         size: 16,
@@ -654,6 +714,33 @@ export class WoodenBlocksScene implements Scene {
         color: POK_PALETTE.inkSoft,
       });
     }
+  }
+
+  private slicePolyline(stroke: Array<[number, number]>, progress01: number): Array<[number, number]> {
+    if (stroke.length < 2) return stroke;
+    const lens: number[] = [];
+    let total = 0;
+    for (let i = 0; i < stroke.length - 1; i++) {
+      const l = Math.hypot(stroke[i + 1][0] - stroke[i][0], stroke[i + 1][1] - stroke[i][1]);
+      lens.push(l);
+      total += l;
+    }
+    const target = Math.max(0, Math.min(1, progress01)) * total;
+    const out: Array<[number, number]> = [stroke[0]];
+    let acc = 0;
+    for (let i = 0; i < stroke.length - 1; i++) {
+      if (acc + lens[i] >= target) {
+        const t = lens[i] > 1e-6 ? (target - acc) / lens[i] : 0;
+        out.push([
+          stroke[i][0] + (stroke[i + 1][0] - stroke[i][0]) * t,
+          stroke[i][1] + (stroke[i + 1][1] - stroke[i][1]) * t,
+        ]);
+        break;
+      }
+      out.push(stroke[i + 1]);
+      acc += lens[i];
+    }
+    return out;
   }
 
   private renderBalance(ctx: CanvasRenderingContext2D): void {
@@ -671,10 +758,10 @@ export class WoodenBlocksScene implements Scene {
       }
     );
 
-    drawWoodPanel(ctx, 1030, 134, 134, 44, 14, { fill: POK_PALETTE.feltRose, shadowOffset: 3, borderWidth: 2.4 });
+    drawWoodPanel(ctx, 1030, 134, 134, 44, 14, { fill: POK_PALETTE.feltRose, shadowOffset: 3, depth: 4, borderWidth: 2.4 });
     drawCrispText(ctx, 'Cân trống', 1097, 156, { size: 15, weight: 800, font: FONT_DISPLAY, color: INK });
 
-    // Wooden fulcrum stand
+    drawContactShadow(ctx, 640, 520, 96, 12, 0.22);
     ctx.save();
     ctx.fillStyle = POK_PALETTE.walnut;
     ctx.strokeStyle = INK;
@@ -687,21 +774,35 @@ export class WoodenBlocksScene implements Scene {
     ctx.fill();
     ctx.stroke();
 
-    // Tilting beam
     ctx.translate(640, 356);
     ctx.rotate(this.scaleState.angle);
     drawWoodPanel(ctx, -264, -12, 528, 24, 10, {
       fill: sums.balanced ? POK_PALETTE.sage : POK_PALETTE.woodDark,
       shadowOffset: 3,
+      depth: 4,
       borderWidth: 2.8,
     });
     ctx.restore();
+    drawGlossySphere(ctx, 640, 356, 13, POK_PALETTE.brass, 'wood');
 
-    // Hanging pans & stacked number blocks
     for (const side of ['left', 'right'] as const) {
       const panPos = this.getPanCenter(side);
       const anchorX = 640 + Math.cos(this.scaleState.angle) * 250 * (side === 'left' ? -1 : 1);
       const anchorY = 356 + Math.sin(this.scaleState.angle) * 250 * (side === 'left' ? -1 : 1);
+
+      // Gentle drop target ring while dragging a weight tile
+      if (this.draggingWeight !== null) {
+        const hover = Math.hypot(this.dragWeightPos.x - panPos.x, this.dragWeightPos.y - panPos.y) <= 125;
+        ctx.save();
+        ctx.strokeStyle = hover ? POK_PALETTE.sage : 'rgba(130,98,66,0.35)';
+        ctx.lineWidth = hover ? 4 : 2.2;
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.arc(panPos.x, panPos.y - 24, 88, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
       ctx.save();
       ctx.strokeStyle = POK_PALETTE.walnutDeep;
       ctx.lineWidth = 3.5;
@@ -721,14 +822,16 @@ export class WoodenBlocksScene implements Scene {
 
       const pan = this.scaleState[side];
       for (let i = 0; i < pan.length; i++) {
-        const bx = panPos.x + ((i % 3) - 1) * 44;
-        const by = panPos.y - 26 - Math.floor(i / 3) * 42;
+        const row = Math.floor(i / 3);
+        const col = i % 3;
+        const countInRow = Math.min(3, pan.length - row * 3);
+        const bx = panPos.x + (col - (countInRow - 1) * 0.5) * 44;
+        const by = panPos.y - 26 - row * 42;
         this.drawWeightTile(ctx, pan[i].value, bx, by, 38);
       }
     }
 
-    // Bottom wooden tray of 1..10 number tiles
-    drawWoodPanel(ctx, 134, 566, 1012, 104, 22, { fill: POK_PALETTE.woodLight, shadowOffset: 4, borderWidth: 3 });
+    drawWoodPanel(ctx, 134, 566, 1012, 104, 22, { fill: POK_PALETTE.woodLight, shadowOffset: 4, depth: 5, borderWidth: 3 });
     for (let v = 1; v <= 10; v++) {
       const wx = 196 + (v - 1) * 98;
       this.drawWeightTile(ctx, v, wx, 618, 66);
@@ -751,6 +854,7 @@ export class WoodenBlocksScene implements Scene {
     drawWoodPanel(ctx, cx - size * 0.5, cy - size * 0.5, size, size, Math.round(size * 0.22), {
       fill: col,
       shadowOffset: 3,
+      depth: size >= 60 ? 4 : 2,
       borderWidth: 2.6,
     });
     drawCrispText(ctx, String(value), cx, cy - size * 0.08, {
@@ -759,7 +863,6 @@ export class WoodenBlocksScene implements Scene {
       font: FONT_DISPLAY,
       color: '#FFFDF7',
     });
-    // Tiny brass counting dots along bottom of larger tiles
     if (size >= 60) {
       const rows = value > 5 ? 2 : 1;
       for (let i = 0; i < value; i++) {

@@ -9,7 +9,9 @@ import {
   POK_PALETTE,
   RoomMood,
   drawBrassScrew,
-  drawFeltPatch,
+  drawContactShadow,
+  drawDetailedFood,
+  drawGlossySphere,
   drawMontessoriCharacter,
   drawWoodBlockShape,
   drawWoodPanel,
@@ -43,12 +45,12 @@ export class PlayroomShelfScene implements Scene {
   private familyCardIndex = 0;
 
   private toys: ShelfToyCard[] = [
-    { id: 'marble', label: 'Máy Bi Gỗ', accent: POK_PALETTE.terracotta, x: 256, y: 204, w: 236, h: 174, bounce: 0 },
-    { id: 'busyboard', label: 'Bảng Bận Rộn', accent: POK_PALETTE.ochre, x: 522, y: 204, w: 236, h: 174, bounce: 0 },
-    { id: 'train', label: 'Tàu Hỏa Gỗ', accent: POK_PALETTE.slateBlue, x: 788, y: 204, w: 236, h: 174, bounce: 0 },
-    { id: 'blobs', label: 'Đốm Nhạc Mềm', accent: POK_PALETTE.lavender, x: 256, y: 422, w: 236, h: 174, bounce: 0 },
-    { id: 'kitchen', label: 'Căn Bếp Ấm', accent: POK_PALETTE.sage, x: 522, y: 422, w: 236, h: 174, bounce: 0 },
-    { id: 'blocks', label: 'Chữ & Số Gỗ', accent: POK_PALETTE.rose, x: 788, y: 422, w: 236, h: 174, bounce: 0 },
+    { id: 'marble', label: 'Máy Bi Gỗ', accent: POK_PALETTE.terracotta, x: 248, y: 196, w: 242, h: 184, bounce: 0 },
+    { id: 'busyboard', label: 'Bảng Bận Rộn', accent: POK_PALETTE.ochreDark, x: 519, y: 196, w: 242, h: 184, bounce: 0 },
+    { id: 'train', label: 'Tàu Hỏa Gỗ', accent: POK_PALETTE.slateBlue, x: 790, y: 196, w: 242, h: 184, bounce: 0 },
+    { id: 'blobs', label: 'Đốm Nhạc Mềm', accent: POK_PALETTE.lavender, x: 248, y: 416, w: 242, h: 184, bounce: 0 },
+    { id: 'kitchen', label: 'Căn Bếp Ấm', accent: POK_PALETTE.sageDark, x: 519, y: 416, w: 242, h: 184, bounce: 0 },
+    { id: 'blocks', label: 'Chữ & Số Gỗ', accent: POK_PALETTE.rose, x: 790, y: 416, w: 242, h: 184, bounce: 0 },
   ];
 
   enter(app: GameApp): void {
@@ -94,20 +96,17 @@ export class PlayroomShelfScene implements Scene {
 
   onPointerDown(ev: PointerEventData): void {
     if (this.familyCardOpen) {
-      // Close button
       if (Math.hypot(ev.x - 954, ev.y - 166) <= 30) {
         this.familyCardOpen = false;
         soundEngine.playWoodClack(0.5, 1.2);
         return;
       }
-      // Next card button
       if (ev.x >= 352 && ev.x <= 548 && ev.y >= 492 && ev.y <= 552) {
         this.familyCardIndex = (this.familyCardIndex + 1) % BONDING_CARDS.length;
         soundEngine.playCardFlip();
         this.speakCurrentBondingCard();
         return;
       }
-      // Done with parents button
       if (ev.x >= 578 && ev.x <= 916 && ev.y >= 492 && ev.y <= 552) {
         store.incrementBonding();
         store.recordDiscovery('family', 1);
@@ -118,7 +117,6 @@ export class PlayroomShelfScene implements Scene {
         narration.celebrate(BONDING_CARDS[this.familyCardIndex].praise, 'hello_family');
         return;
       }
-      // Outside click closes card gently
       if (ev.x < 310 || ev.x > 970 || ev.y < 140 || ev.y > 580) {
         this.familyCardOpen = false;
       }
@@ -130,27 +128,27 @@ export class PlayroomShelfScene implements Scene {
       const idx = MOOD_ORDER.indexOf(this.mood);
       this.mood = MOOD_ORDER[(idx + 1) % MOOD_ORDER.length];
       soundEngine.playBellChime(this.mood === 'morning' ? 5 : this.mood === 'sunset' ? 2 : 0, 0.16);
-      this.app.particles.emitRipple(111, 240, '#F2C14E');
+      this.app.particles.emitChimeRing(112, 248, POK_PALETTE.ochre);
       return;
     }
 
     // 2. Right potted plant -> gentle rustle sway
-    if (ev.x >= 1094 && ev.x <= 1252 && ev.y >= 260 && ev.y <= 586) {
+    if (ev.x >= 1094 && ev.x <= 1252 && ev.y >= 260 && ev.y <= 596) {
       this.plantSway = 1.0;
       soundEngine.playBrushSand();
       return;
     }
 
     // 3. Wooden duck on top-left of shelf
-    if (Math.hypot(ev.x - 294, ev.y - 122) <= 44) {
+    if (Math.hypot(ev.x - 296, ev.y - 122) <= 44) {
       this.duckBounce = 1;
       soundEngine.playSqueakDuck();
-      this.app.particles.emitRipple(294, 122, '#F2C14E');
+      this.app.particles.emitNote(312, 104, POK_PALETTE.ochre);
       return;
     }
 
     // 4. Family heart mail box on top-right of shelf
-    if (ev.x >= 912 && ev.x <= 1030 && ev.y >= 88 && ev.y <= 162) {
+    if (ev.x >= 912 && ev.x <= 1034 && ev.y >= 88 && ev.y <= 162) {
       this.boxBounce = 1;
       this.familyCardOpen = true;
       soundEngine.playBellChime(3, 0.22);
@@ -191,12 +189,42 @@ export class PlayroomShelfScene implements Scene {
     const b = getVisibleWorldBounds();
     fillLinenBackdrop(ctx, b, this.mood);
 
-    // Warm wooden floor planks
+    // Subtle Montessori wainscoting wood paneling along lower wall
+    const wainsY = 486;
     const floorY = 602;
-    ctx.fillStyle = this.mood === 'night' ? '#49382C' : '#CFA97E';
+    ctx.save();
+    ctx.fillStyle = this.mood === 'night' ? '#363C4D' : '#EAE0CE';
+    ctx.fillRect(b.left, wainsY, b.width, floorY - wainsY);
+    ctx.strokeStyle = this.mood === 'night' ? 'rgba(18,20,28,0.45)' : 'rgba(130,98,66,0.16)';
+    ctx.lineWidth = 2;
+    for (let x = Math.floor(b.left / 48) * 48; x < b.right; x += 48) {
+      ctx.beginPath();
+      ctx.moveTo(x, wainsY);
+      ctx.lineTo(x, floorY);
+      ctx.stroke();
+    }
+    // Wainscoting chair rail
+    drawWoodPanel(ctx, b.left, wainsY - 12, b.width, 16, 0, {
+      fill: this.mood === 'night' ? '#584B40' : '#D9C3A3',
+      shadowOffset: 3,
+      depth: 2,
+      borderWidth: 2,
+    });
+    ctx.restore();
+
+    // Warm oak floorboards
+    const floorG = ctx.createLinearGradient(0, floorY, 0, b.bottom);
+    if (this.mood === 'night') {
+      floorG.addColorStop(0, '#4A392C');
+      floorG.addColorStop(1, '#31251C');
+    } else {
+      floorG.addColorStop(0, '#D4AD82');
+      floorG.addColorStop(1, '#BC8F5F');
+    }
+    ctx.fillStyle = floorG;
     ctx.fillRect(b.left, floorY, b.width, b.bottom - floorY);
-    ctx.strokeStyle = this.mood === 'night' ? 'rgba(20,16,12,0.45)' : 'rgba(118,78,44,0.28)';
-    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = this.mood === 'night' ? 'rgba(20,16,12,0.45)' : 'rgba(118,78,44,0.24)';
+    ctx.lineWidth = 2.2;
     ctx.beginPath();
     ctx.moveTo(b.left, floorY);
     ctx.lineTo(b.right, floorY);
@@ -206,26 +234,34 @@ export class PlayroomShelfScene implements Scene {
     }
     ctx.stroke();
 
-    // Soft round woven rug beneath shelf
+    // Multi-ring woven nursery rug beneath cabinet
     ctx.save();
-    ctx.fillStyle = this.mood === 'night' ? '#61564C' : '#E7DAC6';
+    drawContactShadow(ctx, LOGICAL_W * 0.5, floorY + 46, 488, 48, 0.16);
+    ctx.fillStyle = this.mood === 'night' ? '#60554B' : '#E7DAC6';
     ctx.strokeStyle = POK_PALETTE.ink;
     ctx.lineWidth = 2.4;
     ctx.beginPath();
-    ctx.ellipse(LOGICAL_W * 0.5, floorY + 40, 460, 44, 0, 0, Math.PI * 2);
+    ctx.ellipse(LOGICAL_W * 0.5, floorY + 40, 476, 44, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
-    ctx.strokeStyle = 'rgba(224,122,95,0.45)';
+    ctx.strokeStyle = 'rgba(220,117,88,0.48)';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.ellipse(LOGICAL_W * 0.5, floorY + 40, 440, 34, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(124,174,149,0.5)';
+    ctx.lineWidth = 3;
     ctx.setLineDash([8, 6]);
     ctx.beginPath();
-    ctx.ellipse(LOGICAL_W * 0.5, floorY + 40, 434, 34, 0, 0, Math.PI * 2);
+    ctx.ellipse(LOGICAL_W * 0.5, floorY + 40, 416, 26, 0, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
 
+    this.drawWallArt(ctx);
     this.drawWindow(ctx, time);
     this.drawPlant(ctx, time);
     this.drawShelfTitleBanner(ctx);
-    this.drawShelfFrame(ctx, time);
+    this.drawShelfFrame(ctx);
     this.drawTopProps(ctx, time);
 
     for (const toy of this.toys) {
@@ -237,12 +273,43 @@ export class PlayroomShelfScene implements Scene {
     }
   }
 
+  private drawWallArt(ctx: CanvasRenderingContext2D): void {
+    // Framed botanical print on right wall above plant
+    const fx = 1126;
+    const fy = 128;
+    drawWoodPanel(ctx, fx, fy, 92, 114, 10, {
+      fill: POK_PALETTE.woodLight,
+      shadowOffset: 4,
+      depth: 3,
+      borderWidth: 2.4,
+    });
+    ctx.fillStyle = this.mood === 'night' ? '#4C566A' : POK_PALETTE.paper;
+    roundRectPath(ctx, fx + 9, fy + 9, 74, 96, 4);
+    ctx.fill();
+    ctx.strokeStyle = POK_PALETTE.sageDark;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(fx + 46, fy + 86);
+    ctx.quadraticCurveTo(fx + 44, fy + 50, fx + 46, fy + 28);
+    ctx.stroke();
+    ctx.fillStyle = POK_PALETTE.sage;
+    for (const [lx, ly, rot] of [[fx + 32, fy + 62, -0.6], [fx + 60, fy + 54, 0.6], [fx + 34, fy + 40, -0.45], [fx + 58, fy + 36, 0.45]]) {
+      ctx.save();
+      ctx.translate(lx, ly);
+      ctx.rotate(rot);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 12, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
   private drawWindow(ctx: CanvasRenderingContext2D, time: number): void {
     const wx = 40;
     const wy = 132;
     const ww = 144;
     const wh = 234;
-    drawWoodPanel(ctx, wx, wy, ww, wh, 16, { fill: POK_PALETTE.woodLight, shadowOffset: 4 });
+    drawWoodPanel(ctx, wx, wy, ww, wh, 16, { fill: POK_PALETTE.woodLight, shadowOffset: 5, depth: 4 });
 
     const skyFill =
       this.mood === 'night' ? '#253559' : this.mood === 'sunset' ? '#EFA87B' : '#B9DCF0';
@@ -254,7 +321,6 @@ export class PlayroomShelfScene implements Scene {
     ctx.fill();
     ctx.stroke();
 
-    // Sun / moon / drifting cloud
     if (this.mood === 'night') {
       ctx.fillStyle = '#FFF3C4';
       ctx.beginPath();
@@ -276,7 +342,7 @@ export class PlayroomShelfScene implements Scene {
       ctx.arc(wx + 96, this.mood === 'sunset' ? wy + 146 : wy + 72, 22, 0, Math.PI * 2);
       ctx.fill();
       const cx = wx + 54 + Math.sin(time * 0.35) * 10;
-      ctx.fillStyle = 'rgba(255,253,247,0.85)';
+      ctx.fillStyle = 'rgba(255,253,247,0.88)';
       ctx.beginPath();
       ctx.arc(cx, wy + 96, 13, 0, Math.PI * 2);
       ctx.arc(cx + 15, wy + 92, 16, 0, Math.PI * 2);
@@ -307,15 +373,22 @@ export class PlayroomShelfScene implements Scene {
     ctx.stroke();
     ctx.restore();
 
-    // Diagonal sunbeam across left side during morning/sunset
+    // Window sill lip
+    drawWoodPanel(ctx, wx - 10, wy + wh - 4, ww + 20, 14, 6, {
+      fill: POK_PALETTE.woodMid,
+      shadowOffset: 3,
+      depth: 3,
+      borderWidth: 2.2,
+    });
+
     if (this.mood !== 'night') {
       const floorY = 602;
       ctx.save();
       ctx.fillStyle =
-        this.mood === 'sunset' ? 'rgba(242,193,78,0.08)' : 'rgba(255,248,214,0.12)';
+        this.mood === 'sunset' ? 'rgba(242,193,78,0.1)' : 'rgba(255,248,214,0.14)';
       ctx.beginPath();
-      ctx.moveTo(wx + 14, wy + wh);
-      ctx.lineTo(wx + ww - 14, wy + wh);
+      ctx.moveTo(wx + 14, wy + wh + 6);
+      ctx.lineTo(wx + ww - 14, wy + wh + 6);
       ctx.lineTo(wx + ww + 120, floorY + 60);
       ctx.lineTo(wx + 40, floorY + 60);
       ctx.closePath();
@@ -328,11 +401,16 @@ export class PlayroomShelfScene implements Scene {
     const px = 1172;
     const sway = Math.sin(time * 9) * this.plantSway * 0.14 + Math.sin(time * 1.1) * 0.02;
 
-    // Terracotta pot
+    drawContactShadow(ctx, px, 598, 46, 11, 0.22);
+
     ctx.save();
-    ctx.fillStyle = POK_PALETTE.terracotta;
+    const potG = ctx.createLinearGradient(px - 38, 492, px + 38, 492);
+    potG.addColorStop(0, '#E89073');
+    potG.addColorStop(0.55, POK_PALETTE.terracotta);
+    potG.addColorStop(1, POK_PALETTE.terracottaDark);
+    ctx.fillStyle = potG;
     ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.8;
+    ctx.lineWidth = 2.6;
     ctx.beginPath();
     ctx.moveTo(px - 38, 492);
     ctx.lineTo(px + 38, 492);
@@ -341,12 +419,9 @@ export class PlayroomShelfScene implements Scene {
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    roundRectPath(ctx, px - 44, 480, 88, 16, 6);
-    ctx.fill();
-    ctx.stroke();
+    drawWoodPanel(ctx, px - 44, 478, 88, 18, 6, { fill: POK_PALETTE.terracotta, shadowOffset: 2, depth: 2 });
 
-    // Swaying sage leaves
-    ctx.translate(px, 482);
+    ctx.translate(px, 480);
     ctx.rotate(sway);
     const leaves: Array<[number, number, number, number, string]> = [
       [-28, -42, -0.5, 44, POK_PALETTE.sageDark],
@@ -379,65 +454,96 @@ export class PlayroomShelfScene implements Scene {
 
   private drawShelfTitleBanner(ctx: CanvasRenderingContext2D): void {
     const labelColor = this.mood === 'night' ? '#FBF7F0' : POK_PALETTE.ink;
-    drawCrispText(ctx, 'Phòng Đồ Chơi Gỗ', LOGICAL_W * 0.5, 92, {
-      size: 40,
+    drawCrispText(ctx, 'Phòng Đồ Chơi Gỗ', LOGICAL_W * 0.5, 86, {
+      size: 38,
       weight: 800,
       font: FONT_DISPLAY,
       color: labelColor,
-      outlineColor: this.mood === 'night' ? POK_PALETTE.ink : 'rgba(255,253,247,0.85)',
+      outlineColor: this.mood === 'night' ? POK_PALETTE.ink : 'rgba(255,253,247,0.9)',
       outlineWidth: 6,
     });
-    drawCrispText(ctx, 'Bé thích món nào thì chạm chơi tự nhiên nha', LOGICAL_W * 0.5, 132, {
-      size: 16,
+    drawCrispText(ctx, 'Chạm vào món đồ chơi con thích để khám phá nha', LOGICAL_W * 0.5, 124, {
+      size: 15,
       weight: 700,
       font: FONT_BODY,
       color: this.mood === 'night' ? '#DED5C8' : POK_PALETTE.inkSoft,
     });
   }
 
-  private drawShelfFrame(ctx: CanvasRenderingContext2D, _time: number): void {
-    // Outer wooden cabinet
-    drawWoodPanel(ctx, 218, 162, 844, 468, 22, {
+  private drawShelfFrame(ctx: CanvasRenderingContext2D): void {
+    // Ground contact shadow under entire cabinet
+    drawContactShadow(ctx, LOGICAL_W * 0.5, 628, 446, 20, 0.24);
+
+    // Outer thick walnut cabinet shell
+    drawWoodPanel(ctx, 214, 158, 852, 474, 22, {
       fill: POK_PALETTE.walnut,
-      grainColor: 'rgba(60, 38, 20, 0.2)',
+      grainColor: 'rgba(60, 38, 20, 0.22)',
       shadowOffset: 8,
+      depth: 6,
       borderWidth: 3.4,
     });
 
-    // Warm cream backboard behind cubbies
-    drawWoodPanel(ctx, 238, 182, 804, 424, 14, {
-      fill: this.mood === 'night' ? '#6D6257' : '#F3E9D7',
+    // Warm cream backboard inside cabinet
+    drawWoodPanel(ctx, 236, 180, 808, 428, 12, {
+      fill: this.mood === 'night' ? '#6D6257' : '#EFE3CE',
       grainColor: 'rgba(130, 98, 66, 0.08)',
       shadowOffset: 0,
-      borderWidth: 2.2,
+      depth: 0,
+      borderWidth: 2,
     });
 
-    // Middle shelf ledge
-    drawWoodPanel(ctx, 226, 388, 828, 24, 8, {
+    // REAL 2.5D vertical wooden dividers separating the 3 columns!
+    for (const dx of [496, 767]) {
+      drawWoodPanel(ctx, dx, 180, 17, 428, 4, {
+        fill: POK_PALETTE.walnutDeep,
+        shadowOffset: 0,
+        depth: 0,
+        borderWidth: 2.2,
+        verticalGrain: true,
+      });
+    }
+
+    // Top row wooden shelf floor with slight depth shadow
+    ctx.fillStyle = 'rgba(60, 40, 22, 0.12)';
+    ctx.fillRect(236, 180, 808, 16);
+    ctx.fillRect(236, 404, 808, 14);
+
+    // Horizontal middle shelf divider plank
+    drawWoodPanel(ctx, 222, 384, 836, 24, 7, {
       fill: POK_PALETTE.woodDark,
-      shadowOffset: 4,
-      borderWidth: 2.8,
+      shadowOffset: 3,
+      depth: 5,
+      borderWidth: 2.6,
     });
 
-    // Top shelf cap
-    drawWoodPanel(ctx, 210, 152, 860, 24, 9, {
+    // Bottom wooden plinth lip
+    drawWoodPanel(ctx, 222, 600, 836, 24, 7, {
+      fill: POK_PALETTE.woodDark,
+      shadowOffset: 2,
+      depth: 4,
+      borderWidth: 2.6,
+    });
+
+    // Top wooden overhanging cap
+    drawWoodPanel(ctx, 204, 146, 872, 24, 9, {
       fill: POK_PALETTE.woodMid,
       shadowOffset: 3,
+      depth: 5,
       borderWidth: 3,
     });
 
-    // Subtle brass corner screws
-    drawBrassScrew(ctx, 224, 164, 5);
-    drawBrassScrew(ctx, 1056, 164, 5);
+    drawBrassScrew(ctx, 222, 158, 5);
+    drawBrassScrew(ctx, 1058, 158, 5);
   }
 
   private drawTopProps(ctx: CanvasRenderingContext2D, time: number): void {
-    // Left top wooden duck toy
-    const duckY = 126 - Math.abs(Math.sin(this.duckBounce * Math.PI)) * 18;
+    // Left top wooden duck toy with contact shadow
+    drawContactShadow(ctx, 296, 146, 28, 6, 0.22);
+    const duckY = 122 - Math.abs(Math.sin(this.duckBounce * Math.PI)) * 18;
     ctx.save();
-    ctx.translate(294, duckY);
+    ctx.translate(296, duckY);
     ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.6;
+    ctx.lineWidth = 2.4;
     ctx.fillStyle = POK_PALETTE.ochre;
     ctx.beginPath();
     ctx.ellipse(0, 10, 22, 16, 0, 0, Math.PI * 2);
@@ -459,18 +565,19 @@ export class PlayroomShelfScene implements Scene {
     ctx.restore();
 
     // Right top Family Heart Mailbox
+    drawContactShadow(ctx, 972, 148, 54, 7, 0.22);
     const bScale = 1 + Math.sin(this.boxBounce * Math.PI) * 0.12;
     ctx.save();
-    ctx.translate(970, 126);
+    ctx.translate(972, 120);
     ctx.scale(bScale, bScale);
-    drawWoodPanel(ctx, -56, -28, 112, 54, 14, {
+    drawWoodPanel(ctx, -66, -28, 132, 54, 14, {
       fill: POK_PALETTE.feltRose,
       shadowOffset: 3,
+      depth: 4,
       borderWidth: 2.6,
     });
-    // Little wooden heart stamp
     ctx.save();
-    ctx.translate(-26, 0);
+    ctx.translate(-39, 0);
     ctx.scale(0.36, 0.36);
     ctx.fillStyle = POK_PALETTE.terracotta;
     ctx.strokeStyle = INK;
@@ -484,7 +591,7 @@ export class PlayroomShelfScene implements Scene {
     ctx.stroke();
     ctx.restore();
 
-    drawCrispText(ctx, 'Thư Nhà', 16, 0 + Math.sin(time * 2.2) * 0.8, {
+    drawCrispText(ctx, 'Thư Nhà', 16, Math.sin(time * 2.2) * 0.6, {
       size: 16,
       weight: 800,
       font: FONT_DISPLAY,
@@ -496,99 +603,99 @@ export class PlayroomShelfScene implements Scene {
   private drawToyCubby(ctx: CanvasRenderingContext2D, toy: ShelfToyCard, time: number): void {
     const cx = toy.x + toy.w * 0.5;
     const cy = toy.y + toy.h * 0.5;
-    const sc = 1 + Math.sin(toy.bounce * Math.PI) * 0.06;
+    const sc = 1 + Math.sin(toy.bounce * Math.PI) * 0.055;
 
     ctx.save();
     ctx.translate(cx, cy);
     ctx.scale(sc, sc);
     ctx.translate(-cx, -cy);
 
-    // Recessed warm shadow mat
-    drawFeltPatch(ctx, toy.x + 8, toy.y + 8, toy.w - 16, toy.h - 40, 16, POK_PALETTE.paper, 'rgba(118,78,44,0.2)');
+    // Inner recessed cubby wood floor plane
+    const shelfFloorY = toy.y + toy.h - 40;
+    ctx.fillStyle = this.mood === 'night' ? '#8A7866' : '#DFC39F';
+    ctx.beginPath();
+    ctx.moveTo(toy.x + 8, shelfFloorY - 12);
+    ctx.lineTo(toy.x + toy.w - 8, shelfFloorY - 12);
+    ctx.lineTo(toy.x + toy.w - 2, shelfFloorY + 6);
+    ctx.lineTo(toy.x + 2, shelfFloorY + 6);
+    ctx.closePath();
+    ctx.fill();
+    drawContactShadow(ctx, cx, shelfFloorY - 2, 76, 10, 0.16);
 
-    // Animated miniature preview inside each cubby
+    // Soft pastel backdrop card inside cubby
+    const bgG = ctx.createRadialGradient(cx, toy.y + 70, 12, cx, toy.y + 74, 110);
+    bgG.addColorStop(0, '#FFFDF7');
+    bgG.addColorStop(1, '#F3E8D5');
+    ctx.fillStyle = bgG;
+    roundRectPath(ctx, toy.x + 12, toy.y + 6, toy.w - 24, toy.h - 56, 14);
+    ctx.fill();
+
+    // Rich 2.5D animated miniature toy standing on shelf floor
     const px = cx;
-    const py = toy.y + 72;
+    const py = toy.y + 76;
     switch (toy.id) {
       case 'marble': {
-        drawWoodPanel(ctx, px - 58, py - 24, 116, 12, 5, { fill: POK_PALETTE.woodDark, shadowOffset: 2, borderWidth: 2.2 });
+        drawWoodPanel(ctx, px - 64, py - 34, 128, 72, 10, { fill: POK_PALETTE.woodLight, shadowOffset: 2, depth: 3, borderWidth: 2.2 });
         ctx.save();
-        ctx.translate(px, py - 2);
+        ctx.translate(px - 12, py - 6);
         ctx.rotate(0.24);
-        drawWoodPanel(ctx, -46, -6, 92, 10, 5, { fill: POK_PALETTE.woodMid, shadowOffset: 1, borderWidth: 2 });
+        drawWoodPanel(ctx, -44, -6, 88, 12, 5, { fill: POK_PALETTE.walnut, shadowOffset: 0, depth: 2, borderWidth: 2 });
         ctx.restore();
-        const mx = px - 26 + ((time * 34) % 58);
-        const my = py - 26 + (mx - (px - 26)) * 0.22;
-        ctx.fillStyle = POK_PALETTE.terracotta;
-        ctx.strokeStyle = INK;
-        ctx.lineWidth = 2.4;
-        ctx.beginPath();
-        ctx.arc(mx, my, 10, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        // Little brass bell
-        ctx.fillStyle = POK_PALETTE.ochre;
-        ctx.beginPath();
-        ctx.arc(px + 28, py + 18, 16, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
+        const prog = (time * 0.45) % 1;
+        const mx = px - 42 + prog * 80;
+        const my = py - 24 + prog * 24;
+        drawGlossySphere(ctx, mx, my, 10.5, POK_PALETTE.terracotta, 'glass');
+        drawGlossySphere(ctx, px + 34, py + 16, 15, POK_PALETTE.ochre, 'wood');
         break;
       }
       case 'busyboard': {
-        drawWoodPanel(ctx, px - 64, py - 34, 128, 72, 12, { fill: POK_PALETTE.woodMid, shadowOffset: 2, borderWidth: 2.2 });
-        // Spinning little gear
+        drawWoodPanel(ctx, px - 68, py - 34, 136, 74, 12, { fill: POK_PALETTE.woodMid, shadowOffset: 2, depth: 4, borderWidth: 2.2, screws: true });
         ctx.save();
-        ctx.translate(px - 28, py + 2);
+        ctx.translate(px - 28, py + 4);
         ctx.rotate(time * 0.9);
-        ctx.fillStyle = POK_PALETTE.ochre;
+        ctx.fillStyle = POK_PALETTE.ochreDark;
         ctx.strokeStyle = INK;
-        ctx.lineWidth = 2.2;
-        for (let i = 0; i < 6; i++) {
-          ctx.rotate(Math.PI / 3);
-          ctx.fillRect(-5, -24, 10, 12);
+        ctx.lineWidth = 2.0;
+        for (let i = 0; i < 8; i++) {
+          ctx.rotate(Math.PI / 4);
+          ctx.fillRect(-4.5, -26, 9, 12);
+          ctx.strokeRect(-4.5, -26, 9, 12);
         }
+        ctx.fillStyle = POK_PALETTE.ochre;
         ctx.beginPath();
-        ctx.arc(0, 0, 17, 0, Math.PI * 2);
+        ctx.arc(0, 0, 16, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = POK_PALETTE.woodLight;
+        ctx.beginPath();
+        ctx.arc(0, 0, 6, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
         ctx.restore();
-        // Toggle switch + lit bulb
-        ctx.fillStyle = POK_PALETTE.terracotta;
-        ctx.strokeStyle = INK;
-        ctx.lineWidth = 2.2;
-        roundRectPath(ctx, px + 14, py - 10, 32, 22, 11);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = POK_PALETTE.cream;
-        ctx.beginPath();
-        ctx.arc(px + (Math.sin(time * 1.4) > 0 ? 36 : 24), py + 1, 8, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
+        drawGlossySphere(ctx, px + 30, py - 10, 14, Math.sin(time * 1.4) > 0 ? POK_PALETTE.ochre : '#D6CFC4', 'glass');
+        drawWoodPanel(ctx, px + 14, py + 10, 32, 18, 9, { fill: POK_PALETTE.terracotta, shadowOffset: 0, depth: 2, borderWidth: 2 });
+        drawGlossySphere(ctx, px + (Math.sin(time * 1.4) > 0 ? 36 : 24), py + 19, 6.5, POK_PALETTE.cream, 'rubber');
         break;
       }
       case 'train': {
-        const dx = Math.sin(time * 1.1) * 16;
-        ctx.strokeStyle = POK_PALETTE.walnut;
-        ctx.lineWidth = 5;
+        const dx = Math.sin(time * 1.1) * 14;
+        ctx.strokeStyle = POK_PALETTE.walnutDeep;
+        ctx.lineWidth = 6;
         ctx.beginPath();
-        ctx.moveTo(px - 72, py + 28);
-        ctx.lineTo(px + 72, py + 28);
+        ctx.moveTo(px - 74, py + 32);
+        ctx.lineTo(px + 74, py + 32);
         ctx.stroke();
         ctx.save();
-        ctx.translate(px + dx, py + 2);
-        drawWoodPanel(ctx, -40, -8, 50, 26, 5, { fill: POK_PALETTE.slateBlue, shadowOffset: 1, borderWidth: 2.2 });
-        drawWoodPanel(ctx, -4, -24, 28, 42, 5, { fill: POK_PALETTE.terracotta, shadowOffset: 1, borderWidth: 2.2 });
-        ctx.fillStyle = POK_PALETTE.walnutDeep;
-        ctx.strokeStyle = INK;
-        ctx.lineWidth = 2;
-        ctx.fillRect(-30, -24, 12, 16);
-        ctx.strokeRect(-30, -24, 12, 16);
-        for (const wx of [-26, -2, 16]) {
-          ctx.fillStyle = POK_PALETTE.ochre;
-          ctx.beginPath();
-          ctx.arc(wx, 20, 9, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
+        ctx.translate(px + dx, py + 4);
+        drawWoodPanel(ctx, -44, -8, 56, 26, 6, { fill: POK_PALETTE.slateBlue, shadowOffset: 0, depth: 3, borderWidth: 2.2 });
+        drawWoodPanel(ctx, -4, -26, 34, 44, 6, { fill: POK_PALETTE.terracotta, shadowOffset: 0, depth: 3, borderWidth: 2.2 });
+        ctx.fillStyle = POK_PALETTE.feltBlue;
+        roundRectPath(ctx, 4, -18, 18, 14, 4);
+        ctx.fill();
+        ctx.stroke();
+        drawWoodPanel(ctx, -32, -26, 12, 18, 3, { fill: POK_PALETTE.brass, shadowOffset: 0, depth: 0, borderWidth: 2 });
+        for (const wx of [-28, -4, 18]) {
+          drawGlossySphere(ctx, wx, 21, 9, POK_PALETTE.ochre, 'wood');
         }
         ctx.restore();
         break;
@@ -596,62 +703,56 @@ export class PlayroomShelfScene implements Scene {
       case 'blobs': {
         const palette = [POK_PALETTE.terracotta, POK_PALETTE.ochre, POK_PALETTE.sage, POK_PALETTE.slateBlue];
         palette.forEach((col, i) => {
-          const bx = px - 48 + i * 32;
+          const bx = px - 52 + i * 35;
           const hop = Math.abs(Math.sin(time * 3 + i * 0.9)) * 10;
-          const r = 18 - i * 1.2;
-          ctx.fillStyle = col;
-          ctx.strokeStyle = INK;
-          ctx.lineWidth = 2.4;
-          ctx.beginPath();
-          ctx.ellipse(bx, py + 12 - hop, r, r * 1.12, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
+          const r = 18 - i * 1.1;
+          drawContactShadow(ctx, bx, py + 31, r * 0.85, 4.5, 0.16);
+          drawGlossySphere(ctx, bx, py + 12 - hop, r, col, 'rubber');
           ctx.fillStyle = INK;
           ctx.beginPath();
-          ctx.arc(bx - 4, py + 8 - hop, 2.2, 0, Math.PI * 2);
-          ctx.arc(bx + 4, py + 8 - hop, 2.2, 0, Math.PI * 2);
+          ctx.arc(bx - 4.5, py + 9 - hop, 2.3, 0, Math.PI * 2);
+          ctx.arc(bx + 4.5, py + 9 - hop, 2.3, 0, Math.PI * 2);
           ctx.fill();
         });
         break;
       }
       case 'kitchen': {
-        // Cozy simmering pot + rising steam curls
-        ctx.fillStyle = POK_PALETTE.terracotta;
-        ctx.strokeStyle = INK;
-        ctx.lineWidth = 2.6;
-        roundRectPath(ctx, px - 40, py - 8, 80, 44, 14);
-        ctx.fill();
-        ctx.stroke();
+        // Two-handled terracotta soup pot with steam & carrot
+        drawDetailedFood(ctx, 'carrot', px + 44, py + 18, 0.72, 0);
+        drawWoodPanel(ctx, px - 48, py - 4, 80, 40, 14, { fill: POK_PALETTE.terracotta, shadowOffset: 2, depth: 3, borderWidth: 2.4 });
         ctx.fillStyle = '#F2C14E';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.2;
         ctx.beginPath();
-        ctx.ellipse(px, py - 8, 36, 9, 0, 0, Math.PI * 2);
+        ctx.ellipse(px - 8, py - 4, 34, 9, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
-        ctx.strokeStyle = 'rgba(130, 110, 96, 0.55)';
-        ctx.lineWidth = 3;
+        ctx.strokeStyle = 'rgba(255,253,247,0.85)';
+        ctx.lineWidth = 3.5;
         for (let i = -1; i <= 1; i++) {
-          const sy = py - 24 - ((time * 18 + (i + 1) * 9) % 18);
+          const sy = py - 18 - ((time * 18 + (i + 1) * 9) % 18);
           ctx.beginPath();
-          ctx.arc(px + i * 18, sy, 5, Math.PI * 0.6, Math.PI * 1.8);
+          ctx.arc(px - 8 + i * 16, sy, 5.5, 0, Math.PI * 2);
           ctx.stroke();
         }
         break;
       }
       case 'blocks': {
-        drawWoodBlockShape(ctx, 'rect', px - 24, py + 14, 44, 34, POK_PALETTE.slateBlue);
-        drawWoodBlockShape(ctx, 'rect', px + 24, py + 14, 44, 34, POK_PALETTE.terracotta);
-        drawWoodBlockShape(ctx, 'triangle', px, py - 18, 52, 36, POK_PALETTE.ochre);
-        drawCrispText(ctx, 'A', px - 24, py + 15, { size: 18, weight: 800, color: '#FFFDF7' });
-        drawCrispText(ctx, '3', px + 24, py + 15, { size: 18, weight: 800, color: '#FFFDF7' });
+        drawWoodBlockShape(ctx, 'arch', px - 26, py + 12, 54, 42, POK_PALETTE.sage);
+        drawWoodBlockShape(ctx, 'rect', px + 26, py + 14, 42, 38, POK_PALETTE.terracotta);
+        drawWoodBlockShape(ctx, 'triangle', px + 26, py - 14, 44, 34, POK_PALETTE.ochre);
+        drawCrispText(ctx, 'A', px + 26, py + 15, { size: 17, weight: 800, color: '#FFFDF7' });
+        drawGlossySphere(ctx, px - 26, py + 24, 9, POK_PALETTE.rose, 'glass');
         break;
       }
     }
 
-    // Wooden nameplate underneath
-    drawWoodPanel(ctx, px - 84, toy.y + toy.h - 32, 168, 30, 12, {
+    // Wooden nameplate mounted neatly on shelf front lip
+    drawWoodPanel(ctx, px - 86, toy.y + toy.h - 32, 172, 30, 12, {
       fill: toy.accent,
       shadowOffset: 2,
-      borderWidth: 2.4,
+      depth: 3,
+      borderWidth: 2.3,
     });
     drawCrispText(ctx, toy.label, px, toy.y + toy.h - 16, {
       size: 16,
@@ -673,15 +774,16 @@ export class PlayroomShelfScene implements Scene {
     drawWoodPanel(ctx, 316, 146, 648, 428, 28, {
       fill: POK_PALETTE.paper,
       shadowOffset: 8,
-      borderWidth: 3.6,
+      depth: 6,
+      borderWidth: 3.4,
       screws: true,
     });
 
-    // Close button
     drawWoodPanel(ctx, 926, 140, 54, 52, 26, {
       fill: POK_PALETTE.feltRose,
       shadowOffset: 3,
-      borderWidth: 2.8,
+      depth: 3,
+      borderWidth: 2.6,
     });
     drawCrispText(ctx, '✕', 953, 167, { size: 22, weight: 800, color: INK });
 
@@ -694,11 +796,9 @@ export class PlayroomShelfScene implements Scene {
       color: POK_PALETTE.terracotta,
     });
 
-    // Wrap prompt cleanly
     const prompt = store.formatPrompt(card.prompt);
     this.drawWrappedText(ctx, prompt, 640, 386, 540, 28, 21);
 
-    // Buttons
     drawRoundedCard(ctx, 352, 492, 196, 58, 18, POK_PALETTE.feltYellow, INK, 4);
     drawCrispText(ctx, 'Thẻ khác', 450, 521, { size: 20, weight: 800, font: FONT_DISPLAY, color: INK });
 
