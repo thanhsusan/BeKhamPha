@@ -1,9 +1,9 @@
-import { DifficultyLevel, LEVEL_META, store, WorldId } from '../state/store';
+import { DifficultyLevel, store, WorldId } from '../state/store';
 import { resumeSharedAudio, soundEngine, suspendSharedAudio } from '../audio/soundEngine';
 import { musicEngine } from '../audio/musicEngine';
 import { narration, SpeakState } from '../audio/narration';
 import { updateManager } from '../update/updateManager';
-import { ParticleSystem, drawStarPath } from './particles';
+import { ParticleSystem } from './particles';
 import {
   LOGICAL_H,
   LOGICAL_W,
@@ -16,12 +16,19 @@ import {
   FONT_DISPLAY,
   INK,
   drawCrispText,
-  drawRoundedCard,
   roundRectPath,
 } from '../graphics/uiKit';
-import { drawSprite } from '../assets/spriteLoader';
+import { POK_PALETTE, drawMontessoriCharacter, drawWoodPanel } from '../graphics/pokArt';
 
-export type SceneId = 'maker' | 'home' | WorldId;
+export type SceneId =
+  | 'shelf'
+  | 'marble'
+  | 'busyboard'
+  | 'train'
+  | 'blobs'
+  | 'kitchen'
+  | 'blocks'
+  | 'home';
 
 export interface PointerEventData {
   id: number;
@@ -145,12 +152,10 @@ export class GameApp {
   private closeModal: () => void;
   private playTimerId = 0;
   private biboBounce = 0;
-  private starBounce = 0;
-  private lastKnownStars = store.getTotalStars();
   private sceneFade = 0;
-  private levelUpBanner: { level: DifficultyLevel; timer: number } | null = null;
   private dpr = 1;
   private vignetteCanvas: HTMLCanvasElement | null = null;
+  private seenScenes = new Set<SceneId>();
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -174,27 +179,6 @@ export class GameApp {
       this.speakState = st;
     });
 
-    store.onLevelUp((_world, newLevel) => {
-      this.levelUpBanner = { level: newLevel, timer: 3.2 };
-      this.particles.burstConfetti(LOGICAL_W / 2, 190, 32);
-      void narration.celebrate(`Hoan hô! {name} lên cấp ${LEVEL_META[newLevel].short} rồi nè!`, 'level_up', 'level_up');
-    });
-
-    store.subscribe(() => {
-      const nowStars = store.getTotalStars();
-      if (nowStars > this.lastKnownStars) {
-        const delta = nowStars - this.lastKnownStars;
-        this.starBounce = 1;
-        this.particles.emitFloatingText(
-          Math.max(120, Math.min(LOGICAL_W - 120, this.pointerX)),
-          Math.max(110, Math.min(LOGICAL_H - 90, this.pointerY - 24)),
-          `+${delta} ★`,
-          '#FFD166'
-        );
-      }
-      this.lastKnownStars = nowStars;
-    });
-
     this.resize();
     window.addEventListener('resize', () => this.resize());
     this.bindPointers();
@@ -207,8 +191,8 @@ export class GameApp {
       if (this.currentScene?.onBack?.()) {
         return 'handled';
       }
-      if (this.currentScene && !this.currentScene.hideBackButton && this.currentScene.id !== 'home') {
-        this.switchScene('home');
+      if (this.currentScene && !this.currentScene.hideBackButton && this.currentScene.id !== 'shelf') {
+        this.switchScene('shelf');
         return 'handled';
       }
       return 'home';
@@ -230,21 +214,21 @@ export class GameApp {
     this.scenes.set(scene.id, scene);
   }
 
-  getCurrentSceneId(): SceneId {
-    return this.currentScene?.id ?? 'maker';
+  hasSeenScene(id: SceneId): boolean {
+    return this.seenScenes.has(id);
   }
 
-  private getActiveLevelWorld(): WorldId | null {
-    if (!this.currentScene) return null;
-    if (this.currentScene.levelWorldId) return this.currentScene.levelWorldId;
-    if (this.currentScene.id !== 'home' && this.currentScene.id !== 'maker') {
-      return this.currentScene.id;
-    }
-    return null;
+  markSceneSeen(id: SceneId): void {
+    this.seenScenes.add(id);
+  }
+
+  getCurrentSceneId(): SceneId {
+    return this.currentScene?.id ?? 'shelf';
   }
 
   switchScene(id: SceneId): void {
-    const next = this.scenes.get(id);
+    const resolvedId: SceneId = id === 'home' ? 'shelf' : id;
+    const next = this.scenes.get(resolvedId);
     if (!next) return;
     if (this.currentScene) {
       this.currentScene.exit();
@@ -310,8 +294,8 @@ export class GameApp {
     const octx = off.getContext('2d');
     if (!octx) return null;
     const g = octx.createRadialGradient(80, 42, 42, 80, 45, 96);
-    g.addColorStop(0, 'rgba(59, 49, 43, 0)');
-    g.addColorStop(1, 'rgba(59, 49, 43, 0.09)');
+    g.addColorStop(0, 'rgba(60, 49, 43, 0)');
+    g.addColorStop(1, 'rgba(60, 49, 43, 0.08)');
     octx.fillStyle = g;
     octx.fillRect(0, 0, 160, 90);
     this.vignetteCanvas = off;
@@ -337,61 +321,46 @@ export class GameApp {
       const ev = toWorld(e);
       this.pointerX = ev.x;
       this.pointerY = ev.y;
-      this.particles.emitRipple(ev.x, ev.y);
+      this.particles.emitRipple(ev.x, ev.y, 'rgba(222, 180, 130, 0.65)');
 
-      // 1. Top-Left Home Back button (in sub-scenes)
-      if (this.currentScene && !this.currentScene.hideBackButton && this.currentScene.id !== 'home') {
-        if (ev.x >= 16 && ev.x <= 86 && ev.y >= 16 && ev.y <= 82) {
-          soundEngine.playWoodClack(0.7, 1.2);
-          narration.triggerHaptic(12);
-          this.switchScene('home');
-          return;
-        }
-      }
-
-      // 2. Top-Right Music Toggle Button
-      if (Math.hypot(ev.x - (LOGICAL_W - 252), ev.y - 45) <= 28) {
-        const nextMusic = !store.getState().musicEnabled;
-        store.update({ musicEnabled: nextMusic });
-        soundEngine.playPop(nextMusic ? 1.2 : 0.85);
-        narration.triggerHaptic(10);
-        return;
-      }
-
-      // 2b. Top-Right Level Selector Pill (in sub-scenes & adventure: x=1054..1254, y=80..114)
-      const lvWorld = this.getActiveLevelWorld();
-      if (lvWorld) {
-        if (ev.x >= 1054 && ev.x <= 1254 && ev.y >= 78 && ev.y <= 116) {
-          const seg = Math.floor((ev.x - 1054) / (200 / 3));
-          const lv = (Math.max(1, Math.min(3, seg + 1)) as DifficultyLevel);
-          if (store.getWorldLevel(lvWorld) !== lv) {
-            store.setWorldLevel(lvWorld, lv);
-            soundEngine.playMarimba(lv + 2, 0.24);
-            narration.triggerHaptic(14);
-            this.particles.burstStars(1054 + seg * 66 + 33, 96, 8);
-            this.currentScene?.onLevelChange?.(lv);
+      // 1. Top-Left Shelf Back button (when inside a toy)
+      if (this.currentScene && !this.currentScene.hideBackButton && this.currentScene.id !== 'shelf') {
+        if (ev.x >= 16 && ev.x <= 84 && ev.y >= 16 && ev.y <= 78) {
+          soundEngine.playWoodClack(0.65, 1.15);
+          narration.triggerHaptic(10);
+          if (!this.currentScene.onBack?.()) {
+            this.switchScene('shelf');
           }
           return;
         }
       }
 
-      // 3. Top-Right Parent Gear (1.6-second hold)
-      if (Math.hypot(ev.x - (LOGICAL_W - 46), ev.y - 45) <= 34) {
-        this.gearHoldStart = performance.now();
-        this.gearHoldPointerId = ev.id;
-        this.gearHoldProgress = 0;
-        soundEngine.playPop(0.9);
+      // 2. Top-Right Music Toggle Button (cx = LOGICAL_W - 108, cy = 44)
+      if (Math.hypot(ev.x - (LOGICAL_W - 108), ev.y - 44) <= 26) {
+        const nextMusic = !store.getState().musicEnabled;
+        store.update({ musicEnabled: nextMusic });
+        soundEngine.playPop(nextMusic ? 1.18 : 0.85);
+        narration.triggerHaptic(8);
         return;
       }
 
-      // 4. Bottom-Left Bibo Companion tap (repeat instruction)
-      if (Math.hypot(ev.x - 56, ev.y - (LOGICAL_H - 54)) <= 44) {
+      // 3. Top-Right Parent Gear (hold 1.5s) (cx = LOGICAL_W - 46, cy = 44)
+      if (Math.hypot(ev.x - (LOGICAL_W - 46), ev.y - 44) <= 32) {
+        this.gearHoldStart = performance.now();
+        this.gearHoldPointerId = ev.id;
+        this.gearHoldProgress = 0;
+        soundEngine.playPop(0.92);
+        return;
+      }
+
+      // 4. Bottom-Left Bibo Wooden Companion (repeat gentle hint on tap)
+      if (Math.hypot(ev.x - 52, ev.y - (LOGICAL_H - 50)) <= 40) {
         this.biboBounce = 1;
-        soundEngine.playPop(1.25);
-        narration.triggerHaptic(10);
+        soundEngine.playPop(1.22);
+        narration.triggerHaptic(8);
         const msg =
           this.currentScene?.getRepeatInstruction() ??
-          'Chào {name}! Chạm vào đồ chơi để khám phá nha!';
+          'Chào {name}! Chạm vào đồ chơi gỗ để khám phá nha!';
         const clipId = this.currentScene?.getRepeatClipId?.();
         narration.speak(msg, { clipId, interrupt: true, priority: 'essential' });
         return;
@@ -406,7 +375,7 @@ export class GameApp {
       this.pointerX = ev.x;
       this.pointerY = ev.y;
       if (this.gearHoldPointerId === ev.id) {
-        if (Math.hypot(ev.x - (LOGICAL_W - 46), ev.y - 45) > 46) {
+        if (Math.hypot(ev.x - (LOGICAL_W - 46), ev.y - 44) > 46) {
           this.gearHoldStart = null;
           this.gearHoldPointerId = null;
           this.gearHoldProgress = 0;
@@ -436,17 +405,8 @@ export class GameApp {
     if (this.biboBounce > 0) {
       this.biboBounce = Math.max(0, this.biboBounce - dt * 3);
     }
-    if (this.starBounce > 0) {
-      this.starBounce = Math.max(0, this.starBounce - dt * 3.4);
-    }
     if (this.sceneFade > 0) {
-      this.sceneFade = Math.max(0, this.sceneFade - dt * 4.2);
-    }
-    if (this.levelUpBanner) {
-      this.levelUpBanner.timer -= dt;
-      if (this.levelUpBanner.timer <= 0) {
-        this.levelUpBanner = null;
-      }
+      this.sceneFade = Math.max(0, this.sceneFade - dt * 3.8);
     }
     if (this.gearHoldStart !== null) {
       const elapsed = (performance.now() - this.gearHoldStart) / 1000;
@@ -467,8 +427,6 @@ export class GameApp {
     const ctx = this.ctx;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
 
-    // Transform into logical 1280x720 coordinate system WITHOUT hard clipping,
-    // allowing scenes to paint full-bleed sky & ground edge-to-edge on any screen ratio.
     ctx.save();
     ctx.translate(this.viewport.offsetX, this.viewport.offsetY);
     ctx.scale(this.viewport.scale, this.viewport.scale);
@@ -477,7 +435,6 @@ export class GameApp {
     this.currentScene?.render(ctx, this.time);
     this.particles.draw(ctx);
 
-    // Cached warm storybook edge vignette (zero per-frame gradient allocation!)
     const vig = this.getVignetteCanvas();
     if (vig) {
       ctx.drawImage(vig, b.left, b.top, b.width, b.height);
@@ -487,8 +444,8 @@ export class GameApp {
 
     if (this.sceneFade > 0) {
       ctx.save();
-      ctx.globalAlpha = this.sceneFade * 0.55;
-      ctx.fillStyle = '#FFF9EE';
+      ctx.globalAlpha = this.sceneFade * 0.45;
+      ctx.fillStyle = POK_PALETTE.paper;
       ctx.fillRect(b.left, b.top, b.width, b.height);
       ctx.restore();
     }
@@ -497,96 +454,91 @@ export class GameApp {
   }
 
   private renderChrome(ctx: CanvasRenderingContext2D): void {
-    // 1. Back button on sub-scenes
-    if (this.currentScene && !this.currentScene.hideBackButton && this.currentScene.id !== 'home') {
-      drawRoundedCard(ctx, 18, 18, 64, 58, 20, '#FFE8B8', INK, 4);
+    // 1. Minimal wooden Shelf-back button (2x2 toy grid icon)
+    if (this.currentScene && !this.currentScene.hideBackButton && this.currentScene.id !== 'shelf') {
+      drawWoodPanel(ctx, 18, 18, 62, 56, 18, {
+        fill: POK_PALETTE.woodLight,
+        shadowOffset: 3,
+        borderWidth: 2.8,
+      });
       ctx.save();
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 4.5;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.beginPath();
-      ctx.moveTo(58, 47);
-      ctx.lineTo(36, 47);
-      ctx.lineTo(47, 36);
-      ctx.moveTo(36, 47);
-      ctx.lineTo(47, 58);
-      ctx.stroke();
+      const sqs: Array<[number, number, string]> = [
+        [33, 31, POK_PALETTE.terracotta],
+        [52, 31, POK_PALETTE.ochre],
+        [33, 49, POK_PALETTE.sage],
+        [52, 49, POK_PALETTE.slateBlue],
+      ];
+      for (const [sx, sy, col] of sqs) {
+        ctx.fillStyle = col;
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2;
+        roundRectPath(ctx, sx, sy, 13, 12, 3.5);
+        ctx.fill();
+        ctx.stroke();
+      }
       ctx.restore();
     }
 
-    // 2. Top-Right Music Toggle Button (x = 1028, y = 45)
-    const mx = LOGICAL_W - 252;
-    const my = 45;
+    // 2. Top-Right Music Toggle Button (cx = LOGICAL_W - 108, cy = 44)
+    const mx = LOGICAL_W - 108;
+    const my = 44;
     const musicOn = store.getState().musicEnabled;
     ctx.save();
-    ctx.fillStyle = musicOn ? '#D8F3DC' : '#F3E9D8';
+    ctx.fillStyle = musicOn ? POK_PALETTE.feltSage : 'rgba(246, 239, 226, 0.9)';
     ctx.strokeStyle = INK;
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 2.8;
     ctx.beginPath();
-    ctx.arc(mx, my, 25, 0, Math.PI * 2);
+    ctx.arc(mx, my, 23, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    // Musical note icon
-    ctx.fillStyle = musicOn ? '#2A9D8F' : '#8A7B6D';
-    ctx.strokeStyle = musicOn ? '#2A9D8F' : '#8A7B6D';
-    ctx.lineWidth = 2.6;
+    ctx.fillStyle = musicOn ? POK_PALETTE.sageDark : '#8B7D72';
+    ctx.strokeStyle = musicOn ? POK_PALETTE.sageDark : '#8B7D72';
+    ctx.lineWidth = 2.4;
     ctx.beginPath();
-    ctx.ellipse(mx - 5, my + 7, 5.5, 4, -0.3, 0, Math.PI * 2);
-    ctx.ellipse(mx + 7, my + 4, 5.5, 4, -0.3, 0, Math.PI * 2);
+    ctx.ellipse(mx - 5, my + 6, 5, 3.8, -0.3, 0, Math.PI * 2);
+    ctx.ellipse(mx + 6, my + 3, 5, 3.8, -0.3, 0, Math.PI * 2);
     ctx.fill();
     ctx.beginPath();
-    ctx.moveTo(mx, my + 6);
-    ctx.lineTo(mx, my - 10);
-    ctx.lineTo(mx + 12, my - 12);
-    ctx.lineTo(mx + 12, my + 3);
+    ctx.moveTo(mx, my + 5);
+    ctx.lineTo(mx, my - 9);
+    ctx.lineTo(mx + 11, my - 11);
+    ctx.lineTo(mx + 11, my + 2);
     ctx.stroke();
     if (!musicOn) {
-      ctx.strokeStyle = '#F26B5B';
-      ctx.lineWidth = 3.2;
+      ctx.strokeStyle = POK_PALETTE.terracotta;
+      ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.moveTo(mx - 14, my - 14);
-      ctx.lineTo(mx + 14, my + 14);
+      ctx.moveTo(mx - 12, my - 12);
+      ctx.lineTo(mx + 12, my + 12);
       ctx.stroke();
     }
     ctx.restore();
 
-    // 3. Top-Right Star Counter pill (x = 1064..1178) with bouncy celebration pulse
-    const totalStars = store.getTotalStars();
-    const starSc = 1 + Math.sin(this.starBounce * Math.PI) * 0.14;
-    ctx.save();
-    ctx.translate(LOGICAL_W - 159, 45);
-    ctx.scale(starSc, starSc);
-    drawRoundedCard(ctx, -57, -27, 114, 54, 24, '#FFFDF7', INK, 4);
-    ctx.save();
-    ctx.translate(-27, 0);
-    drawStarPath(ctx, 14);
-    ctx.fillStyle = '#FFB703';
-    ctx.fill();
-    ctx.lineWidth = 2.2;
-    ctx.strokeStyle = INK;
-    ctx.stroke();
-    ctx.restore();
-
-    drawCrispText(ctx, String(totalStars), -3, 1, {
-      size: 24,
-      weight: 800,
-      font: FONT_DISPLAY,
-      color: INK,
-      align: 'left',
-    });
-    ctx.restore();
-
-    // 4. Top-Right Parent Gear Button (hold 1.5s)
+    // 3. Top-Right Parent Gear Button (hold 1.5s)
     const gx = LOGICAL_W - 46;
-    const gy = 45;
+    const gy = 44;
+    const hasUpdate = updateManager.hasUpdate();
+    if (hasUpdate && this.currentScene?.id === 'shelf') {
+      drawWoodPanel(ctx, LOGICAL_W - 246, 29, 108, 30, 15, {
+        fill: POK_PALETTE.terracotta,
+        shadowOffset: 2,
+        borderWidth: 2.2,
+      });
+      drawCrispText(ctx, 'Có bản mới', LOGICAL_W - 192, 44, {
+        size: 13,
+        weight: 800,
+        font: FONT_DISPLAY,
+        color: '#FFFDF7',
+      });
+    }
+
     ctx.save();
-    ctx.fillStyle = 'rgba(255, 253, 247, 0.94)';
+    ctx.fillStyle = 'rgba(251, 247, 240, 0.94)';
     ctx.strokeStyle = INK;
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 2.8;
     ctx.beginPath();
-    ctx.arc(gx, gy, 25, 0, Math.PI * 2);
+    ctx.arc(gx, gy, 23, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
@@ -595,25 +547,25 @@ export class GameApp {
     for (let i = 0; i < 8; i++) {
       ctx.save();
       ctx.rotate((Math.PI * 2 * i) / 8);
-      ctx.fillRect(-3.5, -15, 7, 6);
+      ctx.fillRect(-3.2, -14, 6.4, 5.5);
       ctx.restore();
     }
     ctx.beginPath();
-    ctx.arc(0, 0, 10, 0, Math.PI * 2);
+    ctx.arc(0, 0, 9.2, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#FFFDF7';
+    ctx.fillStyle = '#FBF7F0';
     ctx.beginPath();
-    ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
+    ctx.arc(0, 0, 4.2, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
-    if (updateManager.hasUpdate()) {
+    if (hasUpdate) {
       ctx.save();
-      ctx.fillStyle = '#F26B5B';
+      ctx.fillStyle = POK_PALETTE.terracotta;
       ctx.strokeStyle = '#FFFDF7';
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
-      ctx.arc(gx + 18, gy - 18, 9, 0, Math.PI * 2);
+      ctx.arc(gx + 16, gy - 16, 8, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
       ctx.restore();
@@ -621,106 +573,47 @@ export class GameApp {
 
     if (this.gearHoldProgress > 0) {
       ctx.save();
-      ctx.strokeStyle = '#F26B5B';
-      ctx.lineWidth = 5;
+      ctx.strokeStyle = POK_PALETTE.terracotta;
+      ctx.lineWidth = 4.6;
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.arc(gx, gy, 31, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * this.gearHoldProgress);
+      ctx.arc(gx, gy, 29, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * this.gearHoldProgress);
       ctx.stroke();
       ctx.restore();
     }
 
-    // 5. Bottom-Left Hand-Painted Baby Dino Companion (repeat narration on tap)
-    const bx = 56;
-    const by = LOGICAL_H - 54;
+    // 4. Bottom-Left Bibo Companion (gentle wooden dino button)
+    const bx = 52;
+    const by = LOGICAL_H - 50;
     ctx.save();
-    ctx.fillStyle = 'rgba(255, 249, 238, 0.94)';
-    ctx.strokeStyle = this.speakState.speaking ? '#FF9F1C' : INK;
-    ctx.lineWidth = this.speakState.speaking ? 4 : 3;
+    ctx.fillStyle = 'rgba(251, 247, 240, 0.92)';
+    ctx.strokeStyle = this.speakState.speaking ? POK_PALETTE.ochre : INK;
+    ctx.lineWidth = this.speakState.speaking ? 3.8 : 2.8;
     ctx.beginPath();
-    ctx.arc(bx, by, 40, 0, Math.PI * 2);
+    ctx.arc(bx, by, 34, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
     ctx.restore();
 
-    const sBibo = 1 + Math.sin(this.biboBounce * Math.PI) * 0.14 + (this.speakState.speaking ? Math.sin(this.time * 12) * 0.04 : 0);
-    drawSprite(ctx, 'char_dino', bx, by + 1 - Math.abs(Math.sin(this.time * (this.speakState.speaking ? 9 : 2))) * 2, 66 * sBibo);
+    const sBibo =
+      1 +
+      Math.sin(this.biboBounce * Math.PI) * 0.14 +
+      (this.speakState.speaking ? Math.sin(this.time * 10) * 0.035 : 0);
+    drawMontessoriCharacter(
+      ctx,
+      'bibo',
+      bx,
+      by + 2 - Math.abs(Math.sin(this.time * (this.speakState.speaking ? 8 : 1.6))) * 1.8,
+      54 * sBibo,
+      {
+        time: this.time,
+        mouthOpen: this.speakState.speaking ? 0.25 + Math.abs(Math.sin(this.time * 11)) * 0.5 : 0,
+      }
+    );
 
-    // 6. Sub-scene / Adventure Level Selector Pill (Lv.1 | Lv.2 | Lv.3 + progress strip)
-    const lvWorld = this.getActiveLevelWorld();
-    if (lvWorld) {
-      const prog = store.getWorldProgress(lvWorld);
-      const px = 1054;
-      const py = 80;
-      const pw = 200;
-      const ph = 32;
-      drawRoundedCard(ctx, px, py, pw, ph, 14, 'rgba(255,253,247,0.95)', INK, 3);
-      ([1, 2, 3] as DifficultyLevel[]).forEach((lv, idx) => {
-        const sx = px + 3 + idx * 65;
-        const active = prog.level === lv;
-        if (active) {
-          ctx.save();
-          ctx.fillStyle = LEVEL_META[lv].color;
-          ctx.strokeStyle = INK;
-          ctx.lineWidth = 2;
-          roundRectPath(ctx, sx, py + 3, 64, ph - 6, 10);
-          ctx.fill();
-          ctx.stroke();
-          ctx.restore();
-        }
-        drawCrispText(ctx, LEVEL_META[lv].short, sx + 32, py + ph / 2 + 1, {
-          size: 14,
-          weight: 800,
-          font: FONT_DISPLAY,
-          color: active && lv === 3 ? '#FFFDF7' : INK,
-        });
-      });
-
-      // Tiny progress bar under level pill showing wins toward next level
-      const ratio = prog.needed > 0 ? Math.min(1, prog.done / prog.needed) : 1;
-      ctx.save();
-      ctx.fillStyle = 'rgba(59,49,43,0.18)';
-      roundRectPath(ctx, px + 8, py + ph + 4, pw - 16, 6, 3);
-      ctx.fill();
-      ctx.fillStyle = LEVEL_META[prog.level].color;
-      roundRectPath(ctx, px + 8, py + ph + 4, Math.max(8, (pw - 16) * ratio), 6, 3);
-      ctx.fill();
-      ctx.restore();
-    }
-
-    // 7. Top-Center Floating Subtitle Pill (zero overlap with tabs, bottom toys/buttons, or level pill!)
-    if (this.speakState.text) {
-      const subY = this.currentScene?.id === 'home' ? 120 : 84;
-      this.drawTopSubtitlePill(ctx, LOGICAL_W / 2, subY, this.speakState.text);
-    }
-
-    // 8. Level-Up Celebration Banner
-    if (this.levelUpBanner) {
-      const t = this.levelUpBanner.timer;
-      const alpha = Math.min(1, t * 2);
-      const bob = Math.sin(this.time * 10) * 4;
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      const bw = 360;
-      const bh = 74;
-      const bx = LOGICAL_W / 2 - bw / 2;
-      const by = 148 + bob;
-      drawRoundedCard(ctx, bx, by, bw, bh, 24, LEVEL_META[this.levelUpBanner.level].color, INK, 7);
-      drawCrispText(
-        ctx,
-        `★ LÊN CẤP ${LEVEL_META[this.levelUpBanner.level].short} (${LEVEL_META[this.levelUpBanner.level].label})! ★`,
-        LOGICAL_W / 2,
-        by + bh / 2 + 1,
-        {
-          size: 24,
-          weight: 800,
-          font: FONT_DISPLAY,
-          color: '#FFFDF7',
-          outlineColor: INK,
-          outlineWidth: 5,
-        }
-      );
-      ctx.restore();
+    // 5. Quiet Floating Subtitle Pill (only while voice is active and not sfx_only)
+    if (this.speakState.text && store.getState().voiceMode !== 'sfx_only') {
+      this.drawTopSubtitlePill(ctx, LOGICAL_W / 2, 18, this.speakState.text);
     }
   }
 
@@ -731,14 +624,14 @@ export class GameApp {
     text: string
   ): void {
     ctx.save();
-    ctx.font = `700 17px ${FONT_BODY}`;
-    const maxW = 600;
+    ctx.font = `700 16px ${FONT_BODY}`;
+    const maxW = 580;
     const words = text.split(' ');
     const lines: string[] = [];
     let current = '';
     for (const w of words) {
       const test = current ? `${current} ${w}` : w;
-      if (ctx.measureText(test).width > maxW - 44 && current) {
+      if (ctx.measureText(test).width > maxW - 40 && current) {
         lines.push(current);
         current = w;
       } else {
@@ -748,22 +641,22 @@ export class GameApp {
     if (current) lines.push(current);
     const clampedLines = lines.slice(0, 2);
 
-    const lineH = 22;
+    const lineH = 21;
     const w = Math.min(
       maxW,
-      Math.max(220, ...clampedLines.map((l) => ctx.measureText(l).width)) + 48
+      Math.max(180, ...clampedLines.map((l) => ctx.measureText(l).width)) + 42
     );
-    const h = clampedLines.length * lineH + 16;
+    const h = clampedLines.length * lineH + 14;
     const leftX = cx - w / 2;
 
-    ctx.fillStyle = 'rgba(59, 49, 43, 0.12)';
-    roundRectPath(ctx, leftX, topY + 3, w, h, 18);
+    ctx.fillStyle = 'rgba(60, 49, 43, 0.1)';
+    roundRectPath(ctx, leftX, topY + 2, w, h, 16);
     ctx.fill();
 
-    ctx.fillStyle = 'rgba(255, 253, 248, 0.95)';
+    ctx.fillStyle = 'rgba(251, 247, 240, 0.94)';
     ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.6;
-    roundRectPath(ctx, leftX, topY, w, h, 18);
+    ctx.lineWidth = 2.2;
+    roundRectPath(ctx, leftX, topY, w, h, 16);
     ctx.fill();
     ctx.stroke();
 
@@ -771,7 +664,7 @@ export class GameApp {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     clampedLines.forEach((line, idx) => {
-      ctx.fillText(line, cx, topY + 19 + idx * lineH);
+      ctx.fillText(line, cx, topY + 17 + idx * lineH);
     });
     ctx.restore();
   }

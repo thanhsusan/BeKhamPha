@@ -1,37 +1,21 @@
-# Bé Khám Phá — Thế Giới Tuổi Thơ
+# Bé Khám Phá v5.0.0 — Phòng Đồ Chơi Gỗ Montessori
 
-Ứng dụng game giáo dục **offline-first** tiếng Việt dành cho bé **3–6 tuổi** (tối ưu cho máy tính bảng Android xoay ngang `sensorLandscape`).
+Ứng dụng đồ chơi giáo dục tương tác cho bé 3–6 tuổi (cảm hứng từ **Pok Pok Playroom**): thiết kế tối giản, không chấm điểm/đếm giờ, không popup trắc nghiệm gò bó — ưu tiên thao tác vật lý tự nhiên, âm thanh ASMR mộc mạc và giọng thuyết minh miền Nam ấm áp (`vi-VN-HoaiMyNeural` + giọng thu âm thật của Ba/Má).
 
-## Điểm nổi bật
-- **6 thế giới tương tác có vật lý thật (`matter-js`) & cấp độ `Lv.1 / Lv.2 / Lv.3` tự động lên cấp**:
-  1. Thành Phố Xe Cộ (xe tải, cứu hỏa, tên lửa, chế độ đêm ở `Lv.3`)
-  2. Thung Lũng Khủng Long (ấp trứng, cho ăn theo sở thích, Giai Điệu Đá Nhạc, đố vui)
-  3. Vườn Chữ Cái Việt (29 chữ cái, tập tô, ghép từ, thanh chọn nhanh 29 chữ)
-  4. Xưởng Toán Vui (đếm, cân thăng bằng, cộng/trừ bóp bóng, so sánh cá sấu)
-  5. Xưởng Tư Duy (xếp hình, tháp gỗ mục tiêu, quy luật, phân loại)
-  6. Ngôi Nhà Gia Đình (nấu ăn theo công thức, tưới hoa, dọn đồ chơi, mời nước, gắn kết)
-- **Giọng nói gần gũi cho bé**:
-  - Giọng bot nữ miền Nam (`vi-VN-HoaiMyNeural`, 137 câu ngắn gọn được đóng gói offline trong app).
-  - **8 ô ghi âm giọng thật của Ba Má** (thu trực tiếp hoặc tải file `MP3/M4A/WAV/OGG`) + chế độ `Chỉ ghi âm` / `Ưu tiên ghi âm` / `Bot ít nói`.
-- **Cập nhật ngay trong app qua GitHub**:
-  - **Cập nhật nhỏ** (nội dung game, âm thanh, giao diện): hiện nút **"Update ngay"** — tải gói vá `BeKhamPha-Web.html` (~1.6 MB), kiểm tra SHA-256 rồi áp dụng ngay trong app, không mất sao hay giọng ghi âm.
-  - **Cập nhật lớn** (nâng cấp lõi Android/APK): hiện nút **"Tải bản cập nhật mới ngay"** — tải APK từ GitHub Releases, kiểm tra SHA-256 và mở trình cài đặt Android.
-  - Vào **Góc Phụ Huynh** (giữ nút Bánh răng ở góc trên bên phải 1.6 giây → giải phép tính nhỏ) → tab **Cập Nhật**.
+## 6 Món Đồ Chơi Trên Kệ Gỗ
+1. **Máy Bi Gỗ Kỳ Diệu (`Matter.js`)** — lắp/xoay máng gỗ, bánh răng, chuông đồng ngũ cung, cầu bập bênh, đệm nảy cùng guồng nâng bi tuần hoàn.
+2. **Bảng Bận Rộn Tinh Nghịch** — 8 cơ cấu cơ khí xúc giác: 3 công tắc pha màu đèn, 3 bánh răng ăn khớp, bàn tính hạt gỗ 1–10, túi nỉ khóa kéo bất ngờ, chốt đồng & cửa bí mật, núm xoay 12 khấc + chuông đồng, rãnh tàu vũ trụ và đàn xylophone 5 thanh.
+3. **Tàu Hỏa & Thị Trấn Gỗ** — đẩy trực tiếp đầu máy hoặc chọn tốc độ, kéo còi, nối toa, đón khách tại nhà ga, rửa xe bọt tuyết, rào chắn đường sắt, cối xay gió và vòi nước tưới hoa.
+4. **Nhạc Sĩ Đốm Mềm** — 7 bạn đốm mềm ngũ cung liếc mắt theo tay bé + bảng ghim nhịp 8 bước với 3 âm sắc (Giọng hát, Đàn gỗ, Kalimba) và 4 giai điệu mẫu.
+5. **Căn Bếp Ấm Áp** — 8 nguyên liệu tươi, thớt thái rau củ / đập trứng, nồi súp hoà màu theo nguyên liệu, đút cho Bibo / Chú Gấu / Cô Mèo ăn (há miệng, nhai, ợ vui) và vòi nước rửa bát.
+6. **Khối Gỗ, Chữ & Số Montessori** — xếp tháp vật lý (`Matter.js`), tô rãnh 29 chữ cái Việt & ghép 16 từ nam châm tự sửa sai, cùng cân đòn gỗ đếm số 1–10.
 
-## Cài đặt trên máy tính bảng Android
-1. Mở trang [Releases mới nhất](https://github.com/thanhsusan/BeKhamPha/releases/latest) trên máy tính bảng.
-2. Tải file `BeKhamPha-vX.Y.Z.apk` về máy.
-3. Mở file `.apk` → cho phép **"Cài đặt ứng dụng không xác định"** nếu Android hỏi → bấm **Cài đặt**.
-4. Chơi 100% offline; chỉ cần bật Wi-Fi khi muốn kiểm tra cập nhật mới.
+Ngoài ra trên nóc kệ có **Hộp Thư Trái Tim Gia Đình** (12 thẻ gắn kết Ba/Má) và **Cửa sổ đổi sáng** (Nắng sớm / Hoàng hôn / Đêm sao).
 
-## Lệnh build & phát hành (Windows PowerShell)
-```powershell
-# Build kiểm thử Web HTML + APK
-.\build_all.ps1
+## Cập nhật trong app (v4 → v5)
+- Giữ nguyên `applicationId = "com.bekhampha.app"`, toàn bộ tên bé, cài đặt và giọng thu âm của Ba Má.
+- Mở biểu tượng **Bánh răng** góc trên phải (giữ 1.5s) → giải phép tính nhỏ → tab **Cập Nhật** → tải bản **v5.0.0** trực tiếp trên máy tính bảng.
 
-# Xuất bản cập nhật nhỏ (OTA trong app, nút "Update ngay")
-.\publish_release.ps1 -Mode patch -Notes "Mô tả ngắn"
-
-# Xuất bản cập nhật lớn (APK mới trên GitHub Releases, nút "Tải bản cập nhật mới ngay")
-.\publish_release.ps1 -Mode major -VersionName "1.1.0" -Notes "Mô tả nâng cấp"
-```
+## Build & Phát hành
+- Test web: `cd web; npm test; npm run build`
+- Build & publish: `.\publish_release.ps1 -Mode major -VersionName '5.0.0' -MinAppVersionCode 15 -Notes '...'`

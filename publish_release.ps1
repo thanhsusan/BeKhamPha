@@ -3,6 +3,7 @@
   [string]$Mode = 'patch',
   [string]$VersionName = '',
   [string]$Notes = '',
+  [int]$MinAppVersionCode = 0,
   [switch]$NoPush
 )
 
@@ -75,10 +76,12 @@ if ($Mode -eq 'patch' -and $prevManifest -and $prevManifest.apkUrl) {
 }
 $finalTag = if ($Mode -eq 'patch' -and $prevManifest -and $prevManifest.latestTag) { $prevManifest.latestTag } else { $tag }
 
+$manifestMinAppCode = if ($MinAppVersionCode -gt 0) { [int]$MinAppVersionCode } else { [int]$meta.appVersionCode }
+
 $manifest = [ordered]@{
   appVersionCode = [int]$meta.appVersionCode
   appVersionName = $meta.appVersionName
-  minAppVersionCode = [int]$meta.appVersionCode
+  minAppVersionCode = $manifestMinAppCode
   webPatchVersion = [int]$meta.webPatchVersion
   webPatchUrl = "https://raw.githubusercontent.com/$repo/main/remote/BeKhamPha-Web.html"
   webPatchSha256 = $webHash

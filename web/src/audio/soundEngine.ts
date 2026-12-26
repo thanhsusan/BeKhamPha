@@ -852,6 +852,213 @@ class SoundEngine {
       this.scheduleWoodClack(bus.ctx, bus.out, now, intensity, 0.85 + Math.random() * 0.35);
     }
   }
+
+  // ===== Pok Pok / Montessori ASMR tactile sound effects =====
+
+  playToggleClick(on: boolean): void {
+    if (!this.allowSfx('toggleClick', 55)) return;
+    const bus = this.ensureSfxBus();
+    if (!bus) return;
+    const { ctx, out } = bus;
+    const now = ctx.currentTime;
+    this.scheduleWoodClack(ctx, out, now, 0.85, on ? 1.55 : 1.05);
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(on ? 520 : 380, now + 0.01);
+    osc.frequency.exponentialRampToValueAtTime(on ? 780 : 250, now + 0.055);
+    g.gain.setValueAtTime(0.14, now + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+    osc.connect(g);
+    g.connect(out);
+    osc.start(now + 0.01);
+    osc.stop(now + 0.07);
+  }
+
+  playZipperTick(progress01: number): void {
+    if (!this.allowSfx('zipperTick', 38)) return;
+    const bus = this.ensureSfxBus();
+    if (!bus) return;
+    const { ctx, out } = bus;
+    const now = ctx.currentTime;
+    const p = Math.max(0, Math.min(1, progress01));
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'square';
+    const base = 920 + p * 560;
+    osc.frequency.setValueAtTime(base, now);
+    osc.frequency.exponentialRampToValueAtTime(base * 0.72, now + 0.018);
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = base * 1.1;
+    filter.Q.value = 3.2;
+    g.gain.setValueAtTime(0.1, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.022);
+    osc.connect(filter);
+    filter.connect(g);
+    g.connect(out);
+    osc.start(now);
+    osc.stop(now + 0.026);
+  }
+
+  playDialDetent(step = 0): void {
+    if (!this.allowSfx('dialDetent', 50)) return;
+    const bus = this.ensureSfxBus();
+    if (!bus) return;
+    const scale = 1.0 + (Math.abs(step) % 12) * 0.035;
+    this.scheduleWoodClack(bus.ctx, bus.out, bus.ctx.currentTime, 0.55, scale * 1.25);
+  }
+
+  playBellChime(noteIndex = 0, volume = 0.24): void {
+    const idx = ((noteIndex % PENTATONIC.length) + PENTATONIC.length) % PENTATONIC.length;
+    if (!this.allowSfx(`bell_${idx}`, 65)) return;
+    const bus = this.ensureSfxBus();
+    if (!bus) return;
+    const { ctx, out } = bus;
+    const now = ctx.currentTime;
+    const f = PENTATONIC[idx] * 2;
+    const partials: Array<[number, number, number]> = [
+      [1.0, volume, 0.95],
+      [2.02, volume * 0.34, 0.55],
+      [3.01, volume * 0.16, 0.32],
+    ];
+    for (const [ratio, lvl, dur] of partials) {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(f * ratio, now);
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(lvl, now + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+      o.connect(g);
+      g.connect(out);
+      o.start(now);
+      o.stop(now + dur + 0.03);
+    }
+  }
+
+  playBlobSing(
+    noteIndex: number,
+    timbre: 'vocal' | 'marimba' | 'kalimba' = 'vocal',
+    duration = 0.36
+  ): void {
+    const idx = ((noteIndex % PENTATONIC.length) + PENTATONIC.length) % PENTATONIC.length;
+    if (!this.allowSfx(`blob_${timbre}_${idx}`, 55)) return;
+    const bus = this.ensureSfxBus();
+    if (!bus) return;
+    const { ctx, out } = bus;
+    const now = ctx.currentTime;
+    if (timbre === 'marimba') {
+      this.scheduleMarimba(ctx, out, now, idx, 0.25);
+      return;
+    }
+    if (timbre === 'kalimba') {
+      const f = PENTATONIC[idx];
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      const over = ctx.createOscillator();
+      const g2 = ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(f, now);
+      over.type = 'triangle';
+      over.frequency.setValueAtTime(f * 3.0, now);
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.24, now + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.001, now + Math.max(0.42, duration + 0.14));
+      g2.gain.setValueAtTime(0.06, now);
+      g2.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+      o.connect(g);
+      over.connect(g2);
+      g2.connect(g);
+      g.connect(out);
+      o.start(now);
+      over.start(now);
+      o.stop(now + Math.max(0.46, duration + 0.18));
+      over.stop(now + 0.15);
+      return;
+    }
+    // Warm "la/oo" vocal-formant blob synth with gentle vibrato
+    const f = PENTATONIC[idx] * 0.5;
+    const osc = ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(f * 0.96, now);
+    osc.frequency.exponentialRampToValueAtTime(f, now + 0.045);
+
+    const lfo = ctx.createOscillator();
+    const lfoGain = ctx.createGain();
+    lfo.frequency.value = 5.4;
+    lfoGain.gain.value = f * 0.018;
+    lfo.connect(lfoGain);
+    lfoGain.connect(osc.frequency);
+
+    const f1 = ctx.createBiquadFilter();
+    f1.type = 'bandpass';
+    f1.frequency.setValueAtTime(idx % 2 === 0 ? 640 : 480, now);
+    f1.Q.value = 4.2;
+
+    const f2 = ctx.createBiquadFilter();
+    f2.type = 'bandpass';
+    f2.frequency.setValueAtTime(idx % 2 === 0 ? 1220 : 940, now);
+    f2.Q.value = 5.0;
+
+    const g1 = ctx.createGain();
+    g1.gain.value = 0.65;
+    const g2 = ctx.createGain();
+    g2.gain.value = 0.35;
+
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.001, now);
+    env.gain.linearRampToValueAtTime(0.28, now + 0.04);
+    env.gain.setValueAtTime(0.22, now + Math.max(0.08, duration * 0.55));
+    env.gain.exponentialRampToValueAtTime(0.001, now + duration + 0.08);
+
+    osc.connect(f1);
+    osc.connect(f2);
+    f1.connect(g1);
+    f2.connect(g2);
+    g1.connect(env);
+    g2.connect(env);
+    env.connect(out);
+
+    osc.start(now);
+    lfo.start(now);
+    osc.stop(now + duration + 0.12);
+    lfo.stop(now + duration + 0.12);
+  }
+
+  playSizzle(): void {
+    if (!this.allowSfx('sizzle', 220)) return;
+    const bus = this.ensureSfxBus();
+    if (!bus) return;
+    const { ctx, out } = bus;
+    const now = ctx.currentTime;
+    const len = Math.floor(ctx.sampleRate * 0.24);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      d[i] = (Math.random() * 2 - 1) * Math.sin((i / len) * Math.PI);
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'highpass';
+    filter.frequency.value = 2600;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.065, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+    src.connect(filter);
+    filter.connect(g);
+    g.connect(out);
+    src.start(now);
+  }
+
+  playWoodRoll(speed = 1): void {
+    if (!this.allowSfx('woodRoll', 110)) return;
+    const bus = this.ensureSfxBus();
+    if (!bus) return;
+    const intensity = Math.min(0.65, Math.max(0.12, speed * 0.12));
+    this.scheduleWoodClack(bus.ctx, bus.out, bus.ctx.currentTime, intensity, 1.3 + Math.random() * 0.25);
+  }
 }
 
 export const soundEngine = new SoundEngine();

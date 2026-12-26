@@ -1,17 +1,17 @@
-import { DifficultyLevel, LEVEL_META, store, VoiceMode, WorldId } from '../state/store';
+import { store, VoiceMode, WorldId } from '../state/store';
 import { parentRecorder, VOICE_SLOTS, VoiceSlotId } from '../audio/parentRecorder';
 import { narration } from '../audio/narration';
 import { soundEngine } from '../audio/soundEngine';
 import { musicEngine } from '../audio/musicEngine';
-import { updateManager } from '../update/updateManager';
+import { canHotPatchRelease, updateManager } from '../update/updateManager';
 
 const WORLD_LABELS: Array<{ id: WorldId; name: string }> = [
-  { id: 'town', name: 'Chế Tạo & Lái Thử' },
-  { id: 'dino', name: 'Khám Phá Địa Hình' },
-  { id: 'letters', name: 'Cổng Chữ Cái Việt' },
-  { id: 'math', name: 'Đếm Số & Giao Hàng' },
-  { id: 'logic', name: 'Sửa Cầu Hình Khối' },
-  { id: 'family', name: 'Giúp Cư Dân & Gia Đình' },
+  { id: 'logic', name: 'Máy Bi Gỗ Kỳ Diệu' },
+  { id: 'dino', name: 'Bảng Bận Rộn Tinh Nghịch' },
+  { id: 'town', name: 'Tàu Hỏa & Thị Trấn Gỗ' },
+  { id: 'family', name: 'Nhạc Sĩ Đốm Mềm' },
+  { id: 'math', name: 'Căn Bếp Ấm Áp' },
+  { id: 'letters', name: 'Khối Gỗ, Chữ & Số' },
 ];
 
 export class ParentOverlay {
@@ -218,7 +218,7 @@ export class ParentOverlay {
       <div class="tab-bar" style="margin-bottom:12px;">
         <button class="tab-btn ${this.activeTab === 'settings' ? 'active' : ''}" data-tab="settings">Bé Yêu & Cài Đặt</button>
         <button class="tab-btn ${this.activeTab === 'voices' ? 'active' : ''}" data-tab="voices">Giọng Ghi Âm (${recCount}/8)</button>
-        <button class="tab-btn ${this.activeTab === 'progress' ? 'active' : ''}" data-tab="progress">Tiến Độ & Cấp Độ</button>
+        <button class="tab-btn ${this.activeTab === 'progress' ? 'active' : ''}" data-tab="progress">Nhật Ký Khám Phá</button>
         <button class="tab-btn ${this.activeTab === 'updates' ? 'active' : ''}" data-tab="updates">Cập Nhật${hasUpdate ? '<span class="tab-dot"></span>' : ''}</button>
       </div>
       <div id="zone-body"></div>
@@ -550,51 +550,31 @@ export class ParentOverlay {
       const mins = Math.floor(st.todayPlaySeconds / 60);
       body.innerHTML = `
         <div class="stat-grid">
-          <div class="stat-box"><div class="stat-value">⭐ ${store.getTotalStars()}</div><div class="stat-name">Tổng số sao</div></div>
+          <div class="stat-box"><div class="stat-value">${store.getTotalStars()}</div><div class="stat-name">Lượt khám phá</div></div>
           <div class="stat-box"><div class="stat-value">${st.tracedLetters.length}/29</div><div class="stat-name">Chữ cái đã tô</div></div>
-          <div class="stat-box"><div class="stat-value">❤️ ${st.bondingCompleted}</div><div class="stat-name">Hoạt động gắn kết</div></div>
-          <div class="stat-box"><div class="stat-value">${mins} phút</div><div class="stat-name">Hôm nay</div></div>
+          <div class="stat-box"><div class="stat-value">${st.bondingCompleted}</div><div class="stat-name">Thẻ gắn kết Ba Má</div></div>
+          <div class="stat-box"><div class="stat-value">${mins} phút</div><div class="stat-name">Chơi hôm nay</div></div>
         </div>
         <div class="setting-group">
+          <div class="setting-sub" style="margin-bottom:8px;">Theo tinh thần Montessori, bé chơi tự do không chấm điểm hay áp lực cấp độ. Dưới đây là nhật ký các góc đồ chơi bé đã ghé thăm:</div>
           <div class="two-col-grid">
             ${WORLD_LABELS.map((w) => {
-              const prog = store.getWorldProgress(w.id);
-              const pct = Math.round((prog.done / Math.max(1, prog.needed)) * 100);
+              const visits = st.stars[w.id] ?? 0;
               return `
-                <div class="setting-row" style="border-bottom:1.5px dashed #EBDDC6;padding:6px 4px;">
-                  <div>
-                    <div class="setting-label" style="font-size:14px;">${w.name}</div>
-                    <div style="display:flex;align-items:center;gap:8px;margin-top:4px;">
-                      <span class="setting-sub">⭐ ${st.stars[w.id]}</span>
-                      <div class="level-mini-bar"><div class="level-mini-fill" style="width:${pct}%;background:${LEVEL_META[prog.level].color};"></div></div>
-                    </div>
-                  </div>
-                  <div class="pill-group" style="gap:4px;">
-                    ${([1, 2, 3] as DifficultyLevel[])
-                      .map(
-                        (lv) =>
-                          `<button class="pill-btn ${prog.level === lv ? 'active' : ''}" style="padding:4px 9px;font-size:12px;" data-wlv="${w.id}:${lv}">L${lv}</button>`
-                      )
-                      .join('')}
-                  </div>
+                <div class="setting-row" style="border-bottom:1.5px dashed #EBDDC6;padding:8px 6px;">
+                  <div class="setting-label" style="font-size:14px;">${w.name}</div>
+                  <span class="voice-cat-pill">${visits} lượt</span>
                 </div>
               `;
             }).join('')}
           </div>
         </div>
         <div style="text-align:right;">
-          <button class="action-btn sm danger" id="btn-reset-progress">Đặt lại tiến độ & cấp độ</button>
+          <button class="action-btn sm danger" id="btn-reset-progress">Đặt lại nhật ký khám phá</button>
         </div>
       `;
-      body.querySelectorAll('[data-wlv]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const [wId, lvStr] = ((btn as HTMLElement).dataset.wlv ?? '').split(':');
-          store.setWorldLevel(wId as WorldId, Number(lvStr) as DifficultyLevel);
-          this.render();
-        });
-      });
       body.querySelector('#btn-reset-progress')?.addEventListener('click', () => {
-        if (window.confirm('Đặt lại toàn bộ số sao, cấp độ và chữ đã tô của bé?')) {
+        if (window.confirm('Đặt lại toàn bộ nhật ký khám phá và chữ đã tô của bé?')) {
           store.resetProgress();
           this.render();
         }
@@ -680,9 +660,9 @@ export class ParentOverlay {
           </div>
           <div style="margin-top:auto;display:flex;gap:8px;flex-wrap:wrap;">
             ${
-              evaluation.hasMinorUpdate
-                ? `<button class="action-btn primary" id="btn-apply-minor" ${isBusy ? 'disabled' : ''}>Update ngay</button>`
-                : `<button class="action-btn sm" disabled>${evaluation.hasMajorUpdate ? 'Cần bản lớn trước' : 'Đã mới nhất'}</button>`
+              evaluation.hasMinorUpdate || canHotPatchRelease(local, remote)
+                ? `<button class="action-btn primary" id="btn-apply-minor" ${isBusy ? 'disabled' : ''}>Cập nhật nhanh (OTA)</button>`
+                : `<button class="action-btn sm" disabled>Đã mới nhất</button>`
             }
           </div>
         </div>
@@ -702,7 +682,7 @@ export class ParentOverlay {
           <div style="margin-top:auto;display:flex;gap:8px;flex-wrap:wrap;">
             ${
               evaluation.hasMajorUpdate
-                ? `<button class="action-btn major-cta" id="btn-download-major" ${isBusy ? 'disabled' : ''}>Tải bản cập nhật mới ngay</button>`
+                ? `<button class="action-btn major-cta" id="btn-download-major" ${isBusy ? 'disabled' : ''}>Tải bản cài đặt APK mới</button>`
                 : `<button class="action-btn sm" disabled>Đã mới nhất</button>`
             }
             ${

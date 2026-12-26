@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { evaluateUpdate } from '../update/updateManager';
+import { canHotPatchRelease, evaluateUpdate } from '../update/updateManager';
 
 describe('Dual-tier OTA Update evaluation', () => {
   it('returns up_to_date when remote matches local or is null', () => {
@@ -58,5 +58,23 @@ describe('Dual-tier OTA Update evaluation', () => {
       hasMajorUpdate: true,
       hasMinorUpdate: false,
     });
+  });
+
+  it('supports upgrading from v4.0.0 (code 15) to v5.0.0 (code 16) both via APK and OTA hot-patch', () => {
+    const localV4 = { appVersionCode: 15, webPatchVersion: 15 };
+    const remoteV5 = {
+      appVersionCode: 16,
+      appVersionName: '5.0.0',
+      minAppVersionCode: 15,
+      webPatchVersion: 16,
+      webPatchUrl: 'https://raw.githubusercontent.com/thanhsusan/BeKhamPha/main/remote/BeKhamPha-Web.html',
+    };
+    expect(evaluateUpdate(localV4, remoteV5)).toEqual({
+      kind: 'major',
+      hasMajorUpdate: true,
+      hasMinorUpdate: false,
+    });
+    expect(canHotPatchRelease(localV4, remoteV5)).toBe(true);
+    expect(canHotPatchRelease(localV4, { ...remoteV5, minAppVersionCode: 16 })).toBe(false);
   });
 });

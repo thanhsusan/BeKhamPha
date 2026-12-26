@@ -308,6 +308,21 @@ class Store {
     this.recordWorldWin(world, count);
   }
 
+  /**
+   * Quietly logs open-ended Montessori play exploration without firing loud level-up banners.
+   */
+  recordDiscovery(world: WorldId, count = 1): void {
+    this.state = {
+      ...this.state,
+      stars: {
+        ...this.state.stars,
+        [world]: (this.state.stars[world] ?? 0) + count,
+      },
+    };
+    this.save();
+    this.notify();
+  }
+
   markLetterTraced(letter: string): void {
     if (!this.state.tracedLetters.includes(letter)) {
       this.state = {

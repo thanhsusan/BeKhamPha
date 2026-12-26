@@ -113,6 +113,15 @@ export function evaluateUpdate(
   return { kind: 'up_to_date', hasMajorUpdate: false, hasMinorUpdate: false };
 }
 
+export function canHotPatchRelease(
+  local: Pick<LocalVersionInfo, 'appVersionCode' | 'webPatchVersion'>,
+  remote: RemoteUpdateManifest | null
+): boolean {
+  if (!remote || !remote.webPatchUrl) return false;
+  const minApp = remote.minAppVersionCode ?? 1;
+  return minApp <= local.appVersionCode && remote.webPatchVersion > local.webPatchVersion;
+}
+
 class UpdateManager {
   private listeners = new Set<() => void>();
   private state: UpdateSnapshot;

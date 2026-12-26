@@ -10,8 +10,13 @@ import './styles/main.css';
 
 import { GameApp } from './engine/appShell';
 import { ParentOverlay } from './ui/parentOverlay';
-import { MakerGameScene } from './scenes/MakerGameScene';
-import { preloadSprites } from './assets/spriteLoader';
+import { PlayroomShelfScene } from './scenes/PlayroomShelfScene';
+import { MarbleMachineScene } from './scenes/MarbleMachineScene';
+import { BusyBoardScene } from './scenes/BusyBoardScene';
+import { MegaTrainScene } from './scenes/MegaTrainScene';
+import { MusicalBlobsScene } from './scenes/MusicalBlobsScene';
+import { CozyKitchenScene } from './scenes/CozyKitchenScene';
+import { WoodenBlocksScene } from './scenes/WoodenBlocksScene';
 import { updateManager } from './update/updateManager';
 
 async function bootstrap(): Promise<void> {
@@ -22,17 +27,14 @@ async function bootstrap(): Promise<void> {
   }
 
   await Promise.race([
-    Promise.all([
-      preloadSprites(),
-      typeof document !== 'undefined' && 'fonts' in document
-        ? Promise.all([
-            document.fonts.load('800 32px "Baloo 2"'),
-            document.fonts.load('800 20px "Nunito"'),
-            document.fonts.ready,
-          ])
-        : Promise.resolve(),
-    ]),
-    new Promise((resolve) => window.setTimeout(resolve, 1600)),
+    typeof document !== 'undefined' && 'fonts' in document
+      ? Promise.all([
+          document.fonts.load('800 32px "Baloo 2"'),
+          document.fonts.load('800 20px "Nunito"'),
+          document.fonts.ready,
+        ])
+      : Promise.resolve(),
+    new Promise((resolve) => window.setTimeout(resolve, 1400)),
   ]);
 
   const parentOverlay = new ParentOverlay(overlayEl);
@@ -43,9 +45,15 @@ async function bootstrap(): Promise<void> {
     closeModal: () => parentOverlay.close(),
   });
 
-  app.registerScene(new MakerGameScene());
+  app.registerScene(new PlayroomShelfScene());
+  app.registerScene(new MarbleMachineScene());
+  app.registerScene(new BusyBoardScene());
+  app.registerScene(new MegaTrainScene());
+  app.registerScene(new MusicalBlobsScene());
+  app.registerScene(new CozyKitchenScene());
+  app.registerScene(new WoodenBlocksScene());
 
-  app.switchScene('maker');
+  app.switchScene('shelf');
   app.start();
   updateManager.silentAutoCheck();
 }

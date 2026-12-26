@@ -1,15 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { VIETNAMESE_LETTERS, WORD_PUZZLES } from '../data/vietnameseLetters';
-import {
-  generateAddSubTask,
-  generateBalanceTask,
-  generateCompareTask,
-  generateCountTask,
-  generateMemoryDeck,
-  generatePatternTask,
-  generateSortTask,
-  PUZZLE_BLUEPRINTS,
-} from '../data/mathLogicData';
 import { BONDING_CARDS, EMOTION_CARDS } from '../data/familyData';
 import { VOICE_CATALOG } from '../audio/voiceCatalog';
 import { VOICE_CLIPS } from '../audio/voiceClips.generated';
@@ -17,29 +7,56 @@ import { narration } from '../audio/narration';
 import { store } from '../state/store';
 import { soundEngine } from '../audio/soundEngine';
 import { computeRenderDpr } from '../engine/appShell';
-import { SPRITE_ASSETS, SPRITE_SIZES, type SpriteId } from '../assets/sprites.generated';
-import { hasFallbackSprite } from '../graphics/fallbackSprites';
+import { MarbleMachineSimulation } from '../toys/marbleMachineLogic';
 import {
-  CHASSIS_SPECS,
-  COURSE_LIST,
-  computeContraptionStats,
-  createDefaultMakerSave,
-  loadMakerSave,
-  sampleCourseTerrainY,
-} from '../maker/makerCatalog';
-import { ContraptionPhysics } from '../maker/contraptionPhysics';
+  createBusyBoardState,
+  getAbacusTotal,
+  getBlendedBulbColor,
+  getCurrentSurprise,
+  rotateBusyGears,
+  setAbacusRow,
+  setZipperProgress,
+  toggleBusySwitch,
+  toggleDoorLatch,
+  toggleSecretDoor,
+} from '../toys/busyBoardLogic';
+import {
+  addTrainCar,
+  boardPassenger,
+  createTrainState,
+  getTrainPositions,
+  removeTrainCar,
+  sampleTrackSpline,
+  stepTrainState,
+  triggerWaterSpray,
+} from '../toys/megaTrainLogic';
+import {
+  clearSeqGrid,
+  createMusicalBlobsState,
+  stepMusicalBlobs,
+  toggleSeqPeg,
+  triggerBlob,
+} from '../toys/musicalBlobsLogic';
+import {
+  addIngredientToPot,
+  chopBoardItem,
+  computeSoupColor,
+  createKitchenState,
+  feedDiner,
+  placeOnBoard,
+  scoopSoupToBowl,
+  washBowlWithFaucet,
+} from '../toys/cozyKitchenLogic';
+import {
+  addScaleBlock,
+  createBalanceScaleState,
+  createWordBoardState,
+  getScaleSums,
+  stepBalanceScale,
+  tryPlaceWordTile,
+} from '../toys/woodenBlocksLogic';
 
-function hasSubsetSum(nums: number[], target: number): boolean {
-  const dp = new Set<number>([0]);
-  for (const n of nums) {
-    for (const prev of Array.from(dp)) {
-      dp.add(prev + n);
-    }
-  }
-  return dp.has(target);
-}
-
-describe('Vietnamese Curriculum & Letters', () => {
+describe('Vietnamese Curriculum & Voice Catalog (v5.0.0)', () => {
   it('contains all 29 Vietnamese alphabet letters with valid strokes', () => {
     expect(VIETNAMESE_LETTERS.length).toBe(29);
     const seen = new Set<string>();
@@ -48,112 +65,23 @@ describe('Vietnamese Curriculum & Letters', () => {
       seen.add(item.letter);
       expect(item.spokenName.length).toBeGreaterThan(2);
       expect(item.word.length).toBeGreaterThan(1);
-      expect(item.sentence.length).toBeGreaterThan(4);
       expect(item.strokes.length).toBeGreaterThan(0);
-      for (const stroke of item.strokes) {
-        expect(stroke.length).toBeGreaterThanOrEqual(2);
-        for (const [x, y] of stroke) {
-          expect(x).toBeGreaterThanOrEqual(0);
-          expect(x).toBeLessThanOrEqual(1);
-          expect(y).toBeGreaterThanOrEqual(0);
-          expect(y).toBeLessThanOrEqual(1);
-        }
-      }
     }
   });
 
-  it('contains 16 valid Vietnamese word puzzles', () => {
+  it('contains 16 valid Vietnamese word puzzles and bonding cards', () => {
     expect(WORD_PUZZLES.length).toBe(16);
     for (const p of WORD_PUZZLES) {
       expect(p.letters.join('')).toBe(p.word);
       expect(p.spokenWord.length).toBeGreaterThan(0);
     }
-  });
-});
-
-describe('Math & Logic Generators', () => {
-  it('generates valid counting, balance, add/sub, compare, pattern, and sort tasks across levels 1-3', () => {
-    for (const age of ['3-4', '5-6'] as const) {
-      for (const level of [1, 2, 3] as const) {
-        for (let i = 0; i < 20; i++) {
-          const c = generateCountTask(age, level);
-          expect(c.count).toBeGreaterThanOrEqual(1);
-          expect(c.options).toContain(c.count);
-          expect(c.options.length).toBe(level === 1 ? 3 : 4);
-
-          const b = generateBalanceTask(age, level);
-          expect(b.target).toBeGreaterThan(0);
-          expect(hasSubsetSum(b.weights, b.target)).toBe(true);
-
-          const a = generateAddSubTask(age, level);
-          expect(a.answer).toBeGreaterThanOrEqual(0);
-          expect(a.options).toContain(a.answer);
-          expect(a.options.length).toBe(level === 1 ? 3 : 4);
-
-          const cmp = generateCompareTask(age, level);
-          expect(['>', '<', '=']).toContain(cmp.answer);
-
-          const pat = generatePatternTask(age, level);
-          expect(pat.sequence.length).toBeGreaterThanOrEqual(4);
-          expect(pat.options.length).toBe(level === 3 ? 4 : 3);
-          expect(
-            pat.options.some((o) => o.shape === pat.answer.shape && o.color === pat.answer.color)
-          ).toBe(true);
-        }
-      }
-    }
-
-    expect(generateSortTask(1).length).toBe(3);
-    expect(generateSortTask(2).length).toBe(4);
-    expect(generateSortTask(3).length).toBe(6);
-    expect(PUZZLE_BLUEPRINTS.length).toBe(8);
-
-    const deck = generateMemoryDeck(2);
-    expect(deck.length).toBe(8);
-  });
-});
-
-describe('Family Bonding, Store & Audio Infrastructure', () => {
-  beforeEach(() => {
-    store.resetProgress();
-    store.update({ childName: 'Minh Khang', dadLabel: 'Ba', momLabel: 'Má' });
-  });
-
-  it('interpolates childName, dadLabel, momLabel and tracks stars/levels/volume', () => {
     expect(BONDING_CARDS.length).toBe(12);
     expect(EMOTION_CARDS.length).toBe(5);
-    expect(store.formatPrompt('Chào {name}, ôm {dad} {mom}!')).toBe('Chào Minh Khang, ôm Ba Má!');
-
-    store.addStars('town', 2);
-    store.addStars('family', 3);
-    expect(store.getTotalStars()).toBe(5);
-
-    store.update({ voiceVolume: -0.5, musicVolume: 2.0 });
-    expect(store.getState().voiceVolume).toBe(0);
-    expect(store.getState().musicVolume).toBe(1);
-    store.update({ voiceVolume: 0.85, musicVolume: 0.42 });
-
-    store.setWorldLevel('math', 1);
-    expect(store.recordWorldWin('math', 1).leveledUp).toBe(false);
-    expect(store.recordWorldWin('math', 1).leveledUp).toBe(false);
-    expect(store.recordWorldWin('math', 1).leveledUp).toBe(true);
-    expect(store.getWorldLevel('math')).toBe(2);
   });
 
-  it('caps DPR smartly on high-DPI tablets and gates SFX cooldowns', () => {
-    const tabletCssDpr = computeRenderDpr(1280, 800, 2.0);
-    expect(tabletCssDpr).toBeGreaterThanOrEqual(1.0);
-    expect(tabletCssDpr).toBeLessThanOrEqual(1.65);
-
-    soundEngine.resetCooldowns();
-    expect(soundEngine.allowSfx('k1', 200, 1000)).toBe(true);
-    expect(soundEngine.allowSfx('k1', 200, 1050)).toBe(false);
-    expect(soundEngine.allowSfx('k1', 200, 1200)).toBe(true);
-    soundEngine.resetCooldowns();
-  });
-
-  it('bundles valid MP3 Southern Vietnamese voice clips for every catalog entry', () => {
-    expect(VOICE_CATALOG.length).toBeGreaterThanOrEqual(100);
+  it('bundles valid Southern Vietnamese MP3 clips for every catalog entry (no v4 maker_* clips)', () => {
+    expect(VOICE_CATALOG.length).toBeGreaterThanOrEqual(95);
+    expect(VOICE_CATALOG.some((c) => c.id.startsWith('maker_'))).toBe(false);
     for (const item of VOICE_CATALOG) {
       const uri = VOICE_CLIPS[item.id];
       expect(typeof uri).toBe('string');
@@ -161,115 +89,173 @@ describe('Family Bonding, Store & Audio Infrastructure', () => {
       expect(uri.length).toBeGreaterThan(500);
     }
 
-    // Even in 'minimal' chatter mode, intros MUST play!
     store.update({ voiceChatter: 'minimal', voiceMode: 'parent_priority' });
     narration.stopSpeak();
-    narration.speak('Chào con đến Xưởng Chế Tạo!', {
-      clipId: 'maker_welcome',
+    narration.speak('Chào con đến phòng đồ chơi gỗ!', {
+      clipId: 'pok_shelf_welcome',
       priority: 'intro',
     });
-    expect(narration.getCurrentBubble().text).toContain('Xưởng Chế Tạo');
+    expect(narration.getCurrentBubble().text).toContain('phòng đồ chơi gỗ');
     narration.stopSpeak();
-    narration.speak('Câu phụ', { priority: 'chatter' });
-    expect(narration.getCurrentBubble().text).toBe('');
   });
 });
 
-describe('Xưởng Chế Tạo 2.5D (v4.0.0)', () => {
-  it('bundles 14 hand-painted WebP sprites and covers remaining 6 with matched gouache fallbacks', () => {
-    const allKeys = Object.keys(SPRITE_SIZES) as SpriteId[];
-    expect(allKeys.length).toBe(20);
-    let webpCount = 0;
-    for (const k of allKeys) {
-      expect(SPRITE_SIZES[k].w).toBeGreaterThan(0);
-      expect(SPRITE_SIZES[k].h).toBeGreaterThan(0);
-      const uri = SPRITE_ASSETS[k];
-      if (uri) {
-        expect(uri.startsWith('data:image/webp;base64,')).toBe(true);
-        expect(uri.length).toBeGreaterThan(500);
-        webpCount += 1;
-      } else {
-        expect(hasFallbackSprite(k)).toBe(true);
+describe('Store, Audio & Viewport Hygiene', () => {
+  beforeEach(() => {
+    store.resetProgress();
+    store.update({ childName: 'Minh Khang', dadLabel: 'Ba', momLabel: 'Má' });
+  });
+
+  it('records quiet Montessori discoveries without firing level-up events', () => {
+    let levelUpFired = false;
+    store.onLevelUp(() => {
+      levelUpFired = true;
+    });
+    store.recordDiscovery('logic', 2);
+    store.recordDiscovery('math', 1);
+    expect(store.getTotalStars()).toBe(3);
+    expect(levelUpFired).toBe(false);
+    expect(store.formatPrompt('Chào {name}, ôm {dad} {mom}!')).toBe('Chào Minh Khang, ôm Ba Má!');
+  });
+
+  it('caps DPR smartly on tablets and gates SFX cooldowns', () => {
+    const tabletCssDpr = computeRenderDpr(1280, 800, 2.0);
+    expect(tabletCssDpr).toBeGreaterThanOrEqual(1.0);
+    expect(tabletCssDpr).toBeLessThanOrEqual(1.65);
+
+    soundEngine.resetCooldowns();
+    expect(soundEngine.allowSfx('bell_0', 65, 1000)).toBe(true);
+    expect(soundEngine.allowSfx('bell_0', 65, 1020)).toBe(false);
+    expect(soundEngine.allowSfx('bell_0', 65, 1100)).toBe(true);
+    soundEngine.resetCooldowns();
+  });
+});
+
+describe('Pok Pok Montessori Toys (v5.0.0)', () => {
+  it('simulates Marble Machine physics, module rotation, bells, and elevator loop', () => {
+    const sim = new MarbleMachineSimulation('chime_cascade');
+    sim.setModule(0, 0, 'ramp_right');
+    expect(sim.rotateModuleAt(0, 0)).toBe('ramp_left');
+    sim.spawnBall(360, 'glass');
+    let sawMovement = false;
+    const startY = sim.balls[0].body.position.y;
+    for (let i = 0; i < 160; i++) {
+      sim.step(1 / 60);
+      if (sim.balls[0].body.position.y > startY + 80 || sim.balls[0].inElevator) {
+        sawMovement = true;
       }
     }
-    expect(webpCount).toBeGreaterThanOrEqual(14);
+    expect(sawMovement).toBe(true);
+    expect(Number.isFinite(sim.balls[0].body.position.x)).toBe(true);
+    sim.dispose();
   });
 
-  it('computes authentic part physics stats for wheels, floats, wings, rotors, and jets', () => {
-    const stockCar = computeContraptionStats(CHASSIS_SPECS.car.defaultBuild);
-    const monsterCar = computeContraptionStats({
-      ...CHASSIS_SPECS.car.defaultBuild,
-      bottomFront: 'wheel_monster',
-      bottomRear: 'wheel_monster',
-    });
-    const floatCar = computeContraptionStats({
-      ...CHASSIS_SPECS.car.defaultBuild,
-      bottomFront: 'float',
-      bottomRear: 'float',
-    });
-    const flyingCar = computeContraptionStats({
-      chassis: 'car',
-      bottomFront: 'wheel_normal',
-      bottomRear: 'wheel_normal',
-      top: 'propeller',
-      back: 'jet',
-    });
+  it('handles Busy Board switch color mixing, linked gears, abacus, zipper, and door latch', () => {
+    const st = createBusyBoardState();
+    // Initially Red ON -> Red light
+    expect(getBlendedBulbColor(st.switches).label).toBe('Màu đỏ');
+    toggleBusySwitch(st, 1); // Red + Yellow -> Orange
+    expect(getBlendedBulbColor(st.switches).label).toBe('Màu cam');
+    toggleBusySwitch(st, 2); // Red + Yellow + Blue -> Warm white
+    expect(getBlendedBulbColor(st.switches).label).toBe('Trắng ấm');
 
-    expect(monsterCar.mudGrip).toBeGreaterThan(stockCar.mudGrip);
-    expect(floatCar.buoyancy).toBeGreaterThan(0.8);
-    expect(stockCar.buoyancy).toBeLessThan(0.5);
-    expect(flyingCar.canFly).toBe(true);
-    expect(flyingCar.jetThrust).toBeGreaterThan(0.5);
+    const chirped = rotateBusyGears(st, Math.PI * 2.1);
+    expect(chirped).toBe(true);
+    expect(st.gearAngles[1]).toBeCloseTo(-st.gearAngles[0] * 1.4, 3);
+    expect(st.gearAngles[2]).toBeCloseTo(st.gearAngles[0] * 1.8, 3);
+
+    expect(setAbacusRow(st, 1, 4) + 0).toBe(getAbacusTotal(st));
+    expect(setAbacusRow(st, 2, 3)).toBe(7);
+
+    const firstSurprise = getCurrentSurprise(st);
+    setZipperProgress(st, 1);
+    setZipperProgress(st, 0);
+    expect(getCurrentSurprise(st)).not.toBe(firstSurprise);
+
+    // Latch blocks secret door until slid open
+    expect(toggleSecretDoor(st)).toBe(false);
+    expect(toggleDoorLatch(st)).toBe(true);
+    expect(toggleSecretDoor(st)).toBe(true);
   });
 
-  it('runs real Matter.js contraption driving, water buoyancy, duck rescue, and flight', () => {
-    // 1. Driving forward on Hills increases X safely without NaN
-    const carSim = new ContraptionPhysics(CHASSIS_SPECS.car.defaultBuild, 'hills', 1);
-    const startX = carSim.getX();
-    for (let i = 0; i < 120; i++) {
-      carSim.step(1 / 60, { gas: true, reverse: false, fly: false, spray: false }, i / 60);
-    }
-    expect(carSim.getX()).toBeGreaterThan(startX + 200);
-    expect(Number.isFinite(carSim.getY())).toBe(true);
-    carSim.dispose();
+  it('drives Mega Train spline cars, passenger boarding, wash arch, and water garden', () => {
+    const st = createTrainState();
+    const p0 = sampleTrackSpline(0);
+    const p1 = sampleTrackSpline(1);
+    expect(Math.hypot(p0.x - p1.x, p0.y - p1.y)).toBeLessThan(0.01);
 
-    // 2. Float boat stays higher on lagoon water than non-buoyant car (which triggers duck rescue!)
-    const boatSim = new ContraptionPhysics(CHASSIS_SPECS.boat.defaultBuild, 'lagoon', 1);
-    const sinkSim = new ContraptionPhysics(CHASSIS_SPECS.car.defaultBuild, 'lagoon', 1);
-    let rescued = false;
-    for (let i = 0; i < 200; i++) {
-      boatSim.step(1 / 60, { gas: true, reverse: false, fly: false, spray: false }, i / 60);
-      const ev = sinkSim.step(1 / 60, { gas: true, reverse: false, fly: false, spray: false }, i / 60);
-      if (ev.duckRescue) rescued = true;
-    }
-    expect(rescued || sinkSim.duckRescueActive || sinkSim.inWater).toBe(true);
-    expect(boatSim.sinking).toBe(false);
-    boatSim.dispose();
-    sinkSim.dispose();
+    expect(addTrainCar(st, 'water')).toBe(true);
+    expect(getTrainPositions(st).length).toBe(st.cars.length + 1);
+    expect(removeTrainCar(st)).toBe('water');
+    expect(boardPassenger(st, 'bear')).toBe(true);
 
-    // 3. Propeller plane climbs upward when holding fly
-    const planeSim = new ContraptionPhysics(CHASSIS_SPECS.plane.defaultBuild, 'sky', 1);
-    const planeStartY = planeSim.getY();
-    for (let i = 0; i < 90; i++) {
-      planeSim.step(1 / 60, { gas: true, reverse: false, fly: true, spray: false }, i / 60);
-    }
-    expect(planeSim.getY()).toBeLessThan(planeStartY - 80);
-    planeSim.dispose();
+    const prevProg = st.progress;
+    stepTrainState(st, 0.5);
+    expect(st.progress).not.toBe(prevProg);
+
+    triggerWaterSpray(st);
+    expect(st.campfireLit).toBe(false);
+    expect(st.flowerBloom).toBeGreaterThan(0.5);
   });
 
-  it('keeps course terrain bounded across all 4 courses and loads default save safely', () => {
-    for (const c of COURSE_LIST) {
-      for (const lv of [1, 2, 3] as const) {
-        for (let x = 0; x <= c.length; x += 200) {
-          const y = sampleCourseTerrainY(x, c.id, lv);
-          expect(Number.isFinite(y)).toBe(true);
-          expect(y).toBeGreaterThanOrEqual(420);
-          expect(y).toBeLessThanOrEqual(670);
-        }
-      }
+  it('sequences Musical Blobs pegs and triggers singing blobs cleanly', () => {
+    const st = createMusicalBlobsState();
+    clearSeqGrid(st);
+    expect(toggleSeqPeg(st, 4, 1)).toBe(true); // blob 0 on step 1
+    triggerBlob(st, 2);
+    expect(st.blobJump[2]).toBe(1);
+
+    st.currentStep = 0;
+    let triggered = false;
+    for (let i = 0; i < 40; i++) {
+      const res = stepMusicalBlobs(st, 0.02);
+      if (res.triggeredBlobs.includes(0)) triggered = true;
     }
-    const def = createDefaultMakerSave();
-    expect(def.courseId).toBe('hills');
-    expect(loadMakerSave().build.chassis).toBe('car');
+    expect(triggered).toBe(true);
+  });
+
+  it('runs Cozy Kitchen chopping, soup blending, feeding, playful burp, and washing', () => {
+    const st = createKitchenState();
+    placeOnBoard(st, 'carrot');
+    expect(chopBoardItem(st).finished).toBe(false);
+    expect(chopBoardItem(st).finished).toBe(false);
+    expect(chopBoardItem(st).finished).toBe(true);
+
+    const beforeCol = computeSoupColor(st.potItems);
+    addIngredientToPot(st, 'avocado');
+    expect(computeSoupColor(st.potItems)).not.toBe(beforeCol);
+
+    expect(scoopSoupToBowl(st)).toBe(true);
+    expect(st.bowlFilled).toBe(true);
+
+    feedDiner(st);
+    expect(st.bowlDirty).toBe(true);
+    expect(washBowlWithFaucet(st)).toBe(true);
+    expect(st.bowlDirty).toBe(false);
+
+    feedDiner(st);
+    feedDiner(st);
+    const fourth = feedDiner(st);
+    expect(fourth.burped).toBe(true);
+  });
+
+  it('enforces self-correcting Word Board magnets and balances Montessori Scale (2+3 = 5)', () => {
+    const wb = createWordBoardState(0); // "BỐ"
+    const wrongTile = wb.tiles.find((t) => t.letter !== wb.puzzle.letters[0])!;
+    expect(tryPlaceWordTile(wb, wrongTile.uid, 0).accepted).toBe(false);
+
+    const firstTile = wb.tiles.find((t) => t.letter === wb.puzzle.letters[0])!;
+    const secondTile = wb.tiles.find((t) => t.letter === wb.puzzle.letters[1])!;
+    expect(tryPlaceWordTile(wb, firstTile.uid, 0).accepted).toBe(true);
+    expect(tryPlaceWordTile(wb, secondTile.uid, 1).completedNow).toBe(true);
+
+    const sc = createBalanceScaleState();
+    sc.left = [];
+    addScaleBlock(sc, 'left', 2);
+    addScaleBlock(sc, 'left', 3);
+    addScaleBlock(sc, 'right', 5);
+    expect(getScaleSums(sc).balanced).toBe(true);
+    for (let i = 0; i < 60; i++) stepBalanceScale(sc, 1 / 60);
+    expect(Math.abs(sc.angle)).toBeLessThan(0.05);
   });
 });

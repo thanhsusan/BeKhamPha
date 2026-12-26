@@ -1,16 +1,16 @@
 {
-    "appVersionCode":  15,
-    "appVersionName":  "4.0.0",
+    "appVersionCode":  16,
+    "appVersionName":  "5.0.0",
     "minAppVersionCode":  15,
-    "webPatchVersion":  15,
+    "webPatchVersion":  16,
     "webPatchUrl":  "https://raw.githubusercontent.com/thanhsusan/BeKhamPha/main/remote/BeKhamPha-Web.html",
-    "webPatchSha256":  "1e1b45506d517e3373b0fe999c6e277fb08309f78437ac11ef2e6337b2424a2c",
-    "webPatchNotes":  "Xây mới hoàn toàn v4.0.0 — Xưởng Chế Tạo Của Bé: đồ hoạ minh hoạ vẽ tay phong cách tranh truyện (14 ảnh nền \u0026 phụ tùng Nano Banana WebP tách nền + 6 sprite gouache đồng bộ), tự lắp ghép Xe/Tàu/Máy Bay/Robot với bánh xe, phao nổi, chong chóng, cánh lượn, tên lửa, vòi nước rồi lái thử ngay trên 4 địa hình vật lý 2.5D (Matter.js) có đồi dốc, bùn, nước nổi thật, thùng gỗ va chạm và nhiệm vụ đếm số, chữ cái Việt, hình khối giúp cư dân, thuyết minh giọng miền Nam vi-VN-HoaiMyNeural.",
-    "apkUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/download/v4.0.0/BeKhamPha-v4.0.0.apk",
-    "apkSha256":  "ab7dfdc1acc2573b4e787ec49aecbfa20a66a94aca248f7b37279413d7abc356",
-    "apkNotes":  "Xây mới hoàn toàn v4.0.0 — Xưởng Chế Tạo Của Bé: đồ hoạ minh hoạ vẽ tay phong cách tranh truyện (14 ảnh nền \u0026 phụ tùng Nano Banana WebP tách nền + 6 sprite gouache đồng bộ), tự lắp ghép Xe/Tàu/Máy Bay/Robot với bánh xe, phao nổi, chong chóng, cánh lượn, tên lửa, vòi nước rồi lái thử ngay trên 4 địa hình vật lý 2.5D (Matter.js) có đồi dốc, bùn, nước nổi thật, thùng gỗ va chạm và nhiệm vụ đếm số, chữ cái Việt, hình khối giúp cư dân, thuyết minh giọng miền Nam vi-VN-HoaiMyNeural.",
-    "latestTag":  "v4.0.0",
-    "releasePageUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/tag/v4.0.0",
+    "webPatchSha256":  "57cd8c4dc5bd37ca763e465349741914214d493b6f7acc21f808dfcadfc46fa0",
+    "webPatchNotes":  "Phiên bản mới hoàn toàn v5.0.0 — Phòng Đồ Chơi Gỗ Montessori (cảm hứng từ Pok Pok Playroom): xoá bỏ hoàn toàn game cũ \u0026 câu hỏi trắc nghiệm gò bó, mang đến Kệ Đồ Chơi Gỗ thủ công ấm áp với 6 món đồ chơi mở tương tác vật lý \u0026 âm thanh ASMR: Máy Bi Gỗ Kỳ Diệu, Bảng Bận Rộn Tinh Nghịch, Tàu Hỏa \u0026 Thị Trấn Gỗ, Nhạc Sĩ Đốm Mềm, Căn Bếp Ấm Áp, Khối Gỗ Chữ \u0026 Số Montessori cùng Hộp Thư Gia Đình và giọng miền Nam vi-VN-HoaiMyNeural.",
+    "apkUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/download/v5.0.0/BeKhamPha-v5.0.0.apk",
+    "apkSha256":  "e73c5304890f6a94dcda35f3882760f33e8bc2788c4f805553e49bd242ba2a66",
+    "apkNotes":  "Phiên bản mới hoàn toàn v5.0.0 — Phòng Đồ Chơi Gỗ Montessori (cảm hứng từ Pok Pok Playroom): xoá bỏ hoàn toàn game cũ \u0026 câu hỏi trắc nghiệm gò bó, mang đến Kệ Đồ Chơi Gỗ thủ công ấm áp với 6 món đồ chơi mở tương tác vật lý \u0026 âm thanh ASMR: Máy Bi Gỗ Kỳ Diệu, Bảng Bận Rộn Tinh Nghịch, Tàu Hỏa \u0026 Thị Trấn Gỗ, Nhạc Sĩ Đốm Mềm, Căn Bếp Ấm Áp, Khối Gỗ Chữ \u0026 Số Montessori cùng Hộp Thư Gia Đình và giọng miền Nam vi-VN-HoaiMyNeural.",
+    "latestTag":  "v5.0.0",
+    "releasePageUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/tag/v5.0.0",
     "forceMajorUpdate":  false,
-    "updatedAt":  "2026-12-25T13:14:16Z"
+    "updatedAt":  "2026-12-26T04:38:25Z"
 }
