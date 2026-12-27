@@ -10,7 +10,6 @@ import {
   RoomMood,
   drawBrassScrew,
   drawContactShadow,
-  drawDetailedFood,
   drawGlossySphere,
   drawMontessoriCharacter,
   drawWoodBlockShape,
@@ -51,7 +50,7 @@ export class PlayroomShelfScene implements Scene {
     { id: 'busyboard', label: 'Bảng Bận Rộn', accent: POK_PALETTE.ochreDark, x: 519, y: 196, w: 242, h: 184, bounce: 0 },
     { id: 'train', label: 'Tàu Hỏa Gỗ', accent: POK_PALETTE.slateBlue, x: 790, y: 196, w: 242, h: 184, bounce: 0 },
     { id: 'blobs', label: 'Đốm Nhạc Mềm', accent: POK_PALETTE.lavender, x: 248, y: 416, w: 242, h: 184, bounce: 0 },
-    { id: 'kitchen', label: 'Căn Bếp Ấm', accent: POK_PALETTE.sageDark, x: 519, y: 416, w: 242, h: 184, bounce: 0 },
+    { id: 'tangram', label: 'Tranh Ghép Gỗ', accent: POK_PALETTE.sageDark, x: 519, y: 416, w: 242, h: 184, bounce: 0 },
     { id: 'blocks', label: 'Chữ & Số Gỗ', accent: POK_PALETTE.rose, x: 790, y: 416, w: 242, h: 184, bounce: 0 },
   ];
 
@@ -714,33 +713,77 @@ export class PlayroomShelfScene implements Scene {
           const r = 18 - i * 1.1;
           drawContactShadow(ctx, bx, py + 31, r * 0.85, 4.5, 0.16);
           drawGlossySphere(ctx, bx, py + 12 - hop, r, col, 'rubber');
+          // Tiny cozy musical beret hat
+          ctx.fillStyle = POK_PALETTE.walnutDeep;
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.ellipse(bx - 1, py + 12 - hop - r * 0.92, r * 0.52, 4.5, -0.15, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
           ctx.fillStyle = INK;
           ctx.beginPath();
           ctx.arc(bx - 4.5, py + 9 - hop, 2.3, 0, Math.PI * 2);
           ctx.arc(bx + 4.5, py + 9 - hop, 2.3, 0, Math.PI * 2);
           ctx.fill();
         });
+        // Floating tiny music note
+        const ny = py - 24 - ((time * 16) % 14);
+        drawCrispText(ctx, '♪', px + 36, ny, { size: 17, weight: 800, color: POK_PALETTE.lavenderDark });
         break;
       }
-      case 'kitchen': {
-        // Two-handled terracotta soup pot with steam & carrot
-        drawDetailedFood(ctx, 'carrot', px + 44, py + 18, 0.72, 0);
-        drawWoodPanel(ctx, px - 48, py - 4, 80, 40, 14, { fill: POK_PALETTE.terracotta, shadowOffset: 2, depth: 3, borderWidth: 2.4 });
-        ctx.fillStyle = '#F2C14E';
+      case 'tangram': {
+        // Mini maple inlay board with colorful wooden tangram sailboat & floating diamond tile
+        drawWoodPanel(ctx, px - 68, py - 34, 136, 72, 11, {
+          fill: POK_PALETTE.woodLight,
+          shadowOffset: 2,
+          depth: 3,
+          borderWidth: 2.2,
+        });
+        // Hull (trapezoid)
+        ctx.fillStyle = POK_PALETTE.terracotta;
         ctx.strokeStyle = INK;
-        ctx.lineWidth = 2.2;
+        ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.ellipse(px - 8, py - 4, 34, 9, 0, 0, Math.PI * 2);
+        ctx.moveTo(px - 44, py + 12);
+        ctx.lineTo(px + 20, py + 12);
+        ctx.lineTo(px + 10, py + 28);
+        ctx.lineTo(px - 34, py + 28);
+        ctx.closePath();
         ctx.fill();
         ctx.stroke();
-        ctx.strokeStyle = 'rgba(255,253,247,0.85)';
-        ctx.lineWidth = 3.5;
-        for (let i = -1; i <= 1; i++) {
-          const sy = py - 18 - ((time * 18 + (i + 1) * 9) % 18);
-          ctx.beginPath();
-          ctx.arc(px - 8 + i * 16, sy, 5.5, 0, Math.PI * 2);
-          ctx.stroke();
-        }
+        // Main sail (triangle)
+        ctx.fillStyle = POK_PALETTE.ochre;
+        ctx.beginPath();
+        ctx.moveTo(px - 14, py - 24);
+        ctx.lineTo(px + 14, py + 8);
+        ctx.lineTo(px - 42, py + 8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Front sail (triangle)
+        ctx.fillStyle = POK_PALETTE.slateBlue;
+        ctx.beginPath();
+        ctx.moveTo(px + 4, py - 14);
+        ctx.lineTo(px + 22, py + 8);
+        ctx.lineTo(px - 6, py + 8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Gently rotating wooden diamond tile on the right
+        ctx.save();
+        ctx.translate(px + 42, py - 8);
+        ctx.rotate(time * 0.65);
+        ctx.fillStyle = POK_PALETTE.sage;
+        ctx.beginPath();
+        ctx.moveTo(0, -14);
+        ctx.lineTo(12, 0);
+        ctx.lineTo(0, 14);
+        ctx.lineTo(-12, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
         break;
       }
       case 'blocks': {

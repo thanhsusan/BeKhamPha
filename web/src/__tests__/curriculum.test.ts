@@ -34,22 +34,31 @@ import {
   triggerWaterSpray,
 } from '../toys/megaTrainLogic';
 import {
+  BLOB_SPECS,
+  SEQ_ROW_DRUM,
+  SEQ_ROW_SHAKER,
+  SEQ_ROWS,
   clearSeqGrid,
   createMusicalBlobsState,
+  cycleTempo,
+  randomizeMusicalGrid,
+  releaseBlobStretch,
+  setBlobStretch,
   stepMusicalBlobs,
   toggleSeqPeg,
   triggerBlob,
 } from '../toys/musicalBlobsLogic';
 import {
-  addIngredientToPot,
-  chopBoardItem,
-  computeSoupColor,
-  createKitchenState,
-  feedDiner,
-  placeOnBoard,
-  scoopSoupToBowl,
-  washBowlWithFaucet,
-} from '../toys/cozyKitchenLogic';
+  SYMMETRY_COLS,
+  SYMMETRY_ROWS,
+  TANGRAM_PUZZLES,
+  createSymmetryBoardState,
+  createTangramPuzzleState,
+  eraseSymmetryTile,
+  getMirroredCoords,
+  placeSymmetryTile,
+  trySnapTangramPiece,
+} from '../toys/woodenTangramLogic';
 import {
   addScaleBlock,
   computeProjectedStrokeProgress,
@@ -229,45 +238,95 @@ describe('Pok Pok Montessori Toys (v5.0.0)', () => {
     expect(st.waitingAtCrossing).toBe(false);
   });
 
-  it('sequences Musical Blobs pegs and triggers singing blobs cleanly', () => {
+  it('sequences 8-blob Musical Blobs choir, harmony, pitch stretch, drum & shaker', () => {
+    expect(BLOB_SPECS.length).toBe(8);
+    expect(SEQ_ROWS).toBe(8);
+
     const st = createMusicalBlobsState();
     clearSeqGrid(st);
-    expect(toggleSeqPeg(st, 4, 1)).toBe(true); // blob 0 on step 1
+    expect(toggleSeqPeg(st, 5, 1)).toBe(true); // row 5 -> blob 0 (Đô) on step 1
+    expect(toggleSeqPeg(st, 3, 1)).toBe(true); // row 3 -> blob 2 (Mi) on odd step 1 -> harmony blob 7
+    expect(toggleSeqPeg(st, SEQ_ROW_DRUM, 1)).toBe(true);
+    expect(toggleSeqPeg(st, SEQ_ROW_SHAKER, 1)).toBe(true);
     triggerBlob(st, 2);
     expect(st.blobJump[2]).toBe(1);
+    expect(st.blobJump[1]).toBeGreaterThan(0);
 
     st.currentStep = 0;
+    st.harmonyEnabled = true;
     let triggered = false;
-    for (let i = 0; i < 40; i++) {
+    let drumFired = false;
+    let shakerFired = false;
+    let harmonyFired = false;
+    for (let i = 0; i < 45; i++) {
       const res = stepMusicalBlobs(st, 0.02);
       if (res.triggeredBlobs.includes(0)) triggered = true;
+      if (res.drumHit) drumFired = true;
+      if (res.shakerHit) shakerFired = true;
+      if (res.harmonyBlobs.includes(6) || res.harmonyBlobs.includes(7)) harmonyFired = true;
     }
     expect(triggered).toBe(true);
+    expect(drumFired).toBe(true);
+    expect(shakerFired).toBe(true);
+    expect(harmonyFired).toBe(true);
+
+    // Pitch stretch clamps and springs cleanly back to 0 on release
+    setBlobStretch(st, 3, 0.85);
+    expect(st.blobStretch[3]).toBeCloseTo(0.85, 2);
+    expect(releaseBlobStretch(st, 3)).toBeGreaterThan(0.8);
+    for (let i = 0; i < 90; i++) stepMusicalBlobs(st, 0.02);
+    expect(Math.abs(st.blobStretch[3])).toBeLessThan(0.05);
+
+    // Tempo cycles 112 -> 132 -> 88 -> 112
+    st.bpm = 112;
+    expect(cycleTempo(st)).toBe(132);
+    expect(cycleTempo(st)).toBe(88);
+    expect(cycleTempo(st)).toBe(112);
+
+    // Magic composer creates valid melody + percussion pegs
+    clearSeqGrid(st);
+    randomizeMusicalGrid(st, () => 0.4);
+    const activeCount = st.grid.flat().filter(Boolean).length;
+    expect(activeCount).toBeGreaterThanOrEqual(8);
   });
 
-  it('runs Cozy Kitchen chopping, soup blending, feeding, playful burp, and washing', () => {
-    const st = createKitchenState();
-    placeOnBoard(st, 'carrot');
-    expect(chopBoardItem(st).finished).toBe(false);
-    expect(chopBoardItem(st).finished).toBe(false);
-    expect(chopBoardItem(st).finished).toBe(true);
+  it('snaps all 8 Wooden Tangram puzzles cleanly and mirrors Symmetry Mandala tiles', () => {
+    expect(TANGRAM_PUZZLES.length).toBe(8);
+    for (let pIdx = 0; pIdx < TANGRAM_PUZZLES.length; pIdx++) {
+      const pz = createTangramPuzzleState(pIdx);
+      expect(pz.slots.length).toBeGreaterThanOrEqual(5);
+      // Verify no two slot centroids overlap tightly
+      for (let i = 0; i < pz.slots.length; i++) {
+        for (let j = i + 1; j < pz.slots.length; j++) {
+          const d = Math.hypot(pz.slots[i].x - pz.slots[j].x, pz.slots[i].y - pz.slots[j].y);
+          expect(d).toBeGreaterThanOrEqual(24);
+        }
+      }
+      // Snap every matching piece into its slot and verify completedNow fires exactly once
+      let completedCount = 0;
+      for (const slot of pz.slots) {
+        const piece = pz.pieces.find((pc) => pc.uid === slot.index + 1)!;
+        const res = trySnapTangramPiece(pz, piece.uid, slot.x + 8, slot.y - 6);
+        expect(res.snapped).toBe(true);
+        if (res.completedNow) completedCount += 1;
+      }
+      expect(pz.completed).toBe(true);
+      expect(completedCount).toBe(1);
+    }
 
-    const beforeCol = computeSoupColor(st.potItems);
-    addIngredientToPot(st, 'avocado');
-    expect(computeSoupColor(st.potItems)).not.toBe(beforeCol);
+    // Symmetry mirror coordinate counts
+    expect(getMirroredCoords('free', 2, 1).length).toBe(1);
+    expect(getMirroredCoords('mirror2', 2, 1).length).toBe(2);
+    expect(getMirroredCoords('mirror2', Math.floor(SYMMETRY_COLS / 2), 1).length).toBe(1);
+    expect(getMirroredCoords('mandala4', 2, 1).length).toBe(4);
+    expect(getMirroredCoords('mandala4', 5, Math.floor(SYMMETRY_ROWS / 2)).length).toBe(1);
 
-    expect(scoopSoupToBowl(st)).toBe(true);
-    expect(st.bowlFilled).toBe(true);
-
-    feedDiner(st);
-    expect(st.bowlDirty).toBe(true);
-    expect(washBowlWithFaucet(st)).toBe(true);
-    expect(st.bowlDirty).toBe(false);
-
-    feedDiner(st);
-    feedDiner(st);
-    const fourth = feedDiner(st);
-    expect(fourth.burped).toBe(true);
+    const sym = createSymmetryBoardState();
+    sym.mode = 'mandala4';
+    sym.selectedColor = '#DC7558';
+    sym.selectedShape = 'star';
+    expect(placeSymmetryTile(sym, 1, 1)).toBe(4);
+    expect(eraseSymmetryTile(sym, 1, 1)).toBe(4);
   });
 
   it('enforces self-correcting Word Board magnets and balances Montessori Scale (2+3 = 5)', () => {

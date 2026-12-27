@@ -188,9 +188,12 @@ class SoundEngine {
     out: AudioNode,
     startAt: number,
     noteIndex = 0,
-    volume = 0.28
+    volume = 0.28,
+    pitchScale = 1
   ): void {
-    const freq = PENTATONIC[((noteIndex % PENTATONIC.length) + PENTATONIC.length) % PENTATONIC.length];
+    const freq =
+      PENTATONIC[((noteIndex % PENTATONIC.length) + PENTATONIC.length) % PENTATONIC.length] *
+      pitchScale;
 
     const osc = ctx.createOscillator();
     const overtone = ctx.createOscillator();
@@ -927,21 +930,45 @@ class SoundEngine {
 
   playBlobSing(
     noteIndex: number,
-    timbre: 'vocal' | 'marimba' | 'kalimba' = 'vocal',
-    duration = 0.36
+    timbre: 'vocal' | 'marimba' | 'kalimba' | 'bell' = 'vocal',
+    duration = 0.36,
+    pitchScale = 1
   ): void {
     const idx = ((noteIndex % PENTATONIC.length) + PENTATONIC.length) % PENTATONIC.length;
-    if (!this.allowSfx(`blob_${timbre}_${idx}`, 55)) return;
+    const pScale = Math.max(0.72, Math.min(1.42, pitchScale));
+    if (!this.allowSfx(`blob_${timbre}_${idx}_${Math.round(pScale * 20)}`, 50)) return;
     const bus = this.ensureSfxBus();
     if (!bus) return;
     const { ctx, out } = bus;
     const now = ctx.currentTime;
     if (timbre === 'marimba') {
-      this.scheduleMarimba(ctx, out, now, idx, 0.25);
+      this.scheduleMarimba(ctx, out, now, idx, 0.25, pScale);
+      return;
+    }
+    if (timbre === 'bell') {
+      const f = PENTATONIC[idx] * 1.5 * pScale;
+      const partials: Array<[number, number, number]> = [
+        [1.0, 0.22, Math.max(0.55, duration + 0.38)],
+        [2.02, 0.08, 0.42],
+        [3.01, 0.04, 0.26],
+      ];
+      for (const [ratio, lvl, dur] of partials) {
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(f * ratio, now);
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(lvl, now + 0.007);
+        g.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+        o.connect(g);
+        g.connect(out);
+        o.start(now);
+        o.stop(now + dur + 0.03);
+      }
       return;
     }
     if (timbre === 'kalimba') {
-      const f = PENTATONIC[idx];
+      const f = PENTATONIC[idx] * pScale;
       const o = ctx.createOscillator();
       const g = ctx.createGain();
       const over = ctx.createOscillator();
@@ -966,7 +993,7 @@ class SoundEngine {
       return;
     }
     // Warm "la/oo" vocal-formant blob synth with gentle vibrato
-    const f = PENTATONIC[idx] * 0.5;
+    const f = PENTATONIC[idx] * 0.5 * pScale;
     const osc = ctx.createOscillator();
     osc.type = 'sawtooth';
     osc.frequency.setValueAtTime(f * 0.96, now);
@@ -1012,6 +1039,76 @@ class SoundEngine {
     lfo.start(now);
     osc.stop(now + duration + 0.12);
     lfo.stop(now + duration + 0.12);
+  }
+
+  playHandDrum(accent = false): void {
+    if (!this.allowSfx('handDrum', 55)) return;
+    const bus = this.ensureSfxBus();
+    if (!bus) return;
+    const { ctx, out } = bus;
+    const now = ctx.currentTime;
+    const vol = accent ? 0.34 : 0.24;
+
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(accent ? 215 : 168, now);
+    osc.frequency.exponentialRampToValueAtTime(accent ? 82 : 64, now + 0.13);
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(vol, now + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+    osc.connect(g);
+    g.connect(out);
+    osc.start(now);
+    osc.stop(now + 0.18);
+
+    this.playNoiseBurst(ctx, out, now, 0.04, (src) => {
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 520;
+      const nGain = ctx.createGain();
+      nGain.gain.setValueAtTime(vol * 0.45, now);
+      nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+      src.connect(filter);
+      filter.connect(nGain);
+      return nGain;
+    });
+  }
+
+  playShaker(accent = false): void {
+    if (!this.allowSfx('shaker', 50)) return;
+    const bus = this.ensureSfxBus();
+    if (!bus) return;
+    const { ctx, out } = bus;
+    const now = ctx.currentTime;
+    const vol = accent ? 0.22 : 0.14;
+
+    this.playNoiseBurst(ctx, out, now, 0.055, (src) => {
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = 4200;
+      filter.Q.value = 2.0;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(vol, now + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+      src.connect(filter);
+      filter.connect(g);
+      return g;
+    });
+
+    if (accent) {
+      const ping = ctx.createOscillator();
+      const pg = ctx.createGain();
+      ping.type = 'sine';
+      ping.frequency.setValueAtTime(2640, now);
+      pg.gain.setValueAtTime(0.06, now);
+      pg.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+      ping.connect(pg);
+      pg.connect(out);
+      ping.start(now);
+      ping.stop(now + 0.1);
+    }
   }
 
   playSizzle(): void {

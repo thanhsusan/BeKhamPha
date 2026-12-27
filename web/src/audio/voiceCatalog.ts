@@ -27,11 +27,15 @@ const CORE_PROMPTS: VoiceClipSpec[] = [
   },
   {
     id: 'pok_toy_blobs',
-    text: 'Nhạc sĩ đốm mềm! Chạm các bạn đốm hoặc cắm ghim gỗ tạo bản nhạc vui nha!',
+    text: 'Dàn nhạc đốm mềm! Con kéo giãn các bạn đốm hoặc cắm ghim gỗ sáng tác nhạc vui nha!',
   },
   {
-    id: 'pok_toy_kitchen',
-    text: 'Căn bếp ấm áp! Con thái rau củ, nấu súp thơm rồi đút cho bạn ăn nha!',
+    id: 'pok_toy_tangram',
+    text: 'Tranh ghép hình gỗ! Con kéo các khối gỗ vào khung hình, hoặc sang bảng hoa đối xứng sáng tạo nha!',
+  },
+  {
+    id: 'pok_symmetry_intro',
+    text: 'Hoa gỗ đối xứng! Con chọn hình và màu rồi chạm vẽ hoa văn tuyệt đẹp nha!',
   },
   {
     id: 'pok_toy_blocks',
@@ -45,15 +49,25 @@ const CORE_PROMPTS: VoiceClipSpec[] = [
     id: 'pok_balance_equal',
     text: 'Oa, hai bên cân bằng nhau rồi nè!',
   },
-  // Cozy Kitchen ingredients
-  { id: 'food_carrot', text: 'Cà rốt' },
-  { id: 'food_tomato', text: 'Cà chua' },
-  { id: 'food_avocado', text: 'Quả bơ' },
-  { id: 'food_egg', text: 'Trứng gà' },
-  { id: 'food_rice', text: 'Cơm trắng' },
-  { id: 'food_fish', text: 'Cá tươi' },
-  { id: 'food_banana', text: 'Chuối chín' },
-  { id: 'food_berry', text: 'Dâu tây' },
+  // Wooden Tangram living puzzle celebrations
+  { id: 'tangram_fish', text: 'Hoan hô! Con ghép xong Cá Vàng Bơi rồi nè!' },
+  { id: 'tangram_boat', text: 'Hoan hô! Con ghép xong Thuyền Buồm rồi nè!' },
+  { id: 'tangram_rocket', text: 'Hoan hô! Con ghép xong Tên Lửa Vũ Trụ rồi nè!' },
+  { id: 'tangram_house', text: 'Hoan hô! Con ghép xong Ngôi Nhà Ấm rồi nè!' },
+  { id: 'tangram_butterfly', text: 'Hoan hô! Con ghép xong Bướm Mùa Xuân rồi nè!' },
+  { id: 'tangram_dino', text: 'Hoan hô! Con ghép xong Khủng Long Con rồi nè!' },
+  { id: 'tangram_cat', text: 'Hoan hô! Con ghép xong Mèo Con Và Len rồi nè!' },
+  { id: 'tangram_duck', text: 'Hoan hô! Con ghép xong Vịt Vàng Bơi Hồ rồi nè!' },
+  // Wooden Tangram shape names
+  { id: 'shape_triangle', text: 'Hình tam giác' },
+  { id: 'shape_square', text: 'Hình vuông' },
+  { id: 'shape_rect', text: 'Hình chữ nhật' },
+  { id: 'shape_rhombus', text: 'Hình thoi' },
+  { id: 'shape_trapezoid', text: 'Hình thang' },
+  { id: 'shape_hexagon', text: 'Hình lục giác' },
+  { id: 'shape_semicircle', text: 'Nửa hình tròn' },
+  { id: 'shape_circle', text: 'Hình tròn' },
+  { id: 'shape_star', text: 'Ngôi sao gỗ' },
 
   // Kept core feedback clips (cached)
   { id: 'home_welcome', text: 'Chào con nha! Mình chơi chút xíu hông?' },

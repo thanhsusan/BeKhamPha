@@ -10,7 +10,7 @@ const WORLD_LABELS: Array<{ id: WorldId; name: string }> = [
   { id: 'dino', name: 'Bảng Bận Rộn Tinh Nghịch' },
   { id: 'town', name: 'Tàu Hỏa & Thị Trấn Gỗ' },
   { id: 'family', name: 'Nhạc Sĩ Đốm Mềm' },
-  { id: 'math', name: 'Căn Bếp Ấm Áp' },
+  { id: 'math', name: 'Tranh Ghép Hình Gỗ' },
   { id: 'letters', name: 'Khối Gỗ, Chữ & Số' },
 ];
 

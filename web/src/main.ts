@@ -15,7 +15,7 @@ import { MarbleMachineScene } from './scenes/MarbleMachineScene';
 import { BusyBoardScene } from './scenes/BusyBoardScene';
 import { MegaTrainScene } from './scenes/MegaTrainScene';
 import { MusicalBlobsScene } from './scenes/MusicalBlobsScene';
-import { CozyKitchenScene } from './scenes/CozyKitchenScene';
+import { WoodenTangramScene } from './scenes/WoodenTangramScene';
 import { WoodenBlocksScene } from './scenes/WoodenBlocksScene';
 import { updateManager } from './update/updateManager';
 
@@ -46,11 +46,16 @@ async function bootstrap(): Promise<void> {
   });
 
   const blocksScene = new WoodenBlocksScene();
+  const tangramScene = new WoodenTangramScene();
   const params = new URLSearchParams(window.location.search);
   const startScene = params.get('scene');
   const startSub = params.get('sub');
   if (startSub) {
-    blocksScene.setInitialSubMode(startSub);
+    if (startScene === 'tangram') {
+      tangramScene.setInitialSubMode(startSub);
+    } else {
+      blocksScene.setInitialSubMode(startSub);
+    }
   }
 
   app.registerScene(new PlayroomShelfScene());
@@ -58,10 +63,10 @@ async function bootstrap(): Promise<void> {
   app.registerScene(new BusyBoardScene());
   app.registerScene(new MegaTrainScene());
   app.registerScene(new MusicalBlobsScene());
-  app.registerScene(new CozyKitchenScene());
+  app.registerScene(tangramScene);
   app.registerScene(blocksScene);
 
-  const allowedScenes = ['shelf', 'marble', 'busyboard', 'train', 'blobs', 'kitchen', 'blocks'] as const;
+  const allowedScenes = ['shelf', 'marble', 'busyboard', 'train', 'blobs', 'tangram', 'blocks'] as const;
   const targetScene = allowedScenes.includes(startScene as (typeof allowedScenes)[number])
     ? (startScene as (typeof allowedScenes)[number])
     : 'shelf';

@@ -27,7 +27,7 @@ export type SceneId =
   | 'busyboard'
   | 'train'
   | 'blobs'
-  | 'kitchen'
+  | 'tangram'
   | 'blocks'
   | 'home';
 

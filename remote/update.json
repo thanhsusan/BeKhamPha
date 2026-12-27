@@ -1,16 +1,16 @@
 {
-    "appVersionCode":  18,
-    "appVersionName":  "5.2.0",
+    "appVersionCode":  19,
+    "appVersionName":  "5.3.0",
     "minAppVersionCode":  15,
-    "webPatchVersion":  18,
+    "webPatchVersion":  19,
     "webPatchUrl":  "https://raw.githubusercontent.com/thanhsusan/BeKhamPha/main/remote/BeKhamPha-Web.html",
-    "webPatchSha256":  "26f64e743fee224ade7b6f526245171ce22735c8bab940a893b6f3f2041a0fea",
-    "webPatchNotes":  "Bản tối ưu hiệu năng mượt 60 FPS (v5.2.0): đóng băng nền tĩnh 2.5D \u0026 cache sprite cầu bóng/bánh răng/nút gỗ giảm hơn 85% lệnh vẽ mỗi khung hình, xoá bỏ tạo lại AudioBuffer trên luồng chính khi chạm/kéo, tắt xoay vật lý bánh răng nghỉ, tối ưu DPR thông minh cho máy tính bảng và triệt tiêu reflow khi vuốt.",
-    "apkUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/download/v5.2.0/BeKhamPha-v5.2.0.apk",
-    "apkSha256":  "b711e617e96c1d54da0c896e9f9becf0c5c30a88a3a31a9e263732ed5a1dd079",
-    "apkNotes":  "Bản tối ưu hiệu năng mượt 60 FPS (v5.2.0): đóng băng nền tĩnh 2.5D \u0026 cache sprite cầu bóng/bánh răng/nút gỗ giảm hơn 85% lệnh vẽ mỗi khung hình, xoá bỏ tạo lại AudioBuffer trên luồng chính khi chạm/kéo, tắt xoay vật lý bánh răng nghỉ, tối ưu DPR thông minh cho máy tính bảng và triệt tiêu reflow khi vuốt.",
-    "latestTag":  "v5.2.0",
-    "releasePageUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/tag/v5.2.0",
+    "webPatchSha256":  "684f3ef0d4f2555eecc020df7fe0d366bd990bcf4a4f3247a4de342ad7b88be5",
+    "webPatchNotes":  "Bản cập nhật v5.3.0: Nâng cấp lớn Nhạc Sĩ Đốm Mềm (8 đốm kéo giãn đổi cao độ, mũ nhạc cụ, hòa âm \u0026 trống/lắc cát 8×8) và ra mắt Tranh Ghép Hình Gỗ \u0026 Hoa Đối Xứng Montessori mới thay cho Căn Bếp Ấm.",
+    "apkUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/download/v5.3.0/BeKhamPha-v5.3.0.apk",
+    "apkSha256":  "63ede0a354878cfefa9eceedfbfdaa6e356297bbc0e233f8be9c78f83f913541",
+    "apkNotes":  "Bản cập nhật v5.3.0: Nâng cấp lớn Nhạc Sĩ Đốm Mềm (8 đốm kéo giãn đổi cao độ, mũ nhạc cụ, hòa âm \u0026 trống/lắc cát 8×8) và ra mắt Tranh Ghép Hình Gỗ \u0026 Hoa Đối Xứng Montessori mới thay cho Căn Bếp Ấm.",
+    "latestTag":  "v5.3.0",
+    "releasePageUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/tag/v5.3.0",
     "forceMajorUpdate":  false,
-    "updatedAt":  "2026-12-26T09:59:03Z"
+    "updatedAt":  "2026-12-27T11:55:33Z"
 }

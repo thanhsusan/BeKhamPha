@@ -1,6 +1,5 @@
 import { INK, roundRectPath } from './uiKit';
 import { sharedSpriteCache } from './spriteCache';
-import type { IngredientId } from '../toys/cozyKitchenLogic';
 
 export const POK_PALETTE = {
   linen: '#F5EDE0',
@@ -970,12 +969,22 @@ function drawMouth(
   }
 }
 
+export type FoodArtId =
+  | 'carrot'
+  | 'tomato'
+  | 'avocado'
+  | 'egg'
+  | 'rice'
+  | 'fish'
+  | 'banana'
+  | 'berry';
+
 /**
- * Distinct 2.5D illustrated wooden-toy foods for Cozy Kitchen (both whole & chopped/cracked states).
+ * Distinct 2.5D illustrated wooden-toy foods (both whole & chopped/cracked states).
  */
 export function drawDetailedFood(
   ctx: CanvasRenderingContext2D,
-  id: IngredientId,
+  id: FoodArtId,
   cx: number,
   cy: number,
   scale = 1,
