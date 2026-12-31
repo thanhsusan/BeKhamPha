@@ -22,10 +22,6 @@ const CORE_PROMPTS: VoiceClipSpec[] = [
     text: 'Bảng bận rộn nè! Con bật công tắc, quay bánh răng, kéo khóa khám phá nha!',
   },
   {
-    id: 'pok_toy_train',
-    text: 'Tàu hỏa thị trấn gỗ! Con ghép thêm toa, kéo còi rồi cho tàu lăn bánh nha!',
-  },
-  {
     id: 'pok_toy_blobs',
     text: 'Dàn nhạc đốm mềm! Con kéo giãn các bạn đốm hoặc cắm ghim gỗ sáng tác nhạc vui nha!',
   },
@@ -40,6 +36,67 @@ const CORE_PROMPTS: VoiceClipSpec[] = [
   {
     id: 'pok_toy_blocks',
     text: 'Khối gỗ chữ và số! Con xếp tháp, tô chữ cái hoặc đặt số lên cân gỗ nha!',
+  },
+  // Đảo Khủng Long Mở (Montessori Pok Pok Dinosaurs v5.4.0)
+  {
+    id: 'pok_toy_dino_island',
+    text: 'Đảo Khủng Long kỳ thú! Con vẽ đường dẫn các bạn khủng long đi chơi, ấp trứng và khám phá núi lửa nha!',
+  },
+  {
+    id: 'dino_hatch',
+    text: 'Tách tách! Ôi, bạn khủng long con vừa nở ra dễ thương quá nè!',
+  },
+  {
+    id: 'dino_volcano',
+    text: 'Ù ù! Núi lửa thức giấc phun dung nham rồi, các bạn khủng long né ra nha!',
+  },
+  {
+    id: 'dino_tar',
+    text: 'Ui da, hố nhựa đường dính quá! Con vẽ đường giúp bạn bước ra nha!',
+  },
+  {
+    id: 'dino_cave',
+    text: 'Ú òa! Bạn khủng long chui hang xuyên qua bên kia núi rồi nè!',
+  },
+  {
+    id: 'dino_sea',
+    text: 'Oa! Bạn khủng long biển ngoi lên chào con kìa!',
+  },
+  {
+    id: 'dino_rain',
+    text: 'Mưa rào mát quá, cỏ cây hoa lá xanh tươi nở rộ luôn nè!',
+  },
+  {
+    id: 'dino_night',
+    text: 'Trời tối có đom đóm rồi, các bạn khủng long cuộn tròn đi ngủ nha!',
+  },
+  {
+    id: 'dino_fossil',
+    text: 'Tuyệt quá! Con tìm thấy hóa thạch cổ đại lấp lánh rồi nè!',
+  },
+  {
+    id: 'dino_trex',
+    text: 'Đây là Khủng Long Bạo Chúa đi bước thật to nè!',
+  },
+  {
+    id: 'dino_brachio',
+    text: 'Bạn Khủng Long Cổ Dài thích ăn lá cây trên cao lắm đó!',
+  },
+  {
+    id: 'dino_tricera',
+    text: 'Bạn Khủng Long Ba Sừng húc đá thật là khỏe!',
+  },
+  {
+    id: 'dino_ankylo',
+    text: 'Bạn Khủng Long Đuôi Chùy đập đá tìm hóa thạch giỏi quá!',
+  },
+  {
+    id: 'dino_spino',
+    text: 'Bạn Khủng Long Vây Lưng bơi lội bắt cá siêu cừ luôn!',
+  },
+  {
+    id: 'dino_ptero',
+    text: 'Bạn Thằn Lằn Bay lượn vòng vòng trên bầu trời kìa!',
   },
   {
     id: 'pok_family_box',

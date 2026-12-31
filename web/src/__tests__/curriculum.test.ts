@@ -22,18 +22,6 @@ import {
   toggleSecretDoor,
 } from '../toys/busyBoardLogic';
 import {
-  CROSSING_PROGRESS,
-  addTrainCar,
-  boardPassenger,
-  createTrainState,
-  getTrainPositions,
-  relightCampfire,
-  removeTrainCar,
-  sampleTrackSpline,
-  stepTrainState,
-  triggerWaterSpray,
-} from '../toys/megaTrainLogic';
-import {
   BLOB_SPECS,
   SEQ_ROW_DRUM,
   SEQ_ROW_SHAKER,
@@ -68,6 +56,30 @@ import {
   stepBalanceScale,
   tryPlaceWordTile,
 } from '../toys/woodenBlocksLogic';
+import {
+  CAVE_PAIR,
+  MAX_ZOOM,
+  MIN_ZOOM,
+  SWAMP_CENTER,
+  TAR_PIT_CENTER,
+  VOLCANO_CENTER,
+  activateCloudRain,
+  appendTracePoint,
+  canDinoTraverse,
+  createDinoIslandState,
+  cycleIslandTimeOfDay,
+  getTerrainAt,
+  panCamera,
+  pushBoulder,
+  startTracePath,
+  stepDinoIsland,
+  tapEggNest,
+  tapFossilRock,
+  tapMushroom,
+  triggerSeaCreature,
+  triggerVolcanoEruption,
+  zoomCamera,
+} from '../toys/dinoIslandLogic';
 
 describe('Vietnamese Curriculum & Voice Catalog (v5.0.0)', () => {
   it('contains all 29 Vietnamese alphabet letters with valid strokes', () => {
@@ -204,40 +216,6 @@ describe('Pok Pok Montessori Toys (v5.0.0)', () => {
     expect(toggleSecretDoor(st)).toBe(true);
   });
 
-  it('drives Mega Train spline cars, passenger boarding, wash arch, and water garden', () => {
-    const st = createTrainState();
-    const p0 = sampleTrackSpline(0);
-    const p1 = sampleTrackSpline(1);
-    expect(Math.hypot(p0.x - p1.x, p0.y - p1.y)).toBeLessThan(0.01);
-
-    expect(addTrainCar(st, 'water')).toBe(true);
-    expect(getTrainPositions(st).length).toBe(st.cars.length + 1);
-    expect(removeTrainCar(st)).toBe('water');
-    expect(boardPassenger(st, 'bear')).toBe(true);
-
-    const prevProg = st.progress;
-    stepTrainState(st, 0.5);
-    expect(st.progress).not.toBe(prevProg);
-
-    triggerWaterSpray(st);
-    expect(st.campfireLit).toBe(false);
-    expect(st.flowerBloom).toBeGreaterThan(0.5);
-    relightCampfire(st);
-    expect(st.campfireLit).toBe(true);
-
-    // Train MUST stop before a closed railroad crossing gate, then resume once opened!
-    st.speedSetting = 2;
-    st.progress = CROSSING_PROGRESS - 0.05;
-    st.crossingDown = true;
-    for (let i = 0; i < 40; i++) stepTrainState(st, 0.04);
-    expect(st.waitingAtCrossing).toBe(true);
-    const stoppedAt = st.progress;
-    st.crossingDown = false;
-    for (let i = 0; i < 20; i++) stepTrainState(st, 0.04);
-    expect(st.progress).not.toBe(stoppedAt);
-    expect(st.waitingAtCrossing).toBe(false);
-  });
-
   it('sequences 8-blob Musical Blobs choir, harmony, pitch stretch, drum & shaker', () => {
     expect(BLOB_SPECS.length).toBe(8);
     expect(SEQ_ROWS).toBe(8);
@@ -358,5 +336,120 @@ describe('Pok Pok Montessori Toys (v5.0.0)', () => {
     expect(mid.advanced).toBe(true);
     expect(mid.nextProgress).toBeGreaterThan(0.15);
     expect(mid.nextProgress).toBeLessThan(0.5);
+  });
+});
+
+describe('Dino Island Open World (v5.4.0)', () => {
+  it('classifies dual-island biomes and provides a continuous walkable sandbar bridge', () => {
+    expect(getTerrainAt(VOLCANO_CENTER.x, VOLCANO_CENTER.y)).toBe('volcano');
+    expect(getTerrainAt(TAR_PIT_CENTER.x, TAR_PIT_CENTER.y)).toBe('tar');
+    expect(getTerrainAt(SWAMP_CENTER.x, SWAMP_CENTER.y)).toBe('swamp');
+    expect(getTerrainAt(120, 120)).toBe('ocean');
+
+    // Every sample along the bridge x=1500..1880 MUST be walkable by land dinosaurs
+    for (let x = 1500; x <= 1880; x += 20) {
+      const y = 995 + Math.sin(x * 0.009) * 18;
+      expect(canDinoTraverse('land', getTerrainAt(x, y))).toBe(true);
+    }
+    expect(canDinoTraverse('land', 'ocean')).toBe(false);
+    expect(canDinoTraverse('amphibious', 'ocean')).toBe(true);
+    expect(canDinoTraverse('air', 'ocean')).toBe(true);
+  });
+
+  it('traces paths for dinosaurs, hatches baby dinos, erupts volcano, and teleports through caves', () => {
+    const st = createDinoIslandState();
+    expect(st.dinos.length).toBe(6);
+
+    // Trace path for T-Rex across the valley
+    const trex = st.dinos.find((d) => d.species === 'trex')!;
+    const startX = trex.x;
+    expect(startTracePath(st, trex.id, { x: trex.x + 80, y: trex.y })).toBe(true);
+    expect(appendTracePoint(st, trex.id, { x: trex.x + 150, y: trex.y + 10 })).toBe(true);
+    for (let i = 0; i < 60; i++) stepDinoIsland(st, 0.03);
+    expect(trex.x).toBeGreaterThan(startX + 40);
+
+    // Hatch an egg after 3 taps -> spawns a baby dino
+    const nest = st.nests[0];
+    expect(tapEggNest(st, nest.id, 0).hatchedDino).toBeNull();
+    expect(tapEggNest(st, nest.id, 0).hatchedDino).toBeNull();
+    const hatched = tapEggNest(st, nest.id, 0).hatchedDino;
+    expect(hatched).not.toBeNull();
+    expect(hatched!.isBaby).toBe(true);
+    expect(st.dinos.length).toBe(7);
+
+    // Volcano erupts via direct trigger AND via boulder roll into crater
+    expect(triggerVolcanoEruption(st)).toBe(true);
+    expect(st.volcano.lavaRocks.length).toBeGreaterThan(0);
+    st.volcano.eruptTimer = 0;
+    const boulder = st.boulders[0];
+    boulder.x = VOLCANO_CENTER.x + 40;
+    boulder.y = VOLCANO_CENTER.y + 10;
+    pushBoulder(st, boulder.id, -260, -40);
+    let eruptedByBoulder = false;
+    for (let i = 0; i < 30; i++) {
+      if (stepDinoIsland(st, 0.03).volcanoErupted) eruptedByBoulder = true;
+    }
+    expect(eruptedByBoulder).toBe(true);
+
+    // Cave teleportation: enter cave 0 -> exit cave 1
+    const tri = st.dinos.find((d) => d.species === 'tricera')!;
+    tri.path = [];
+    tri.caveCooldown = 0;
+    tri.x = CAVE_PAIR[0].x;
+    tri.y = CAVE_PAIR[0].y;
+    let exited = false;
+    for (let i = 0; i < 70; i++) {
+      const ev = stepDinoIsland(st, 0.03);
+      if (ev.caveExits.some((ce) => ce.dinoId === tri.id)) exited = true;
+    }
+    expect(exited).toBe(true);
+    expect(Math.hypot(tri.x - CAVE_PAIR[1].x, tri.y - CAVE_PAIR[1].y)).toBeLessThan(120);
+  });
+
+  it('handles tar pit trap/escape, fossils, mushrooms, rain clouds, sea creature, camera & time-of-day', () => {
+    const st = createDinoIslandState();
+    const ankylo = st.dinos.find((d) => d.species === 'ankylo')!;
+    ankylo.path = [];
+    ankylo.tarCooldown = 0;
+    ankylo.x = TAR_PIT_CENTER.x;
+    ankylo.y = TAR_PIT_CENTER.y;
+    const evTar = stepDinoIsland(st, 0.03);
+    expect(evTar.tarStucks.some((t) => t.dinoId === ankylo.id)).toBe(true);
+    expect(ankylo.state).toBe('stuck_tar');
+    expect(startTracePath(st, ankylo.id, { x: 1020, y: 980 })).toBe(true);
+    expect(ankylo.state).toBe('walking');
+
+    // Fossil cracks after 2 hits
+    const fr = st.fossilRocks[0];
+    expect(tapFossilRock(st, fr.id).revealed).toBe(false);
+    expect(tapFossilRock(st, fr.id).revealed).toBe(true);
+
+    // Mushroom bounce, cloud rain regrow, sea creature emerge
+    expect(tapMushroom(st, st.mushrooms[0].id)).toBe(true);
+    expect(st.mushrooms[0].bounce).toBe(1);
+    const bush = st.trees.find((t) => t.kind === 'berry')!;
+    bush.fruits = 0;
+    st.clouds[0].x = bush.x;
+    st.clouds[0].y = bush.y;
+    activateCloudRain(st, st.clouds[0].id);
+    for (let i = 0; i < 160; i++) stepDinoIsland(st, 0.04);
+    expect(bush.fruits).toBeGreaterThan(0);
+
+    expect(triggerSeaCreature(st)).toBe(true);
+    for (let i = 0; i < 40; i++) stepDinoIsland(st, 0.03);
+    expect(st.seaCreature.emerge).toBeGreaterThan(0.5);
+
+    // Camera clamp & zoom bounds
+    zoomCamera(st, 99);
+    expect(st.camera.zoom).toBe(MAX_ZOOM);
+    zoomCamera(st, 0.05);
+    expect(st.camera.zoom).toBe(MIN_ZOOM);
+    panCamera(st, -99999, -99999);
+    expect(st.camera.x).toBeGreaterThanOrEqual(-60);
+
+    // Time of day cycle -> night puts idle dinos to sleep
+    expect(cycleIslandTimeOfDay(st)).toBe('sunset');
+    expect(cycleIslandTimeOfDay(st)).toBe('night');
+    expect(cycleIslandTimeOfDay(st)).toBe('morning');
   });
 });

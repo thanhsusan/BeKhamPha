@@ -12,8 +12,8 @@ import { GameApp } from './engine/appShell';
 import { ParentOverlay } from './ui/parentOverlay';
 import { PlayroomShelfScene } from './scenes/PlayroomShelfScene';
 import { MarbleMachineScene } from './scenes/MarbleMachineScene';
+import { DinoIslandScene } from './scenes/DinoIslandScene';
 import { BusyBoardScene } from './scenes/BusyBoardScene';
-import { MegaTrainScene } from './scenes/MegaTrainScene';
 import { MusicalBlobsScene } from './scenes/MusicalBlobsScene';
 import { WoodenTangramScene } from './scenes/WoodenTangramScene';
 import { WoodenBlocksScene } from './scenes/WoodenBlocksScene';
@@ -60,13 +60,13 @@ async function bootstrap(): Promise<void> {
 
   app.registerScene(new PlayroomShelfScene());
   app.registerScene(new MarbleMachineScene());
+  app.registerScene(new DinoIslandScene());
   app.registerScene(new BusyBoardScene());
-  app.registerScene(new MegaTrainScene());
   app.registerScene(new MusicalBlobsScene());
   app.registerScene(tangramScene);
   app.registerScene(blocksScene);
 
-  const allowedScenes = ['shelf', 'marble', 'busyboard', 'train', 'blobs', 'tangram', 'blocks'] as const;
+  const allowedScenes = ['shelf', 'marble', 'dinoisland', 'busyboard', 'blobs', 'tangram', 'blocks'] as const;
   const targetScene = allowedScenes.includes(startScene as (typeof allowedScenes)[number])
     ? (startScene as (typeof allowedScenes)[number])
     : 'shelf';

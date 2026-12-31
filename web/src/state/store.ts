@@ -1,5 +1,5 @@
 export type AgeGroup = '3-4' | '5-6';
-export type WorldId = 'town' | 'dino' | 'letters' | 'math' | 'logic' | 'family';
+export type WorldId = 'town' | 'dino' | 'letters' | 'math' | 'logic' | 'family' | 'island';
 export type DifficultyLevel = 1 | 2 | 3;
 export type VoiceMode = 'parent_priority' | 'recorded_only' | 'bot_light' | 'sfx_only';
 export type VoiceChatter = 'minimal' | 'normal';
@@ -77,6 +77,7 @@ export function createDefaultState(): AppState {
       math: 0,
       logic: 0,
       family: 0,
+      island: 0,
     },
     worldLevels: {
       town: 1,
@@ -85,6 +86,7 @@ export function createDefaultState(): AppState {
       math: 1,
       logic: 1,
       family: 1,
+      island: 1,
     },
     worldUnlockedLevel: {
       town: 1,
@@ -93,6 +95,7 @@ export function createDefaultState(): AppState {
       math: 1,
       logic: 1,
       family: 1,
+      island: 1,
     },
     worldLevelProgress: {
       town: 0,
@@ -101,6 +104,7 @@ export function createDefaultState(): AppState {
       math: 0,
       logic: 0,
       family: 0,
+      island: 0,
     },
     tracedLetters: [],
     bondingCompleted: 0,

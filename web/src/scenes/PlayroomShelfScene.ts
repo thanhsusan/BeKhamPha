@@ -48,7 +48,7 @@ export class PlayroomShelfScene implements Scene {
   private toys: ShelfToyCard[] = [
     { id: 'marble', label: 'Máy Bi Gỗ', accent: POK_PALETTE.terracotta, x: 248, y: 196, w: 242, h: 184, bounce: 0 },
     { id: 'busyboard', label: 'Bảng Bận Rộn', accent: POK_PALETTE.ochreDark, x: 519, y: 196, w: 242, h: 184, bounce: 0 },
-    { id: 'train', label: 'Tàu Hỏa Gỗ', accent: POK_PALETTE.slateBlue, x: 790, y: 196, w: 242, h: 184, bounce: 0 },
+    { id: 'dinoisland', label: 'Đảo Khủng Long', accent: '#5D8E6D', x: 790, y: 196, w: 242, h: 184, bounce: 0 },
     { id: 'blobs', label: 'Đốm Nhạc Mềm', accent: POK_PALETTE.lavender, x: 248, y: 416, w: 242, h: 184, bounce: 0 },
     { id: 'tangram', label: 'Tranh Ghép Gỗ', accent: POK_PALETTE.sageDark, x: 519, y: 416, w: 242, h: 184, bounce: 0 },
     { id: 'blocks', label: 'Chữ & Số Gỗ', accent: POK_PALETTE.rose, x: 790, y: 416, w: 242, h: 184, bounce: 0 },
@@ -479,7 +479,7 @@ export class PlayroomShelfScene implements Scene {
     // Ground contact shadow under entire cabinet
     drawContactShadow(ctx, LOGICAL_W * 0.5, 628, 446, 20, 0.24);
 
-    // Outer thick walnut cabinet shell
+    // Outer thick walnut cabinet shell (6 balanced 2x3 Montessori cubbies)
     drawWoodPanel(ctx, 214, 158, 852, 474, 22, {
       fill: POK_PALETTE.walnut,
       grainColor: 'rgba(60, 38, 20, 0.22)',
@@ -497,7 +497,7 @@ export class PlayroomShelfScene implements Scene {
       borderWidth: 2,
     });
 
-    // REAL 2.5D vertical wooden dividers separating the 3 columns!
+    // REAL 2.5D vertical wooden dividers separating the 3 columns
     for (const dx of [496, 767]) {
       drawWoodPanel(ctx, dx, 180, 17, 428, 4, {
         fill: POK_PALETTE.walnutDeep,
@@ -635,10 +635,81 @@ export class PlayroomShelfScene implements Scene {
     roundRectPath(ctx, toy.x + 12, toy.y + 6, toy.w - 24, toy.h - 56, 14);
     ctx.fill();
 
-    // Rich 2.5D animated miniature toy standing on shelf floor
+    // Rich 2.5D animated miniature toy standing on shelf floor (auto-scaled cleanly to cubby width!)
     const px = cx;
     const py = toy.y + 76;
+    const miniScale = Math.min(1, (toy.w - 22) / 218);
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.scale(miniScale, miniScale);
+    ctx.translate(-px, -py);
     switch (toy.id) {
+      case 'dinoisland': {
+        // Miniature turquoise ocean tray with lush island, smoking volcano, dotted path & tiny green dino
+        drawWoodPanel(ctx, px - 82, py - 38, 164, 82, 14, {
+          fill: '#6FAFC2',
+          shadowOffset: 2,
+          depth: 3,
+          borderWidth: 2.4,
+        });
+        // Warm sand & sage island silhouette
+        ctx.fillStyle = '#E8CE98';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(px - 6, py + 4, 62, 30, -0.05, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#84AD7E';
+        ctx.beginPath();
+        ctx.ellipse(px - 6, py + 3, 50, 22, -0.05, 0, Math.PI * 2);
+        ctx.fill();
+        // Tiny terracotta volcano with animated puff
+        ctx.fillStyle = '#9E6E56';
+        ctx.beginPath();
+        ctx.ellipse(px - 34, py - 4, 18, 13, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#F28E3A';
+        ctx.beginPath();
+        ctx.ellipse(px - 34, py - 6, 8, 5.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        const puffY = py - 18 - ((time * 14) % 14);
+        ctx.fillStyle = 'rgba(255,253,247,0.75)';
+        ctx.beginPath();
+        ctx.arc(px - 32 + Math.sin(time * 2) * 3, puffY, 5, 0, Math.PI * 2);
+        ctx.fill();
+        // Dotted trace path curving across island
+        ctx.strokeStyle = '#FFF5D6';
+        ctx.lineWidth = 3.2;
+        ctx.setLineDash([2, 8]);
+        ctx.lineDashOffset = -time * 16;
+        ctx.beginPath();
+        ctx.moveTo(px - 10, py + 12);
+        ctx.quadraticCurveTo(px + 12, py - 8, px + 34, py + 6);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        // Tiny gliding long-neck dino walking along the meadow
+        const dx = Math.sin(time * 1.4) * 14;
+        ctx.fillStyle = '#7CAE95';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(px + 14 + dx, py + 8, 12, 8, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(px + 26 + dx, py - 2, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Cute speckled dino egg in corner
+        ctx.fillStyle = '#F6E4C8';
+        ctx.beginPath();
+        ctx.ellipse(px - 2, py - 8, 6, 8, -0.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        break;
+      }
       case 'marble': {
         drawWoodPanel(ctx, px - 64, py - 34, 128, 72, 10, { fill: POK_PALETTE.woodLight, shadowOffset: 2, depth: 3, borderWidth: 2.2 });
         ctx.save();
@@ -680,29 +751,6 @@ export class PlayroomShelfScene implements Scene {
         drawGlossySphere(ctx, px + 30, py - 10, 14, Math.sin(time * 1.4) > 0 ? POK_PALETTE.ochre : '#D6CFC4', 'glass');
         drawWoodPanel(ctx, px + 14, py + 10, 32, 18, 9, { fill: POK_PALETTE.terracotta, shadowOffset: 0, depth: 2, borderWidth: 2 });
         drawGlossySphere(ctx, px + (Math.sin(time * 1.4) > 0 ? 36 : 24), py + 19, 6.5, POK_PALETTE.cream, 'rubber');
-        break;
-      }
-      case 'train': {
-        const dx = Math.sin(time * 1.1) * 14;
-        ctx.strokeStyle = POK_PALETTE.walnutDeep;
-        ctx.lineWidth = 6;
-        ctx.beginPath();
-        ctx.moveTo(px - 74, py + 32);
-        ctx.lineTo(px + 74, py + 32);
-        ctx.stroke();
-        ctx.save();
-        ctx.translate(px + dx, py + 4);
-        drawWoodPanel(ctx, -44, -8, 56, 26, 6, { fill: POK_PALETTE.slateBlue, shadowOffset: 0, depth: 3, borderWidth: 2.2 });
-        drawWoodPanel(ctx, -4, -26, 34, 44, 6, { fill: POK_PALETTE.terracotta, shadowOffset: 0, depth: 3, borderWidth: 2.2 });
-        ctx.fillStyle = POK_PALETTE.feltBlue;
-        roundRectPath(ctx, 4, -18, 18, 14, 4);
-        ctx.fill();
-        ctx.stroke();
-        drawWoodPanel(ctx, -32, -26, 12, 18, 3, { fill: POK_PALETTE.brass, shadowOffset: 0, depth: 0, borderWidth: 2 });
-        for (const wx of [-28, -4, 18]) {
-          drawGlossySphere(ctx, wx, 21, 9, POK_PALETTE.ochre, 'wood');
-        }
-        ctx.restore();
         break;
       }
       case 'blobs': {
@@ -795,6 +843,7 @@ export class PlayroomShelfScene implements Scene {
         break;
       }
     }
+    ctx.restore();
 
     // Wooden nameplate mounted neatly on shelf front lip
     drawWoodPanel(ctx, px - 86, toy.y + toy.h - 32, 172, 30, 12, {

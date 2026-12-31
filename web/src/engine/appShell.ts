@@ -24,8 +24,8 @@ import { StaticLayerCache, sharedSpriteCache } from '../graphics/spriteCache';
 export type SceneId =
   | 'shelf'
   | 'marble'
+  | 'dinoisland'
   | 'busyboard'
-  | 'train'
   | 'blobs'
   | 'tangram'
   | 'blocks'
@@ -50,6 +50,7 @@ export interface Scene {
   onPointerDown(ev: PointerEventData): void;
   onPointerMove(ev: PointerEventData): void;
   onPointerUp(ev: PointerEventData): void;
+  onWheel?: (deltaY: number, x: number, y: number) => void;
   onLevelChange?: (level: DifficultyLevel) => void;
   getRepeatInstruction(): string;
   getRepeatClipId?: () => string | undefined;
@@ -454,6 +455,19 @@ export class GameApp {
 
     this.canvas.addEventListener('pointerup', handleUp);
     this.canvas.addEventListener('pointercancel', handleUp);
+    this.canvas.addEventListener(
+      'wheel',
+      (e) => {
+        if (this.isModalOpen() || !this.currentScene?.onWheel) return;
+        e.preventDefault();
+        const rect = this.canvas.getBoundingClientRect();
+        this.canvasLeft = rect.left;
+        this.canvasTop = rect.top;
+        const pt = screenToWorld(this.viewport, e.clientX - this.canvasLeft, e.clientY - this.canvasTop);
+        this.currentScene.onWheel(e.deltaY, pt.x, pt.y);
+      },
+      { passive: false }
+    );
   }
 
   private update(dt: number): void {

@@ -8,7 +8,7 @@ import { canHotPatchRelease, updateManager } from '../update/updateManager';
 const WORLD_LABELS: Array<{ id: WorldId; name: string }> = [
   { id: 'logic', name: 'Máy Bi Gỗ Kỳ Diệu' },
   { id: 'dino', name: 'Bảng Bận Rộn Tinh Nghịch' },
-  { id: 'town', name: 'Tàu Hỏa & Thị Trấn Gỗ' },
+  { id: 'island', name: 'Đảo Khủng Long Mở' },
   { id: 'family', name: 'Nhạc Sĩ Đốm Mềm' },
   { id: 'math', name: 'Tranh Ghép Hình Gỗ' },
   { id: 'letters', name: 'Khối Gỗ, Chữ & Số' },

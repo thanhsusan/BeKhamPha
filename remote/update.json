@@ -1,16 +1,16 @@
 {
-    "appVersionCode":  19,
-    "appVersionName":  "5.3.0",
+    "appVersionCode":  20,
+    "appVersionName":  "5.4.0",
     "minAppVersionCode":  15,
-    "webPatchVersion":  19,
+    "webPatchVersion":  20,
     "webPatchUrl":  "https://raw.githubusercontent.com/thanhsusan/BeKhamPha/main/remote/BeKhamPha-Web.html",
-    "webPatchSha256":  "684f3ef0d4f2555eecc020df7fe0d366bd990bcf4a4f3247a4de342ad7b88be5",
-    "webPatchNotes":  "Bản cập nhật v5.3.0: Nâng cấp lớn Nhạc Sĩ Đốm Mềm (8 đốm kéo giãn đổi cao độ, mũ nhạc cụ, hòa âm \u0026 trống/lắc cát 8×8) và ra mắt Tranh Ghép Hình Gỗ \u0026 Hoa Đối Xứng Montessori mới thay cho Căn Bếp Ấm.",
-    "apkUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/download/v5.3.0/BeKhamPha-v5.3.0.apk",
-    "apkSha256":  "63ede0a354878cfefa9eceedfbfdaa6e356297bbc0e233f8be9c78f83f913541",
-    "apkNotes":  "Bản cập nhật v5.3.0: Nâng cấp lớn Nhạc Sĩ Đốm Mềm (8 đốm kéo giãn đổi cao độ, mũ nhạc cụ, hòa âm \u0026 trống/lắc cát 8×8) và ra mắt Tranh Ghép Hình Gỗ \u0026 Hoa Đối Xứng Montessori mới thay cho Căn Bếp Ấm.",
-    "latestTag":  "v5.3.0",
-    "releasePageUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/tag/v5.3.0",
+    "webPatchSha256":  "3783f319f7b235da2427d2e4e994a18ac4c8db4a129e81ef5162a5f114838d1d",
+    "webPatchNotes":  "Bản cập nhật v5.4.0: Ra mắt Đảo Khủng Long Mở (Montessori Pok Pok Dinosaurs) thay cho Tàu Hỏa Gỗ — quần đảo đôi 2800x1900, vẽ đường chấm bi dẫn 6 loài khủng long, ấp trứng nở khủng long con, núi lửa, hố nhựa đường, hang xuyên núi, hóa thạch, mưa rào, ngày-đêm đom đóm, âm thanh ASMR tiền sử \u0026 15 câu thuyết minh miền Nam mới.",
+    "apkUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/download/v5.4.0/BeKhamPha-v5.4.0.apk",
+    "apkSha256":  "955002d3aac7aa0432a39b566aadaeacaf228447261043ce24cc75cc9fea1eab",
+    "apkNotes":  "Bản cập nhật v5.4.0: Ra mắt Đảo Khủng Long Mở (Montessori Pok Pok Dinosaurs) thay cho Tàu Hỏa Gỗ — quần đảo đôi 2800x1900, vẽ đường chấm bi dẫn 6 loài khủng long, ấp trứng nở khủng long con, núi lửa, hố nhựa đường, hang xuyên núi, hóa thạch, mưa rào, ngày-đêm đom đóm, âm thanh ASMR tiền sử \u0026 15 câu thuyết minh miền Nam mới.",
+    "latestTag":  "v5.4.0",
+    "releasePageUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/tag/v5.4.0",
     "forceMajorUpdate":  false,
-    "updatedAt":  "2026-12-27T11:55:33Z"
+    "updatedAt":  "2026-12-31T14:05:24Z"
 }

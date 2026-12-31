@@ -1138,6 +1138,480 @@ class SoundEngine {
     const intensity = Math.min(0.65, Math.max(0.12, speed * 0.12));
     this.scheduleWoodClack(bus.ctx, bus.out, bus.ctx.currentTime, intensity, 1.3 + Math.random() * 0.25);
   }
+
+  playDinoStep(
+    weight: 'light' | 'medium' | 'heavy',
+    surface: 'ground' | 'water' | 'tar'
+  ): void {
+    const cooldown = weight === 'heavy' ? 220 : weight === 'medium' ? 160 : 120;
+    if (!this.allowSfx(`dinoStep_${weight}_${surface}`, cooldown)) return;
+    const bus = this.ensureSfxBus();
+    if (!bus) return;
+    const { ctx, out } = bus;
+    const now = ctx.currentTime;
+
+    if (surface === 'water') {
+      this.playNoiseBurst(ctx, out, now, 0.12, (src) => {
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(900 + Math.random() * 350, now);
+        bp.frequency.exponentialRampToValueAtTime(1600, now + 0.1);
+        bp.Q.value = 1.6;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(weight === 'heavy' ? 0.16 : 0.11, now + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+        src.connect(bp);
+        bp.connect(g);
+        return g;
+      });
+      this.scheduleBubble(ctx, out, now + 0.03);
+      return;
+    }
+
+    if (surface === 'tar') {
+      this.playNoiseBurst(ctx, out, now, 0.18, (src) => {
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.Q.value = 3.2;
+        bp.frequency.setValueAtTime(185, now);
+        bp.frequency.exponentialRampToValueAtTime(95, now + 0.08);
+        bp.frequency.exponentialRampToValueAtTime(250, now + 0.16);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(0.18, now + 0.03);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+        src.connect(bp);
+        bp.connect(g);
+        return g;
+      });
+      return;
+    }
+
+    // Ground soft earthy thump + subtle brush
+    const baseHz = weight === 'heavy' ? 62 : weight === 'medium' ? 92 : 124;
+    const peak = weight === 'heavy' ? 0.24 : weight === 'medium' ? 0.14 : 0.09;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(baseHz * 1.45, now);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(42, baseHz * 0.78), now + 0.12);
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(peak, now + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+    osc.connect(g);
+    g.connect(out);
+    osc.start(now);
+    osc.stop(now + 0.14);
+
+    this.playNoiseBurst(ctx, out, now, 0.055, (src) => {
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = weight === 'heavy' ? 620 : 980;
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(peak * 0.35, now);
+      ng.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+      src.connect(lp);
+      lp.connect(ng);
+      return ng;
+    });
+  }
+
+  playDinoSpeciesCall(
+    species: 'trex' | 'brachio' | 'tricera' | 'ankylo' | 'spino' | 'ptero' | 'baby'
+  ): void {
+    if (!this.allowSfx(`dinoCall_${species}`, 260)) return;
+    const bus = this.ensureSfxBus();
+    if (!bus) return;
+    const { ctx, out } = bus;
+    const now = ctx.currentTime;
+
+    if (species === 'trex') {
+      const osc = ctx.createOscillator();
+      const sub = ctx.createOscillator();
+      const lp = ctx.createBiquadFilter();
+      const g = ctx.createGain();
+      osc.type = 'sawtooth';
+      sub.type = 'triangle';
+      osc.frequency.setValueAtTime(165, now);
+      osc.frequency.exponentialRampToValueAtTime(84, now + 0.42);
+      sub.frequency.setValueAtTime(82, now);
+      sub.frequency.exponentialRampToValueAtTime(48, now + 0.42);
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(480, now);
+      lp.frequency.exponentialRampToValueAtTime(240, now + 0.42);
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.24, now + 0.06);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.46);
+      osc.connect(lp);
+      sub.connect(lp);
+      lp.connect(g);
+      g.connect(out);
+      osc.start(now);
+      sub.start(now);
+      osc.stop(now + 0.48);
+      sub.stop(now + 0.48);
+      return;
+    }
+
+    if (species === 'brachio') {
+      // Warm gentle horn / wooden flute drone
+      const osc = ctx.createOscillator();
+      const ov = ctx.createOscillator();
+      const lp = ctx.createBiquadFilter();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      ov.type = 'sine';
+      osc.frequency.setValueAtTime(196, now);
+      osc.frequency.linearRampToValueAtTime(238, now + 0.22);
+      osc.frequency.exponentialRampToValueAtTime(162, now + 0.62);
+      ov.frequency.setValueAtTime(392, now);
+      ov.frequency.linearRampToValueAtTime(476, now + 0.22);
+      ov.frequency.exponentialRampToValueAtTime(324, now + 0.62);
+      lp.type = 'lowpass';
+      lp.frequency.value = 680;
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.18, now + 0.1);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.66);
+      const ovg = ctx.createGain();
+      ovg.gain.value = 0.28;
+      osc.connect(lp);
+      ov.connect(ovg);
+      ovg.connect(lp);
+      lp.connect(g);
+      g.connect(out);
+      osc.start(now);
+      ov.start(now);
+      osc.stop(now + 0.68);
+      ov.stop(now + 0.68);
+      return;
+    }
+
+    if (species === 'tricera') {
+      // Short playful warm brassy hoot
+      for (const [delay, f0, f1] of [[0, 220, 265], [0.14, 195, 155]] as const) {
+        const osc = ctx.createOscillator();
+        const lp = ctx.createBiquadFilter();
+        const g = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(f0, now + delay);
+        osc.frequency.exponentialRampToValueAtTime(f1, now + delay + 0.12);
+        lp.type = 'lowpass';
+        lp.frequency.value = 620;
+        g.gain.setValueAtTime(0.001, now + delay);
+        g.gain.linearRampToValueAtTime(0.13, now + delay + 0.025);
+        g.gain.exponentialRampToValueAtTime(0.001, now + delay + 0.14);
+        osc.connect(lp);
+        lp.connect(g);
+        g.connect(out);
+        osc.start(now + delay);
+        osc.stop(now + delay + 0.15);
+      }
+      return;
+    }
+
+    if (species === 'ankylo') {
+      // Snort + woody tail clack
+      this.playNoiseBurst(ctx, out, now, 0.12, (src) => {
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(340, now);
+        bp.frequency.exponentialRampToValueAtTime(180, now + 0.1);
+        bp.Q.value = 2.0;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(0.16, now + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+        src.connect(bp);
+        bp.connect(g);
+        return g;
+      });
+      this.scheduleWoodClack(ctx, out, now + 0.11, 0.72, 0.76);
+      return;
+    }
+
+    if (species === 'spino') {
+      // Amphibious low trill with gentle water splash
+      const osc = ctx.createOscillator();
+      const lfo = ctx.createOscillator();
+      const lfoGain = ctx.createGain();
+      const lp = ctx.createBiquadFilter();
+      const g = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(150, now);
+      osc.frequency.exponentialRampToValueAtTime(112, now + 0.36);
+      lfo.type = 'sine';
+      lfo.frequency.value = 24;
+      lfoGain.gain.value = 14;
+      lfo.connect(lfoGain);
+      lfoGain.connect(osc.frequency);
+      lp.type = 'lowpass';
+      lp.frequency.value = 520;
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.18, now + 0.05);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+      osc.connect(lp);
+      lp.connect(g);
+      g.connect(out);
+      osc.start(now);
+      lfo.start(now);
+      osc.stop(now + 0.4);
+      lfo.stop(now + 0.4);
+      this.scheduleBubble(ctx, out, now + 0.16);
+      return;
+    }
+
+    if (species === 'ptero') {
+      // Soft soaring bird-glider whistle
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(840, now);
+      osc.frequency.exponentialRampToValueAtTime(1240, now + 0.11);
+      osc.frequency.exponentialRampToValueAtTime(760, now + 0.32);
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.14, now + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+      osc.connect(g);
+      g.connect(out);
+      osc.start(now);
+      osc.stop(now + 0.36);
+      return;
+    }
+
+    // Baby dino cheerful double chirp
+    for (const [delay, f0, f1] of [[0, 620, 880], [0.1, 740, 1060]] as const) {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f0, now + delay);
+      osc.frequency.exponentialRampToValueAtTime(f1, now + delay + 0.085);
+      g.gain.setValueAtTime(0.001, now + delay);
+      g.gain.linearRampToValueAtTime(0.15, now + delay + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.001, now + delay + 0.1);
+      osc.connect(g);
+      g.connect(out);
+      osc.start(now + delay);
+      osc.stop(now + delay + 0.11);
+    }
+  }
+
+  playVolcanoRumble(): void {
+    if (!this.allowSfx('volcanoRumble', 650)) return;
+    const bus = this.ensureSfxBus();
+    if (!bus) return;
+    const { ctx, out } = bus;
+    const now = ctx.currentTime;
+
+    const osc = ctx.createOscillator();
+    const og = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(52, now);
+    osc.frequency.exponentialRampToValueAtTime(42, now + 0.85);
+    og.gain.setValueAtTime(0.001, now);
+    og.gain.linearRampToValueAtTime(0.24, now + 0.12);
+    og.gain.exponentialRampToValueAtTime(0.001, now + 0.88);
+    osc.connect(og);
+    og.connect(out);
+    osc.start(now);
+    osc.stop(now + 0.9);
+
+    this.playNoiseBurst(ctx, out, now, 0.82, (src) => {
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(160, now);
+      lp.frequency.linearRampToValueAtTime(220, now + 0.25);
+      lp.frequency.exponentialRampToValueAtTime(95, now + 0.82);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.26, now + 0.14);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.82);
+      src.connect(lp);
+      lp.connect(g);
+      return g;
+    });
+  }
+
+  playTarBubble(): void {
+    if (!this.allowSfx('tarBubble', 180)) return;
+    const bus = this.ensureSfxBus();
+    if (!bus) return;
+    const { ctx, out } = bus;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    const startF = 115 + Math.random() * 45;
+    osc.frequency.setValueAtTime(startF, now);
+    osc.frequency.exponentialRampToValueAtTime(startF * 2.5, now + 0.085);
+    osc.frequency.exponentialRampToValueAtTime(startF * 1.1, now + 0.14);
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.18, now + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+    osc.connect(g);
+    g.connect(out);
+    osc.start(now);
+    osc.stop(now + 0.17);
+  }
+
+  playFossilChime(index = 0): void {
+    if (!this.allowSfx(`fossilChime_${index}`, 95)) return;
+    const bus = this.ensureSfxBus();
+    if (!bus) return;
+    const now = bus.ctx.currentTime;
+    this.scheduleWoodClack(bus.ctx, bus.out, now, 0.42, 1.55 + (index % 5) * 0.14);
+    this.scheduleMarimba(bus.ctx, bus.out, now + 0.015, index + 2, 0.24, 1.25);
+  }
+
+  playStoneRoll(): void {
+    if (!this.allowSfx('stoneRoll', 140)) return;
+    const bus = this.ensureSfxBus();
+    if (!bus) return;
+    const now = bus.ctx.currentTime;
+    this.scheduleWoodClack(bus.ctx, bus.out, now, 0.48, 0.62 + Math.random() * 0.12);
+    this.playNoiseBurst(bus.ctx, bus.out, now, 0.11, (src) => {
+      const lp = bus.ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 380;
+      const g = bus.ctx.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.12, now + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+      src.connect(lp);
+      lp.connect(g);
+      return g;
+    });
+  }
+
+  playMushroomBoing(): void {
+    if (!this.allowSfx('mushroomBoing', 120)) return;
+    const bus = this.ensureSfxBus();
+    if (!bus) return;
+    const { ctx, out } = bus;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(190, now);
+    osc.frequency.exponentialRampToValueAtTime(520, now + 0.09);
+    osc.frequency.exponentialRampToValueAtTime(340, now + 0.24);
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.22, now + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+    osc.connect(g);
+    g.connect(out);
+    osc.start(now);
+    osc.stop(now + 0.28);
+    this.scheduleMarimba(ctx, out, now + 0.06, 5, 0.14, 1.5);
+  }
+
+  playFrogRibbit(): void {
+    if (!this.allowSfx('frogRibbit', 240)) return;
+    const bus = this.ensureSfxBus();
+    if (!bus) return;
+    const { ctx, out } = bus;
+    const now = ctx.currentTime;
+    for (const delay of [0, 0.13]) {
+      const osc = ctx.createOscillator();
+      const bp = ctx.createBiquadFilter();
+      const g = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(145, now + delay);
+      osc.frequency.exponentialRampToValueAtTime(215, now + delay + 0.055);
+      osc.frequency.exponentialRampToValueAtTime(132, now + delay + 0.09);
+      bp.type = 'bandpass';
+      bp.frequency.value = 540;
+      bp.Q.value = 2.6;
+      g.gain.setValueAtTime(0.001, now + delay);
+      g.gain.linearRampToValueAtTime(0.14, now + delay + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.001, now + delay + 0.095);
+      osc.connect(bp);
+      bp.connect(g);
+      g.connect(out);
+      osc.start(now + delay);
+      osc.stop(now + delay + 0.1);
+    }
+  }
+
+  playSeaCreatureCall(): void {
+    if (!this.allowSfx('seaCreatureCall', 650)) return;
+    const bus = this.ensureSfxBus();
+    if (!bus) return;
+    const { ctx, out } = bus;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const lp = ctx.createBiquadFilter();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(220, now);
+    osc.frequency.exponentialRampToValueAtTime(330, now + 0.28);
+    osc.frequency.exponentialRampToValueAtTime(196, now + 0.78);
+    lp.type = 'lowpass';
+    lp.frequency.value = 740;
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.2, now + 0.12);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.82);
+    osc.connect(lp);
+    lp.connect(g);
+    g.connect(out);
+    osc.start(now);
+    osc.stop(now + 0.85);
+    this.scheduleBubble(ctx, out, now + 0.22);
+    this.scheduleBubble(ctx, out, now + 0.38);
+  }
+
+  playCaveEcho(): void {
+    if (!this.allowSfx('caveEcho', 280)) return;
+    const bus = this.ensureSfxBus();
+    if (!bus) return;
+    const now = bus.ctx.currentTime;
+    this.scheduleMarimba(bus.ctx, bus.out, now, 2, 0.2, 1.0);
+    this.scheduleMarimba(bus.ctx, bus.out, now + 0.14, 2, 0.095, 1.0);
+  }
+
+  playLeafRustle(): void {
+    if (!this.allowSfx('leafRustle', 130)) return;
+    const bus = this.ensureSfxBus();
+    if (!bus) return;
+    const { ctx, out } = bus;
+    const now = ctx.currentTime;
+    this.playNoiseBurst(ctx, out, now, 0.16, (src) => {
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(2100 + Math.random() * 500, now);
+      bp.Q.value = 1.2;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.11, now + 0.035);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      src.connect(bp);
+      bp.connect(g);
+      return g;
+    });
+  }
+
+  playRainShower(): void {
+    if (!this.allowSfx('rainShower', 420)) return;
+    const bus = this.ensureSfxBus();
+    if (!bus) return;
+    const { ctx, out } = bus;
+    const now = ctx.currentTime;
+    this.playNoiseBurst(ctx, out, now, 0.45, (src) => {
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 1750;
+      bp.Q.value = 0.7;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.1, now + 0.09);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+      src.connect(bp);
+      bp.connect(g);
+      return g;
+    });
+    this.scheduleBubble(ctx, out, now + 0.12);
+    this.scheduleBubble(ctx, out, now + 0.26);
+  }
 }
 
 export const soundEngine = new SoundEngine();
