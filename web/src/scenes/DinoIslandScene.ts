@@ -7,21 +7,36 @@ import { FONT_DISPLAY, INK, drawCrispText } from '../graphics/uiKit';
 import { POK_PALETTE, RoomMood, drawWoodPanel } from '../graphics/pokArt';
 import {
   bakeIslandTerrainCanvas,
+  drawAtmosphericGlow,
+  drawBeachCrabsAndStarfish,
   drawBoulder,
+  drawButterflies,
+  drawCampfire,
   drawCaveMouth,
   drawCloudWithRain,
+  drawCoralReef,
   drawDinoCreature,
   drawDottedTracePath,
+  drawDriftwood,
   drawEggNest,
   drawFishCritter,
   drawFossilRock,
+  drawGeyser,
+  drawGiantBloom,
+  drawHollowLog,
+  drawJellyfish,
   drawMushroom,
+  drawPearlClam,
   drawSeaCreature,
+  drawSeaTurtle,
+  drawStoneTotem,
   drawTarPitOverlay,
   drawToadAndCentipede,
   drawTreeOrBush,
   drawVolcanoOverlay,
   drawWaterfallAndSwampWaves,
+  drawWeatherZones,
+  drawWhirlpool,
 } from '../graphics/dinoArt';
 import {
   CAVE_PAIR,
@@ -41,16 +56,30 @@ import {
   moveCloud,
   panCamera,
   pushBoulder,
+  pushDriftwood,
   shakeTree,
   startTracePath,
   stepDinoIsland,
+  tapBeachCrab,
+  tapCampfire,
   tapCentipede,
+  tapCoralReef,
   tapDino,
   tapEggNest,
   tapFossilRock,
+  tapGeyser,
+  tapGiantBloom,
+  tapHollowLog,
+  tapJellyfish,
   tapMushroom,
+  tapPearlClam,
+  tapSeaTurtle,
+  tapStarfish,
+  tapStoneTotem,
   tapTarBone,
   tapToad,
+  tapWhirlpool,
+  toggleWeatherZone,
   triggerSeaCreature,
   triggerVolcanoEruption,
   zoomCamera,
@@ -60,6 +89,7 @@ type ActivePointerMode =
   | { kind: 'pan'; lastX: number; lastY: number; lastTime: number; vx: number; vy: number }
   | { kind: 'trace'; dinoId: number; startX: number; startY: number; moved: boolean }
   | { kind: 'boulder'; boulderId: number; lastX: number; lastY: number; vx: number; vy: number }
+  | { kind: 'driftwood'; woodId: number; lastX: number; lastY: number; vx: number; vy: number }
   | { kind: 'cloud'; cloudId: number; offsetX: number; offsetY: number };
 
 const HUD_BTNS: Array<{ id: 'mood' | 'zoomOut' | 'zoomIn' | 'center'; x: number; y: number; r: number }> = [
@@ -83,12 +113,53 @@ export class DinoIslandScene implements Scene {
   private pinchPrevMid: { x: number; y: number } | null = null;
   private lastNarrationMs = 0;
 
-  // Fireflies ambient positions for night mood
-  private fireflies = Array.from({ length: 24 }, (_, i) => ({
+  private fireflies = Array.from({ length: 28 }, (_, i) => ({
     x: 420 + ((i * 197) % 2100),
     y: 440 + ((i * 131) % 1050),
     phase: i * 1.13,
   }));
+
+  setInitialCameraPreset(preset: string): void {
+    if (preset === 'west') {
+      this.state.camera.x = 860;
+      this.state.camera.y = 840;
+      this.state.camera.zoom = 0.88;
+      toggleWeatherZone(this.state, 'volcano_ash');
+    } else if (preset === 'east') {
+      this.state.camera.x = 2160;
+      this.state.camera.y = 920;
+      this.state.camera.zoom = 0.9;
+      toggleWeatherZone(this.state, 'swamp_rain');
+      const wz = this.state.weatherZones.find((w) => w.id === 'swamp_rain');
+      if (wz) {
+        wz.intensity = 1;
+        wz.rainbowAlpha = 0.92;
+      }
+    } else if (preset === 'sea') {
+      this.state.camera.x = 1800;
+      this.state.camera.y = 1280;
+      this.state.camera.zoom = 0.82;
+      triggerSeaCreature(this.state);
+      this.state.seaCreature.emerge = 1.0;
+      for (const cl of this.state.pearlClams) {
+        cl.open = true;
+        cl.openProgress = 1;
+      }
+    } else if (preset === 'night') {
+      this.state.camera.x = 1120;
+      this.state.camera.y = 940;
+      this.state.camera.zoom = 0.82;
+      this.state.timeOfDay = 'night';
+      toggleWeatherZone(this.state, 'rock_snow');
+      for (const d of this.state.dinos) {
+        if (d.path.length === 0) d.state = 'sleeping';
+      }
+      for (const jf of this.state.jellyfishes) jf.glowBoost = 0.9;
+      const cf = this.state.campfires[0];
+      if (cf) cf.lit = true;
+    }
+    clampCamera(this.state);
+  }
 
   enter(app: GameApp): void {
     this.app = app;
@@ -165,7 +236,6 @@ export class DinoIslandScene implements Scene {
   update(dt: number): void {
     this.ensureTerrainCanvas();
 
-    // Auto edge-pan when tracing a dinosaur near the viewport edge
     if (this.primaryMode?.mode.kind === 'trace') {
       const p = this.pointers.get(this.primaryMode.pointerId);
       if (p) {
@@ -187,34 +257,26 @@ export class DinoIslandScene implements Scene {
 
     const ev = stepDinoIsland(this.state, dt);
 
-    // Subtle real foley audio mapped directly to simulation events
     for (const s of ev.steps) {
       const w = s.isBaby ? 'light' : s.species === 'brachio' || s.species === 'trex' ? 'heavy' : 'medium';
       soundEngine.playDinoStep(w, s.surface);
     }
     for (const e of ev.eaten) {
       soundEngine.playChomp();
-      this.app.particles.emitJuice(
-        this.toScreenX(e.x),
-        this.toScreenY(e.y),
-        '#DC7558',
-        5
-      );
+      this.app.particles.emitJuice(this.toScreenX(e.x), this.toScreenY(e.y), '#DC7558', 5);
     }
-    for (const _b of ev.tarBubbles) {
-      // Soft ambient tar plop occasionally when tar pit is visible on screen
-      if (this.isWorldVisible(_b.x, _b.y) && Math.random() < 0.35) {
+    for (const tb of ev.tarBubbles) {
+      if (this.isWorldVisible(tb.x, tb.y) && Math.random() < 0.35) {
         soundEngine.playTarBubble();
       }
     }
     for (const fj of ev.fishJumps) {
-      if (this.isWorldVisible(fj.x, fj.y)) {
-        soundEngine.playSplash();
-      }
+      if (this.isWorldVisible(fj.x, fj.y)) soundEngine.playSplash();
     }
-    for (const _st of ev.steamPuffs) {
-      if (this.isWorldVisible(_st.x, _st.y)) {
+    for (const st of ev.steamPuffs) {
+      if (this.isWorldVisible(st.x, st.y)) {
         soundEngine.playSizzle();
+        this.app.particles.emitSteam(this.toScreenX(st.x), this.toScreenY(st.y), 2);
       }
     }
     if (ev.volcanoErupted) {
@@ -222,13 +284,14 @@ export class DinoIslandScene implements Scene {
       this.speakDiscovery('dino_volcano', 'Ù ù! Núi lửa thức giấc phun dung nham rồi, các bạn khủng long né ra nha!');
     }
     for (const sp of ev.lavaSplashes) {
-      if (sp.inWater && this.isWorldVisible(sp.x, sp.y)) {
-        soundEngine.playSizzle();
-      }
+      if (sp.inWater && this.isWorldVisible(sp.x, sp.y)) soundEngine.playSizzle();
     }
     for (const _ce of ev.caveExits) {
       soundEngine.playCaveEcho();
       this.speakDiscovery('dino_cave', 'Ú òa! Bạn khủng long chui hang xuyên qua bên kia núi rồi nè!');
+    }
+    for (const _bt of ev.boulderCaveTeleport) {
+      soundEngine.playCaveEcho();
     }
     for (const ts of ev.tarStucks) {
       soundEngine.playDinoStep('medium', 'tar');
@@ -237,24 +300,63 @@ export class DinoIslandScene implements Scene {
         this.speakDiscovery('dino_tar', 'Ui da, hố nhựa đường dính quá! Con vẽ đường giúp bạn bước ra nha!');
       }
     }
-    for (const _fr of ev.fossilRevealed) {
+    for (const fr of ev.fossilRevealed) {
       soundEngine.playBellChime(4, 0.25);
-      this.app.particles.burstStars(this.toScreenX(_fr.x), this.toScreenY(_fr.y), 10);
+      this.app.particles.burstStars(this.toScreenX(fr.x), this.toScreenY(fr.y), 10);
       this.speakDiscovery('dino_fossil', 'Tuyệt quá! Con tìm thấy hóa thạch cổ đại lấp lánh rồi nè!');
     }
     for (const bh of ev.boulderHits) {
       if (bh.kind === 'tree') soundEngine.playLeafRustle();
       else if (bh.kind === 'fossil') soundEngine.playFossilChime(1);
       else if (bh.kind === 'water') soundEngine.playSplash();
+      else if (bh.kind === 'boulder') soundEngine.playStoneRoll();
+      else if (bh.kind === 'totem') soundEngine.playStoneChime(bh.noteIndex ?? 0);
+      else if (bh.kind === 'whirlpool') soundEngine.playWhirlpoolSwirl();
     }
     if (ev.seaEmerged) {
       soundEngine.playSeaCreatureCall();
-      this.app.particles.burstHearts(
-        this.toScreenX(SEA_BAY_CENTER.x),
-        this.toScreenY(SEA_BAY_CENTER.y - 40),
-        5
-      );
+      this.app.particles.burstHearts(this.toScreenX(SEA_BAY_CENTER.x), this.toScreenY(SEA_BAY_CENTER.y - 40), 5);
       this.speakDiscovery('dino_sea', 'Oa! Bạn khủng long biển ngoi lên chào con kìa!');
+    }
+    for (const dg of ev.dinoGreetings) {
+      this.app.particles.burstHearts(this.toScreenX(dg.x), this.toScreenY(dg.y), 3);
+      soundEngine.playPop(1.28);
+    }
+    for (const mc of ev.mushroomChain) {
+      soundEngine.playMushroomBoing();
+      this.app.particles.emitNote(this.toScreenX(mc.x), this.toScreenY(mc.y - 10), mc.color);
+    }
+    for (const g of ev.geyserErupts) {
+      soundEngine.playGeyserHiss();
+      this.app.particles.emitFoam(this.toScreenX(g.x), this.toScreenY(g.y - 18), 5);
+    }
+    for (const _cf of ev.campfireLitEvents) {
+      soundEngine.playPop(1.0);
+    }
+    for (const _ce of ev.campfireExtinguished) {
+      soundEngine.playSizzle();
+    }
+    for (const _wp of ev.whirlpoolSwirls) {
+      soundEngine.playWhirlpoolSwirl();
+    }
+    for (const _ls of ev.lightningStrikes) {
+      soundEngine.playSoftThunder();
+    }
+    if (ev.rainbowAppeared) {
+      soundEngine.playBellChime(5, 0.2);
+      this.speakDiscovery('dino_rainbow', 'Oa! Sau cơn mưa có cầu vồng bảy sắc vắt qua thác nước đẹp quá nè!');
+    }
+    for (const tc of ev.totemChimes) {
+      soundEngine.playStoneChime(tc.noteIndex);
+    }
+    for (const ld of ev.logDrums) {
+      soundEngine.playHollowLogDrum(ld.pitch);
+    }
+    for (const _cs of ev.crabSnaps) {
+      soundEngine.playCrabSnap();
+    }
+    for (const _sn of ev.snowSneezes) {
+      soundEngine.playSneeze();
     }
     for (const _ps of ev.poopSprouts) {
       soundEngine.playPop(1.25);
@@ -278,7 +380,6 @@ export class DinoIslandScene implements Scene {
   onPointerDown(ev: PointerEventData): void {
     this.pointers.set(ev.id, { x: ev.x, y: ev.y });
 
-    // 2-finger pinch zoom takeover
     if (this.pointers.size >= 2) {
       const pts = Array.from(this.pointers.values());
       this.pinchPrevDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
@@ -288,7 +389,7 @@ export class DinoIslandScene implements Scene {
       return;
     }
 
-    // 1. Minimal bottom-right wooden control dock
+    // 1. Bottom-right wooden control dock
     for (const btn of HUD_BTNS) {
       if (Math.hypot(ev.x - btn.x, ev.y - btn.y) <= btn.r + 4) {
         soundEngine.playWoodClack(0.65, 1.15);
@@ -318,7 +419,33 @@ export class DinoIslandScene implements Scene {
     this.state.camera.vx = 0;
     this.state.camera.vy = 0;
 
-    // 2. Draggable rain clouds
+    // 2. Regional weather cluster sky badges!
+    for (const wz of this.state.weatherZones) {
+      if (Math.hypot(w.x - wz.triggerX, w.y - wz.triggerY) <= 44) {
+        const active = toggleWeatherZone(this.state, wz.id);
+        if (active) {
+          if (wz.id === 'swamp_rain') {
+            soundEngine.playRainShower();
+            this.speakDiscovery('dino_rain', 'Mưa rào mát quá, cỏ cây hoa lá xanh tươi nở rộ luôn nè!');
+          } else if (wz.id === 'rock_snow') {
+            soundEngine.playWindGust();
+            this.speakDiscovery('dino_snow', 'Lạnh mát quá! Trên đỉnh núi đá có bông tuyết trắng rơi kìa con!');
+          } else if (wz.id === 'sea_squall') {
+            soundEngine.playSoftThunder();
+          } else if (wz.id === 'volcano_ash') {
+            soundEngine.playVolcanoRumble();
+          } else {
+            soundEngine.playWindGust();
+          }
+          this.app.particles.emitChimeRing(ev.x, ev.y, POK_PALETTE.ochre);
+        } else {
+          soundEngine.playPop(0.88);
+        }
+        return;
+      }
+    }
+
+    // 3. Draggable rain clouds
     for (const c of this.state.clouds) {
       if (Math.hypot(w.x - c.x, w.y - c.y) <= 58 * c.scale) {
         c.dragging = true;
@@ -333,7 +460,7 @@ export class DinoIslandScene implements Scene {
       }
     }
 
-    // 3. Dinosaurs (trace-a-path OR tap!)
+    // 4. Dinosaurs (trace-a-path OR tap)
     const hitDino = hitTestDino(this.state, w.x, w.y);
     if (hitDino) {
       soundEngine.playPop(1.1);
@@ -345,7 +472,7 @@ export class DinoIslandScene implements Scene {
       return;
     }
 
-    // 4. Egg nests (tap to crack & hatch!)
+    // 5. Egg nests
     for (const nest of this.state.nests) {
       for (const idx of [0, 1] as const) {
         const egg = nest.eggs[idx];
@@ -368,7 +495,7 @@ export class DinoIslandScene implements Scene {
       }
     }
 
-    // 5. Volcano crater (tap to erupt!)
+    // 6. Volcano crater
     if (Math.hypot(w.x - this.state.volcano.x, w.y - this.state.volcano.y) <= this.state.volcano.craterR + 28) {
       if (triggerVolcanoEruption(this.state)) {
         soundEngine.playVolcanoRumble();
@@ -378,7 +505,7 @@ export class DinoIslandScene implements Scene {
       return;
     }
 
-    // 6. Rollable boulders
+    // 7. Rollable boulders
     for (const b of this.state.boulders) {
       if (Math.hypot(w.x - b.x, w.y - b.y) <= b.r + 16) {
         b.dragging = true;
@@ -393,7 +520,135 @@ export class DinoIslandScene implements Scene {
       }
     }
 
-    // 7. Tar pit playable xylophone bones
+    // 8. Draggable floating ocean driftwoods
+    for (const dw of this.state.driftwoods) {
+      if (Math.hypot(w.x - dw.x, w.y - dw.y) <= dw.length * 0.55) {
+        dw.dragging = true;
+        dw.vx = 0;
+        dw.vy = 0;
+        soundEngine.playSplash();
+        this.primaryMode = {
+          pointerId: ev.id,
+          mode: { kind: 'driftwood', woodId: dw.id, lastX: w.x, lastY: w.y, vx: 0, vy: 0 },
+        };
+        return;
+      }
+    }
+
+    // 9. New Land Objects: Geysers, Giant Blooms, Hollow Logs, Stone Totems, Campfires
+    for (const g of this.state.geysers) {
+      if (Math.hypot(w.x - g.x, w.y - g.y) <= 36 * g.scale) {
+        if (tapGeyser(this.state, g.id)) {
+          soundEngine.playGeyserHiss();
+          this.app.particles.emitFoam(ev.x, ev.y - 16, 6);
+          this.speakDiscovery('dino_geyser', 'Phụt! Suối nước nóng phun hơi ấm lên cao quá kìa!');
+        }
+        return;
+      }
+    }
+    for (const bl of this.state.giantBlooms) {
+      if (Math.hypot(w.x - bl.x, w.y - bl.y) <= 34 * bl.scale) {
+        tapGiantBloom(this.state, bl.id);
+        soundEngine.playPop(1.24);
+        this.app.particles.burstStars(ev.x, ev.y, 4);
+        return;
+      }
+    }
+    for (const hl of this.state.hollowLogs) {
+      if (Math.hypot(w.x - hl.x, w.y - hl.y) <= 44) {
+        const res = tapHollowLog(this.state, hl.id);
+        if (res.hit) soundEngine.playHollowLogDrum(res.pitch);
+        return;
+      }
+    }
+    for (const st of this.state.stoneTotems) {
+      if (Math.hypot(w.x - st.x, w.y - st.y + 10) <= 38) {
+        const note = tapStoneTotem(this.state, st.id);
+        if (note !== null) {
+          soundEngine.playStoneChime(note);
+          this.app.particles.emitChimeRing(ev.x, ev.y, '#8CD8E8');
+        }
+        return;
+      }
+    }
+    for (const cf of this.state.campfires) {
+      if (Math.hypot(w.x - cf.x, w.y - cf.y) <= 34) {
+        const lit = tapCampfire(this.state, cf.id);
+        if (lit) {
+          soundEngine.playPop(1.02);
+          this.app.particles.emitFlame(ev.x, ev.y - 8);
+        } else {
+          soundEngine.playSizzle();
+          this.app.particles.emitSteam(ev.x, ev.y - 8, 3);
+        }
+        return;
+      }
+    }
+
+    // 10. New Ocean Objects: Pearl Clams, Sea Turtles, Jellyfishes, Coral Reefs, Crabs, Starfish, Whirlpools
+    for (const cl of this.state.pearlClams) {
+      if (Math.hypot(w.x - cl.x, w.y - cl.y) <= 34 * cl.scale) {
+        const opened = tapPearlClam(this.state, cl.id);
+        if (opened) {
+          soundEngine.playShellChime();
+          this.app.particles.burstStars(ev.x, ev.y - 8, 6);
+          this.speakDiscovery('dino_pearl', 'Lấp lánh quá! Con mở được vỏ sò có viên ngọc trai sáng ngời rồi nè!');
+        } else {
+          soundEngine.playWoodClack(0.5, 1.3);
+        }
+        return;
+      }
+    }
+    for (const tu of this.state.seaTurtles) {
+      if (Math.hypot(w.x - tu.x, w.y - tu.y) <= 34 * tu.scale) {
+        tapSeaTurtle(this.state, tu.id);
+        soundEngine.playSplash();
+        this.speakDiscovery('dino_turtle', 'Bạn rùa biển đang bơi chậm rãi ngoài khơi kìa!');
+        return;
+      }
+    }
+    for (const jf of this.state.jellyfishes) {
+      if (Math.hypot(w.x - jf.x, w.y - jf.y) <= 32) {
+        const note = tapJellyfish(this.state, jf.id);
+        if (note !== null) {
+          soundEngine.playJellyChime(note);
+          this.app.particles.emitNote(ev.x, ev.y - 12, jf.color);
+        }
+        return;
+      }
+    }
+    for (const cr of this.state.coralReefs) {
+      if (Math.hypot(w.x - cr.x, w.y - cr.y) <= 44 * cr.scale) {
+        tapCoralReef(this.state, cr.id);
+        soundEngine.playBubble();
+        this.app.particles.emitFoam(ev.x, ev.y, 4);
+        this.speakDiscovery('dino_coral', 'Ôi, rạn san hô đẹp quá! Đàn cá nhỏ đang bơi tung tăng kìa con!');
+        return;
+      }
+    }
+    for (const cb of this.state.beachCrabs) {
+      if (Math.hypot(w.x - cb.x, w.y - cb.y) <= 28) {
+        tapBeachCrab(this.state, cb.id);
+        soundEngine.playCrabSnap();
+        return;
+      }
+    }
+    for (const sf of this.state.starfishes) {
+      if (Math.hypot(w.x - sf.x, w.y - sf.y) <= 26) {
+        tapStarfish(this.state, sf.id);
+        soundEngine.playPop(1.3);
+        return;
+      }
+    }
+    for (const wp of this.state.whirlpools) {
+      if (Math.hypot(w.x - wp.x, w.y - wp.y) <= wp.r * 0.9) {
+        tapWhirlpool(this.state, wp.id);
+        soundEngine.playWhirlpoolSwirl();
+        return;
+      }
+    }
+
+    // 11. Tar bones, Fossils, Mushrooms, Toads, Centipedes, Trees
     for (let i = 0; i < this.state.tarPit.bones.length; i++) {
       const bone = this.state.tarPit.bones[i];
       if (Math.hypot(w.x - bone.x, w.y - bone.y) <= 32) {
@@ -405,8 +660,6 @@ export class DinoIslandScene implements Scene {
         return;
       }
     }
-
-    // 8. Ancient fossil rocks
     for (const fr of this.state.fossilRocks) {
       if (Math.hypot(w.x - fr.x, w.y - fr.y) <= 38) {
         const res = tapFossilRock(this.state, fr.id);
@@ -422,8 +675,6 @@ export class DinoIslandScene implements Scene {
         return;
       }
     }
-
-    // 9. Bouncy mushrooms
     for (const m of this.state.mushrooms) {
       if (Math.hypot(w.x - m.x, w.y - m.y) <= 32 * m.scale) {
         tapMushroom(this.state, m.id);
@@ -432,8 +683,6 @@ export class DinoIslandScene implements Scene {
         return;
       }
     }
-
-    // 10. Toads & centipedes
     for (const t of this.state.toads) {
       if (Math.hypot(w.x - t.x, w.y - t.y) <= 28) {
         tapToad(this.state, t.id);
@@ -448,8 +697,6 @@ export class DinoIslandScene implements Scene {
         return;
       }
     }
-
-    // 11. Trees / berry bushes shake
     for (const t of this.state.trees) {
       if (Math.hypot(w.x - t.x, w.y - t.y) <= 44 * t.scale) {
         const dropped = shakeTree(this.state, t.id);
@@ -459,12 +706,14 @@ export class DinoIslandScene implements Scene {
       }
     }
 
-    // 12. South bay hidden sea creature ripple
+    // 12. Hidden sea creature bay ripple
     if (Math.hypot(w.x - SEA_BAY_CENTER.x, w.y - SEA_BAY_CENTER.y) <= 130) {
       if (triggerSeaCreature(this.state)) {
         soundEngine.playSeaCreatureCall();
         this.app.particles.burstHearts(ev.x, ev.y - 24, 5);
         this.speakDiscovery('dino_sea', 'Oa! Bạn khủng long biển ngoi lên chào con kìa!');
+      } else {
+        soundEngine.playSplash();
       }
       return;
     }
@@ -479,7 +728,6 @@ export class DinoIslandScene implements Scene {
   onPointerMove(ev: PointerEventData): void {
     this.pointers.set(ev.id, { x: ev.x, y: ev.y });
 
-    // Multi-touch pinch-to-zoom + 2-finger pan
     if (this.pointers.size >= 2) {
       const pts = Array.from(this.pointers.values());
       const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
@@ -507,7 +755,6 @@ export class DinoIslandScene implements Scene {
       moveCloud(this.state, mode.cloudId, w.x + mode.offsetX, w.y + mode.offsetY);
       return;
     }
-
     if (mode.kind === 'boulder') {
       const b = this.state.boulders.find((x) => x.id === mode.boulderId);
       if (b) {
@@ -520,7 +767,18 @@ export class DinoIslandScene implements Scene {
       }
       return;
     }
-
+    if (mode.kind === 'driftwood') {
+      const dw = this.state.driftwoods.find((x) => x.id === mode.woodId);
+      if (dw) {
+        mode.vx = (w.x - mode.lastX) * 22;
+        mode.vy = (w.y - mode.lastY) * 22;
+        dw.x = Math.max(90, Math.min(WORLD_W - 90, w.x));
+        dw.y = Math.max(90, Math.min(WORLD_H - 90, w.y));
+        mode.lastX = w.x;
+        mode.lastY = w.y;
+      }
+      return;
+    }
     if (mode.kind === 'trace') {
       if (!mode.moved && Math.hypot(ev.x - mode.startX, ev.y - mode.startY) >= 14) {
         mode.moved = true;
@@ -530,7 +788,6 @@ export class DinoIslandScene implements Scene {
       }
       return;
     }
-
     if (mode.kind === 'pan') {
       const now = this.nowMs();
       const dt = Math.max(0.008, (now - mode.lastTime) / 1000);
@@ -570,6 +827,15 @@ export class DinoIslandScene implements Scene {
       }
       return;
     }
+    if (mode.kind === 'driftwood') {
+      const dw = this.state.driftwoods.find((x) => x.id === mode.woodId);
+      if (dw) {
+        dw.dragging = false;
+        pushDriftwood(this.state, dw.id, mode.vx, mode.vy);
+        if (Math.hypot(mode.vx, mode.vy) > 40) soundEngine.playSplash();
+      }
+      return;
+    }
     if (mode.kind === 'trace') {
       finishTracePath(this.state);
       if (!mode.moved) {
@@ -589,13 +855,12 @@ export class DinoIslandScene implements Scene {
 
   render(ctx: CanvasRenderingContext2D, time: number): void {
     const b = getVisibleWorldBounds();
-    // Deep ocean fill covering full tablet ultrawide viewport margins
     ctx.fillStyle =
       this.state.timeOfDay === 'night'
-        ? '#243A56'
+        ? '#182840'
         : this.state.timeOfDay === 'sunset'
-          ? '#526E90'
-          : '#5292AE';
+          ? '#364E70'
+          : '#367292';
     ctx.fillRect(b.left, b.top, b.width, b.height);
 
     ctx.save();
@@ -603,14 +868,23 @@ export class DinoIslandScene implements Scene {
     ctx.scale(this.state.camera.zoom, this.state.camera.zoom);
     ctx.translate(-this.state.camera.x, -this.state.camera.y);
 
-    // 1. Pre-baked dual-island terrain canvas
+    // 1. Painterly dual-island terrain canvas
     if (this.terrainCanvas) {
       ctx.drawImage(this.terrainCanvas, 0, 0, WORLD_W, WORLD_H);
     }
 
-    // 2. Animated waterfall, ocean glints, water ripples & footprints
-    drawWaterfallAndSwampWaves(ctx, time, this.state.timeOfDay);
+    // 2. Ocean ecosystem layer
+    for (const cr of this.state.coralReefs) drawCoralReef(ctx, cr, time);
+    for (const wp of this.state.whirlpools) drawWhirlpool(ctx, wp);
+    for (const cl of this.state.pearlClams) drawPearlClam(ctx, cl, time);
+    for (const tu of this.state.seaTurtles) drawSeaTurtle(ctx, tu, time);
+    for (const jf of this.state.jellyfishes) drawJellyfish(ctx, jf, time, this.state.timeOfDay);
+    for (const fi of this.state.fishes) drawFishCritter(ctx, fi);
+    for (const dw of this.state.driftwoods) drawDriftwood(ctx, dw);
+    drawSeaCreature(ctx, this.state.seaCreature);
 
+    // 3. Waterfall, waves, ripples & footprints
+    drawWaterfallAndSwampWaves(ctx, time, this.state.timeOfDay);
     for (const rp of this.state.ripples) {
       if (rp.alpha <= 0.01) continue;
       ctx.save();
@@ -621,7 +895,6 @@ export class DinoIslandScene implements Scene {
       ctx.stroke();
       ctx.restore();
     }
-
     for (const fp of this.state.footprints) {
       if (fp.alpha <= 0.01) continue;
       ctx.save();
@@ -636,11 +909,12 @@ export class DinoIslandScene implements Scene {
       ctx.restore();
     }
 
-    // 3. Tar pit & volcano
+    // 4. Tar pit, volcano & hot geysers
     drawTarPitOverlay(ctx, this.state.tarPit);
     drawVolcanoOverlay(ctx, this.state.volcano, time);
+    for (const g of this.state.geysers) drawGeyser(ctx, g, time);
 
-    // 4. Flowers, poops, dropped berries
+    // 5. Land details: flowers, poops, foods, giant blooms, crabs & starfish
     for (const fl of this.state.flowers) {
       ctx.save();
       ctx.translate(fl.x, fl.y);
@@ -661,7 +935,8 @@ export class DinoIslandScene implements Scene {
       ctx.fill();
       ctx.restore();
     }
-
+    for (const bl of this.state.giantBlooms) drawGiantBloom(ctx, bl, time);
+    drawBeachCrabsAndStarfish(ctx, this.state.beachCrabs, this.state.starfishes, time);
     for (const p of this.state.poops) {
       ctx.save();
       ctx.translate(p.x, p.y);
@@ -678,14 +953,14 @@ export class DinoIslandScene implements Scene {
       ctx.stroke();
       ctx.restore();
     }
-
     for (const f of this.state.foods) {
       ctx.save();
       ctx.fillStyle = f.color;
       ctx.strokeStyle = INK;
       ctx.lineWidth = 2;
+      const r = f.kind === 'coconut' ? 9.5 : 8;
       ctx.beginPath();
-      ctx.arc(f.x, f.y, 8, 0, Math.PI * 2);
+      ctx.arc(f.x, f.y, r, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = 'rgba(255,253,247,0.55)';
@@ -695,12 +970,11 @@ export class DinoIslandScene implements Scene {
       ctx.restore();
     }
 
-    // 5. Fishes & hidden sea creature
-    for (const fi of this.state.fishes) drawFishCritter(ctx, fi);
-    drawSeaCreature(ctx, this.state.seaCreature);
-
-    // 6. Egg nests, fossil rocks, caves, boulders, mushrooms
+    // 6. Interactive land landmarks
+    for (const cf of this.state.campfires) drawCampfire(ctx, cf, time);
     for (const nest of this.state.nests) drawEggNest(ctx, nest, time);
+    for (const hl of this.state.hollowLogs) drawHollowLog(ctx, hl, time);
+    for (const st of this.state.stoneTotems) drawStoneTotem(ctx, st, time);
     for (const fr of this.state.fossilRocks) drawFossilRock(ctx, fr);
     for (const ci of [0, 1] as const) {
       const hasInside = this.state.dinos.some((d) => d.state === 'in_cave' && d.caveExitIndex === (ci === 0 ? 1 : 0));
@@ -710,47 +984,44 @@ export class DinoIslandScene implements Scene {
     for (const m of this.state.mushrooms) drawMushroom(ctx, m);
     drawToadAndCentipede(ctx, this.state.toads, this.state.centipedes);
 
-    // 7. Dotted Montessori trace paths (drawn beneath dinosaurs)
+    // 7. Trace paths & ground dinos
     for (const d of this.state.dinos) drawDottedTracePath(ctx, d, time);
-
-    // 8. Ground dinosaurs sorted by Y for natural overlap
     const groundDinos = this.state.dinos.filter((d) => d.species !== 'ptero').sort((a, b2) => a.y - b2.y);
     for (const d of groundDinos) drawDinoCreature(ctx, d, time);
 
-    // 9. Foliage & trees
+    // 8. Trees & canopies
     const sortedTrees = [...this.state.trees].sort((a, b2) => a.y - b2.y);
     for (const t of sortedTrees) drawTreeOrBush(ctx, t, time, this.state.timeOfDay);
 
-    // 10. Flying Pteranodons above canopies
+    // 9. Airborne layer: butterflies, Pteranodons, clouds & regional weather clusters
+    drawButterflies(ctx, this.state.butterflies);
     for (const d of this.state.dinos) {
       if (d.species === 'ptero') drawDinoCreature(ctx, d, time);
     }
-
-    // 11. Draggable clouds & rain
     for (const c of this.state.clouds) drawCloudWithRain(ctx, c, time);
+    drawWeatherZones(ctx, this.state.weatherZones, time);
 
-    // 12. Soft glowing fireflies at night
+    // 10. Atmospheric sunset/night glow & fireflies
+    drawAtmosphericGlow(ctx, this.state, time);
     if (this.state.timeOfDay === 'night') {
       ctx.save();
       for (const ff of this.fireflies) {
         const fx = ff.x + Math.sin(time * 0.9 + ff.phase) * 28;
         const fy = ff.y + Math.cos(time * 0.7 + ff.phase) * 22;
-        const glow = 0.4 + Math.sin(time * 3.4 + ff.phase) * 0.38;
+        const glow = 0.42 + Math.sin(time * 3.4 + ff.phase) * 0.38;
         ctx.fillStyle = `rgba(255, 232, 138, ${glow.toFixed(2)})`;
         ctx.beginPath();
-        ctx.arc(fx, fy, 7, 0, Math.PI * 2);
+        ctx.arc(fx, fy, 7.5, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = '#FFFDF7';
         ctx.beginPath();
-        ctx.arc(fx, fy, 2.6, 0, Math.PI * 2);
+        ctx.arc(fx, fy, 2.7, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
     }
 
     ctx.restore();
-
-    // 13. Minimal wooden bottom-right control dock (does NOT overlap chrome buttons!)
     this.renderControlDock(ctx);
   }
 

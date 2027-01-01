@@ -1,16 +1,16 @@
 {
-    "appVersionCode":  20,
-    "appVersionName":  "5.4.0",
+    "appVersionCode":  21,
+    "appVersionName":  "5.5.0",
     "minAppVersionCode":  15,
-    "webPatchVersion":  20,
+    "webPatchVersion":  21,
     "webPatchUrl":  "https://raw.githubusercontent.com/thanhsusan/BeKhamPha/main/remote/BeKhamPha-Web.html",
-    "webPatchSha256":  "3783f319f7b235da2427d2e4e994a18ac4c8db4a129e81ef5162a5f114838d1d",
-    "webPatchNotes":  "Bản cập nhật v5.4.0: Ra mắt Đảo Khủng Long Mở (Montessori Pok Pok Dinosaurs) thay cho Tàu Hỏa Gỗ — quần đảo đôi 2800x1900, vẽ đường chấm bi dẫn 6 loài khủng long, ấp trứng nở khủng long con, núi lửa, hố nhựa đường, hang xuyên núi, hóa thạch, mưa rào, ngày-đêm đom đóm, âm thanh ASMR tiền sử \u0026 15 câu thuyết minh miền Nam mới.",
-    "apkUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/download/v5.4.0/BeKhamPha-v5.4.0.apk",
-    "apkSha256":  "955002d3aac7aa0432a39b566aadaeacaf228447261043ce24cc75cc9fea1eab",
-    "apkNotes":  "Bản cập nhật v5.4.0: Ra mắt Đảo Khủng Long Mở (Montessori Pok Pok Dinosaurs) thay cho Tàu Hỏa Gỗ — quần đảo đôi 2800x1900, vẽ đường chấm bi dẫn 6 loài khủng long, ấp trứng nở khủng long con, núi lửa, hố nhựa đường, hang xuyên núi, hóa thạch, mưa rào, ngày-đêm đom đóm, âm thanh ASMR tiền sử \u0026 15 câu thuyết minh miền Nam mới.",
-    "latestTag":  "v5.4.0",
-    "releasePageUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/tag/v5.4.0",
+    "webPatchSha256":  "865441fe1af9caf05354a15577b60dac7d57097599291305717f87755fc58dc6",
+    "webPatchNotes":  "Bản cập nhật v5.5.0: Nâng cấp lớn Đảo Khủng Long — thêm 5 vật thể đất liền (suối nước nóng geyser, hoa khổng lồ \u0026 bướm, khúc gỗ rỗng ú òa, cột đá chuông cổ, đống lửa trại), 8 sinh vật/vật thể biển (san hô, vỏ sò ngọc trai, rùa biển, sứa phát quang, cua cát, sao biển, xoáy nước, gỗ trôi), 5 cụm thời tiết riêng từng khu vực (tro núi lửa, gió thung lũng, tuyết đỉnh đá, mưa \u0026 cầu vồng đầm lầy, giông biển), tương tác chéo giữa các vật thể, đồ họa màu nước 2.5D \u0026 6 câu thuyết minh miền Nam mới.",
+    "apkUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/download/v5.5.0/BeKhamPha-v5.5.0.apk",
+    "apkSha256":  "12b5a1d01871158e05f6f471c9b01970bcb1565f57858206704c3843aa48253c",
+    "apkNotes":  "Bản cập nhật v5.5.0: Nâng cấp lớn Đảo Khủng Long — thêm 5 vật thể đất liền (suối nước nóng geyser, hoa khổng lồ \u0026 bướm, khúc gỗ rỗng ú òa, cột đá chuông cổ, đống lửa trại), 8 sinh vật/vật thể biển (san hô, vỏ sò ngọc trai, rùa biển, sứa phát quang, cua cát, sao biển, xoáy nước, gỗ trôi), 5 cụm thời tiết riêng từng khu vực (tro núi lửa, gió thung lũng, tuyết đỉnh đá, mưa \u0026 cầu vồng đầm lầy, giông biển), tương tác chéo giữa các vật thể, đồ họa màu nước 2.5D \u0026 6 câu thuyết minh miền Nam mới.",
+    "latestTag":  "v5.5.0",
+    "releasePageUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/tag/v5.5.0",
     "forceMajorUpdate":  false,
-    "updatedAt":  "2026-12-31T14:05:24Z"
+    "updatedAt":  "2027-01-01T02:52:34Z"
 }

@@ -99,6 +99,30 @@ const CORE_PROMPTS: VoiceClipSpec[] = [
     text: 'Bạn Thằn Lằn Bay lượn vòng vòng trên bầu trời kìa!',
   },
   {
+    id: 'dino_geyser',
+    text: 'Phụt! Suối nước nóng phun hơi ấm lên cao quá kìa!',
+  },
+  {
+    id: 'dino_coral',
+    text: 'Ôi, rạn san hô đẹp quá! Đàn cá nhỏ đang bơi tung tăng kìa con!',
+  },
+  {
+    id: 'dino_pearl',
+    text: 'Lấp lánh quá! Con mở được vỏ sò có viên ngọc trai sáng ngời rồi nè!',
+  },
+  {
+    id: 'dino_turtle',
+    text: 'Bạn rùa biển đang bơi chậm rãi ngoài khơi kìa!',
+  },
+  {
+    id: 'dino_rainbow',
+    text: 'Oa! Sau cơn mưa có cầu vồng bảy sắc vắt qua thác nước đẹp quá nè!',
+  },
+  {
+    id: 'dino_snow',
+    text: 'Lạnh mát quá! Trên đỉnh núi đá có bông tuyết trắng rơi kìa con!',
+  },
+  {
     id: 'pok_family_box',
     text: 'Hộp thư yêu thương! Mình mở thẻ vui chơi cùng Ba Má nha con!',
   },

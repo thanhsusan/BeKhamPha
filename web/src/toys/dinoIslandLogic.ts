@@ -198,7 +198,7 @@ export interface MushroomProp {
 
 export interface DroppedFood {
   id: number;
-  kind: 'berry' | 'fish' | 'leaf';
+  kind: 'berry' | 'fish' | 'leaf' | 'coconut';
   x: number;
   y: number;
   color: string;
@@ -254,6 +254,181 @@ export interface SeaCreatureState {
   targetEmerge: number;
   timer: number;
   wavePhase: number;
+  spoutTimer: number;
+}
+
+export interface GeyserProp {
+  id: number;
+  x: number;
+  y: number;
+  eruptTimer: number;
+  coolTimer: number;
+  scale: number;
+}
+
+export interface GiantBloom {
+  id: number;
+  x: number;
+  y: number;
+  color: string;
+  open: number;
+  targetOpen: number;
+  timer: number;
+  scale: number;
+}
+
+export interface ButterflyCritter {
+  id: number;
+  x: number;
+  y: number;
+  homeX: number;
+  homeY: number;
+  targetX: number;
+  targetY: number;
+  color: string;
+  phase: number;
+  speed: number;
+}
+
+export interface HollowLogProp {
+  id: number;
+  x: number;
+  y: number;
+  angle: number;
+  bounce: number;
+  peekTimer: number;
+  pitch: number;
+}
+
+export interface StoneTotem {
+  id: number;
+  x: number;
+  y: number;
+  noteIndex: number;
+  glow: number;
+  shake: number;
+}
+
+export interface CampfireProp {
+  id: number;
+  x: number;
+  y: number;
+  lit: boolean;
+  flame: number;
+  smokeTimer: number;
+}
+
+export interface CoralReef {
+  id: number;
+  x: number;
+  y: number;
+  scale: number;
+  palette: string[];
+  sway: number;
+  fishBurst: number;
+}
+
+export interface PearlClam {
+  id: number;
+  x: number;
+  y: number;
+  open: boolean;
+  openProgress: number;
+  sparkle: number;
+  scale: number;
+}
+
+export interface SeaTurtle {
+  id: number;
+  x: number;
+  y: number;
+  centerX: number;
+  centerY: number;
+  radiusX: number;
+  radiusY: number;
+  angle: number;
+  orbitAngle: number;
+  speed: number;
+  spinTimer: number;
+  scale: number;
+}
+
+export interface JellyfishCritter {
+  id: number;
+  x: number;
+  y: number;
+  baseY: number;
+  phase: number;
+  color: string;
+  noteIndex: number;
+  glowBoost: number;
+  bounce: number;
+}
+
+export interface BeachCrab {
+  id: number;
+  x: number;
+  y: number;
+  homeX: number;
+  homeY: number;
+  vx: number;
+  vy: number;
+  snapTimer: number;
+  scurryTimer: number;
+  phase: number;
+}
+
+export interface StarfishProp {
+  id: number;
+  x: number;
+  y: number;
+  color: string;
+  angle: number;
+  spinVel: number;
+  scale: number;
+}
+
+export interface WhirlpoolProp {
+  id: number;
+  x: number;
+  y: number;
+  r: number;
+  phase: number;
+  boostTimer: number;
+}
+
+export interface DriftwoodProp {
+  id: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  angle: number;
+  length: number;
+  dragging: boolean;
+}
+
+export type WeatherZoneId =
+  | 'volcano_ash'
+  | 'valley_breeze'
+  | 'rock_snow'
+  | 'swamp_rain'
+  | 'sea_squall';
+
+export interface WeatherZone {
+  id: WeatherZoneId;
+  nameVi: string;
+  x: number;
+  y: number;
+  r: number;
+  triggerX: number;
+  triggerY: number;
+  active: boolean;
+  intensity: number;
+  timer: number;
+  lightningFlash: number;
+  rainbowAlpha: number;
+  pulsePhase: number;
 }
 
 export interface CloudEntity {
@@ -311,12 +486,32 @@ export interface DinoIslandState {
   fishes: FishCritter[];
   seaCreature: SeaCreatureState;
   clouds: CloudEntity[];
+  geysers: GeyserProp[];
+  giantBlooms: GiantBloom[];
+  butterflies: ButterflyCritter[];
+  hollowLogs: HollowLogProp[];
+  stoneTotems: StoneTotem[];
+  campfires: CampfireProp[];
+  coralReefs: CoralReef[];
+  pearlClams: PearlClam[];
+  seaTurtles: SeaTurtle[];
+  jellyfishes: JellyfishCritter[];
+  beachCrabs: BeachCrab[];
+  starfishes: StarfishProp[];
+  whirlpools: WhirlpoolProp[];
+  driftwoods: DriftwoodProp[];
+  weatherZones: WeatherZone[];
   footprints: FootprintMark[];
   footprintCursor: number;
   ripples: WaterRipple[];
   rippleCursor: number;
   activeTraceDinoId: number | null;
   tarHintShownForDino: Set<number>;
+  greetCooldown: number;
+  snowSneezeCooldown: number;
+  thunderCooldown: number;
+  rainbowSpoken: boolean;
+  pendingMushroomChain: Array<{ id: number; delay: number }>;
 }
 
 export interface DinoStepEvents {
@@ -332,6 +527,7 @@ export interface DinoStepEvents {
   volcanoErupted: boolean;
   lavaSplashes: Array<{ x: number; y: number; inWater: boolean }>;
   caveExits: Array<{ dinoId: number; x: number; y: number }>;
+  boulderCaveTeleport: Array<{ boulderId: number; x: number; y: number }>;
   tarStucks: Array<{ dinoId: number; x: number; y: number }>;
   tarFreed: Array<{ dinoId: number; x: number; y: number }>;
   fossilRevealed: Array<{ id: number; x: number; y: number; kind: FossilRock['kind'] }>;
@@ -339,14 +535,27 @@ export interface DinoStepEvents {
   rainBlooms: Array<{ x: number; y: number; color: string }>;
   steamPuffs: Array<{ x: number; y: number }>;
   boulderHits: Array<{
-    kind: 'tree' | 'fossil' | 'water' | 'volcano';
+    kind: 'tree' | 'fossil' | 'water' | 'volcano' | 'totem' | 'boulder' | 'whirlpool';
     x: number;
     y: number;
+    noteIndex?: number;
   }>;
   poopSprouts: Array<{ x: number; y: number }>;
   scamperCalls: Array<{ species: DinoSpecies; x: number; y: number }>;
   tarBubbles: Array<{ x: number; y: number }>;
   fishJumps: Array<{ x: number; y: number }>;
+  dinoGreetings: Array<{ x: number; y: number }>;
+  mushroomChain: Array<{ id: number; x: number; y: number; color: string }>;
+  geyserErupts: Array<{ x: number; y: number }>;
+  campfireLitEvents: Array<{ x: number; y: number }>;
+  campfireExtinguished: Array<{ x: number; y: number }>;
+  whirlpoolSwirls: Array<{ x: number; y: number }>;
+  lightningStrikes: Array<{ x: number; y: number }>;
+  rainbowAppeared: boolean;
+  totemChimes: Array<{ x: number; y: number; noteIndex: number }>;
+  logDrums: Array<{ x: number; y: number; pitch: number }>;
+  crabSnaps: Array<{ x: number; y: number }>;
+  snowSneezes: Array<{ x: number; y: number }>;
 }
 
 const SPECIES_META: Record<
@@ -568,6 +777,7 @@ function createEmptyEvents(): DinoStepEvents {
     volcanoErupted: false,
     lavaSplashes: [],
     caveExits: [],
+    boulderCaveTeleport: [],
     tarStucks: [],
     tarFreed: [],
     fossilRevealed: [],
@@ -579,6 +789,18 @@ function createEmptyEvents(): DinoStepEvents {
     scamperCalls: [],
     tarBubbles: [],
     fishJumps: [],
+    dinoGreetings: [],
+    mushroomChain: [],
+    geyserErupts: [],
+    campfireLitEvents: [],
+    campfireExtinguished: [],
+    whirlpoolSwirls: [],
+    lightningStrikes: [],
+    rainbowAppeared: false,
+    totemChimes: [],
+    logDrums: [],
+    crabSnaps: [],
+    snowSneezes: [],
   };
 }
 
@@ -634,14 +856,35 @@ export function createDinoIslandState(): DinoIslandState {
       targetEmerge: 0,
       timer: 0,
       wavePhase: 0,
+      spoutTimer: 0,
     },
     clouds: [],
+    geysers: [],
+    giantBlooms: [],
+    butterflies: [],
+    hollowLogs: [],
+    stoneTotems: [],
+    campfires: [],
+    coralReefs: [],
+    pearlClams: [],
+    seaTurtles: [],
+    jellyfishes: [],
+    beachCrabs: [],
+    starfishes: [],
+    whirlpools: [],
+    driftwoods: [],
+    weatherZones: [],
     footprints: [],
     footprintCursor: 0,
     ripples: [],
     rippleCursor: 0,
     activeTraceDinoId: null,
     tarHintShownForDino: new Set<number>(),
+    greetCooldown: 0,
+    snowSneezeCooldown: 0,
+    thunderCooldown: 0,
+    rainbowSpoken: false,
+    pendingMushroomChain: [],
   };
 
   // 6 iconic species living across both islands
@@ -752,8 +995,8 @@ export function createDinoIslandState(): DinoIslandState {
       y: ty,
       scale: sc,
       sway: 0,
-      fruits: kind === 'berry' ? 3 : 0,
-      maxFruits: kind === 'berry' ? 3 : 0,
+      fruits: kind === 'berry' ? 3 : kind === 'palm' ? 2 : 0,
+      maxFruits: kind === 'berry' ? 3 : kind === 'palm' ? 2 : 0,
       regrowTimer: 0,
     });
   }
@@ -840,6 +1083,267 @@ export function createDinoIslandState(): DinoIslandState {
     { id: state.nextId++, kind: 'berry', x: 945, y: 1085, color: '#D97278', life: 0 }
   );
 
+  // --- 5 New Land Object Types ---
+  const geyserSpecs: Array<[number, number, number]> = [
+    [505, 860, 1.05],
+    [840, 560, 0.96],
+    [1985, 675, 1.0],
+  ];
+  for (const [gx, gy, sc] of geyserSpecs) {
+    state.geysers.push({ id: state.nextId++, x: gx, y: gy, eruptTimer: 0, coolTimer: 0, scale: sc });
+  }
+
+  const bloomSpecs: Array<[number, number, string, number]> = [
+    [740, 960, '#E87A88', 1.0],
+    [1080, 620, '#F2B84B', 0.95],
+    [1360, 1085, '#B28AD6', 1.02],
+    [2110, 1225, '#EC8F6A', 1.06],
+    [2385, 1015, '#F2C14E', 0.96],
+  ];
+  for (const [bx, by, col, sc] of bloomSpecs) {
+    state.giantBlooms.push({
+      id: state.nextId++,
+      x: bx,
+      y: by,
+      color: col,
+      open: 0.25,
+      targetOpen: 0.25,
+      timer: 0,
+      scale: sc,
+    });
+  }
+
+  const butterflyColors = ['#F2C14E', '#EC8F6A', '#9B89C0', '#7BC4D4', '#E87A88', '#F6D365'];
+  for (let i = 0; i < 6; i++) {
+    const b = state.giantBlooms[i % state.giantBlooms.length];
+    state.butterflies.push({
+      id: state.nextId++,
+      x: b.x + (Math.random() - 0.5) * 60,
+      y: b.y + (Math.random() - 0.5) * 60,
+      homeX: b.x,
+      homeY: b.y,
+      targetX: b.x + (Math.random() - 0.5) * 120,
+      targetY: b.y + (Math.random() - 0.5) * 120,
+      color: butterflyColors[i % butterflyColors.length],
+      phase: i * 1.1,
+      speed: 44 + (i % 3) * 12,
+    });
+  }
+
+  state.hollowLogs = [
+    { id: state.nextId++, x: 910, y: 1210, angle: -0.22, bounce: 0, peekTimer: 0, pitch: 1.0 },
+    { id: state.nextId++, x: 2175, y: 1155, angle: 0.28, bounce: 0, peekTimer: 0, pitch: 1.24 },
+  ];
+
+  state.stoneTotems = [
+    { id: state.nextId++, x: 1470, y: 545, noteIndex: 1, glow: 0, shake: 0 },
+    { id: state.nextId++, x: 2425, y: 825, noteIndex: 4, glow: 0, shake: 0 },
+  ];
+
+  state.campfires = [
+    { id: state.nextId++, x: 780, y: 745, lit: true, flame: 1.0, smokeTimer: 0 },
+    { id: state.nextId++, x: 1225, y: 975, lit: false, flame: 0, smokeTimer: 0 },
+  ];
+
+  // --- 8 New Ocean & Coastline Object/Creature Types ---
+  const coralSpecs: Array<[number, number, number, string[]]> = [
+    [275, 680, 1.08, ['#E87A88', '#F2B84B', '#9B89C0']],
+    [340, 1385, 1.04, ['#EC8F6A', '#E87A88', '#7BC4D4']],
+    [1645, 765, 1.0, ['#F2C14E', '#EC8F6A', '#7CAE95']],
+    [1665, 1295, 1.1, ['#E87A88', '#9B89C0', '#F2C14E']],
+    [2615, 725, 1.06, ['#EC8F6A', '#7BC4D4', '#E87A88']],
+    [2535, 1335, 1.02, ['#9B89C0', '#F2B84B', '#E87A88']],
+  ];
+  for (const [cx, cy, sc, pal] of coralSpecs) {
+    state.coralReefs.push({ id: state.nextId++, x: cx, y: cy, scale: sc, palette: pal, sway: 0, fishBurst: 0 });
+  }
+
+  const clamSpecs: Array<[number, number, number]> = [
+    [1490, 1450, 1.02],
+    [1685, 1135, 0.98],
+    [1945, 1385, 1.05],
+    [685, 1525, 1.0],
+  ];
+  for (const [px, py, sc] of clamSpecs) {
+    state.pearlClams.push({ id: state.nextId++, x: px, y: py, open: false, openProgress: 0, sparkle: 0, scale: sc });
+  }
+
+  const turtleSpecs: Array<[number, number, number, number, number, number]> = [
+    [250, 1080, 72, 115, 0.28, 1.04],
+    [1680, 470, 135, 68, -0.26, 0.98],
+    [2080, 1520, 120, 76, 0.24, 1.02],
+  ];
+  for (const [cx, cy, rx, ry, spd, sc] of turtleSpecs) {
+    state.seaTurtles.push({
+      id: state.nextId++,
+      x: cx + rx,
+      y: cy,
+      centerX: cx,
+      centerY: cy,
+      radiusX: rx,
+      radiusY: ry,
+      angle: 0,
+      orbitAngle: Math.random() * Math.PI * 2,
+      speed: spd,
+      spinTimer: 0,
+      scale: sc,
+    });
+  }
+
+  const jellySpecs: Array<[number, number, string, number]> = [
+    [220, 620, '#A5E8FF', 0],
+    [320, 1550, '#F5B8FF', 2],
+    [1660, 310, '#A8F5E0', 4],
+    [2580, 560, '#FFE4A3', 5],
+    [2540, 1490, '#A5E8FF', 7],
+  ];
+  for (const [jx, jy, col, noteIdx] of jellySpecs) {
+    state.jellyfishes.push({
+      id: state.nextId++,
+      x: jx,
+      y: jy,
+      baseY: jy,
+      phase: Math.random() * Math.PI * 2,
+      color: col,
+      noteIndex: noteIdx,
+      glowBoost: 0,
+      bounce: 0,
+    });
+  }
+
+  state.beachCrabs = [];
+  const crabCoords: Array<[number, number]> = [
+    [1585, 975],
+    [1745, 1010],
+    [880, 1455],
+    [1925, 675],
+    [2455, 1045],
+  ];
+  for (const [cx, cy] of crabCoords) {
+    state.beachCrabs.push({
+      id: state.nextId++,
+      x: cx,
+      y: cy,
+      homeX: cx,
+      homeY: cy,
+      vx: 0,
+      vy: 0,
+      snapTimer: 0,
+      scurryTimer: 0,
+      phase: Math.random() * Math.PI * 2,
+    });
+  }
+
+  const starSpecs: Array<[number, number, string, number]> = [
+    [1520, 995, '#E87A88', 0.92],
+    [1695, 1045, '#F2C14E', 1.0],
+    [1045, 1455, '#EC8F6A', 0.96],
+    [1865, 955, '#9B89C0', 0.88],
+    [2410, 1145, '#E87A88', 0.95],
+    [515, 1125, '#F2C14E', 0.9],
+  ];
+  for (const [sx, sy, col, sc] of starSpecs) {
+    state.starfishes.push({
+      id: state.nextId++,
+      x: sx,
+      y: sy,
+      color: col,
+      angle: Math.random() * Math.PI,
+      spinVel: 0,
+      scale: sc,
+    });
+  }
+
+  state.whirlpools = [
+    { id: state.nextId++, x: 1695, y: 640, r: 86, phase: 0, boostTimer: 0 },
+    { id: state.nextId++, x: 295, y: 860, r: 80, phase: 2.1, boostTimer: 0 },
+  ];
+
+  state.driftwoods = [
+    { id: state.nextId++, x: 1585, y: 1220, vx: 0, vy: 0, angle: -0.25, length: 78, dragging: false },
+    { id: state.nextId++, x: 1830, y: 730, vx: 0, vy: 0, angle: 0.4, length: 72, dragging: false },
+    { id: state.nextId++, x: 360, y: 1180, vx: 0, vy: 0, angle: 0.15, length: 74, dragging: false },
+  ];
+
+  // --- 5 Regional Weather Clusters ---
+  state.weatherZones = [
+    {
+      id: 'volcano_ash',
+      nameVi: 'Tro ấm núi lửa',
+      x: 650,
+      y: 560,
+      r: 340,
+      triggerX: 515,
+      triggerY: 455,
+      active: false,
+      intensity: 0,
+      timer: 0,
+      lightningFlash: 0,
+      rainbowAlpha: 0,
+      pulsePhase: 0.4,
+    },
+    {
+      id: 'valley_breeze',
+      nameVi: 'Gió mát thung lũng',
+      x: 1080,
+      y: 960,
+      r: 390,
+      triggerX: 1045,
+      triggerY: 725,
+      active: false,
+      intensity: 0,
+      timer: 0,
+      lightningFlash: 0,
+      rainbowAlpha: 0,
+      pulsePhase: 1.5,
+    },
+    {
+      id: 'rock_snow',
+      nameVi: 'Tuyết rơi đỉnh đá',
+      x: 1390,
+      y: 620,
+      r: 290,
+      triggerX: 1380,
+      triggerY: 470,
+      active: false,
+      intensity: 0,
+      timer: 0,
+      lightningFlash: 0,
+      rainbowAlpha: 0,
+      pulsePhase: 2.8,
+    },
+    {
+      id: 'swamp_rain',
+      nameVi: 'Mưa rào đầm lầy',
+      x: 2180,
+      y: 960,
+      r: 410,
+      triggerX: 2195,
+      triggerY: 650,
+      active: false,
+      intensity: 0,
+      timer: 0,
+      lightningFlash: 0,
+      rainbowAlpha: 0,
+      pulsePhase: 3.9,
+    },
+    {
+      id: 'sea_squall',
+      nameVi: 'Giông biển xa',
+      x: 1820,
+      y: 1480,
+      r: 440,
+      triggerX: 1755,
+      triggerY: 1215,
+      active: false,
+      intensity: 0,
+      timer: 0,
+      lightningFlash: 0,
+      rainbowAlpha: 0,
+      pulsePhase: 5.1,
+    },
+  ];
+
   return state;
 }
 
@@ -847,10 +1351,10 @@ export function clampCamera(state: DinoIslandState, viewW = 1280, viewH = 720): 
   state.camera.zoom = clamp(state.camera.zoom, MIN_ZOOM, MAX_ZOOM);
   const halfW = (viewW * 0.5) / state.camera.zoom;
   const halfH = (viewH * 0.5) / state.camera.zoom;
-  const minX = Math.min(WORLD_W * 0.5, halfW - 60);
-  const maxX = Math.max(WORLD_W * 0.5, WORLD_W - halfW + 60);
-  const minY = Math.min(WORLD_H * 0.5, halfH - 50);
-  const maxY = Math.max(WORLD_H * 0.5, WORLD_H - halfH + 50);
+  const minX = Math.min(WORLD_W * 0.5, halfW);
+  const maxX = Math.max(WORLD_W * 0.5, WORLD_W - halfW);
+  const minY = Math.min(WORLD_H * 0.5, halfH);
+  const maxY = Math.max(WORLD_H * 0.5, WORLD_H - halfH);
   state.camera.x = clamp(state.camera.x, minX, maxX);
   state.camera.y = clamp(state.camera.y, minY, maxY);
 }
@@ -982,6 +1486,22 @@ export function tapDino(state: DinoIslandState, dinoId: number): DinoEntity | nu
   dino.state = 'roaring';
   dino.stateTimer = 0.85;
 
+  // T-Rex roar playfully startles nearby herbivores!
+  if (dino.species === 'trex' && !dino.isBaby) {
+    for (const other of state.dinos) {
+      if (other.id !== dino.id && other.diet === 'herbivore' && other.state !== 'in_cave' && other.state !== 'stuck_tar') {
+        const dist = Math.hypot(other.x - dino.x, other.y - dino.y);
+        if (dist < 170) {
+          const len = Math.max(1, dist);
+          const tx = other.x + ((other.x - dino.x) / len) * 115;
+          const ty = other.y + ((other.y - dino.y) / len) * 115;
+          other.path = [findNearestWalkable(tx, ty, other.locomotion)];
+          other.state = 'walking';
+          other.bounce = 0.85;
+        }
+      }
+    }
+  }
   // Ankylosaurus tail-slams nearby fossil rocks on tap!
   if (dino.species === 'ankylo') {
     for (const fr of state.fossilRocks) {
@@ -990,10 +1510,10 @@ export function tapDino(state: DinoIslandState, dinoId: number): DinoEntity | nu
       }
     }
   }
-  // Triceratops shakes nearby berry bushes!
+  // Triceratops shakes nearby berry bushes & palm trees!
   if (dino.species === 'tricera') {
     for (const t of state.trees) {
-      if (t.kind === 'berry' && t.fruits > 0 && Math.hypot(t.x - dino.x, t.y - dino.y) < 130) {
+      if ((t.kind === 'berry' || t.kind === 'palm') && t.fruits > 0 && Math.hypot(t.x - dino.x, t.y - dino.y) < 135) {
         shakeTree(state, t.id);
       }
     }
@@ -1111,19 +1631,31 @@ export function shakeTree(state: DinoIslandState, treeId: number): DroppedFood |
   const t = state.trees.find((tr) => tr.id === treeId);
   if (!t) return null;
   t.sway = 1.0;
-  if (t.kind === 'berry' && t.fruits > 0) {
+
+  // Rustling ferns wakes nearby butterflies!
+  if (t.kind === 'fern') {
+    for (const bf of state.butterflies) {
+      if (Math.hypot(bf.x - t.x, bf.y - t.y) < 180) {
+        bf.targetX = t.x + (Math.random() - 0.5) * 200;
+        bf.targetY = t.y + (Math.random() - 0.5) * 160;
+      }
+    }
+  }
+
+  if ((t.kind === 'berry' || t.kind === 'palm') && t.fruits > 0) {
     t.fruits -= 1;
     t.regrowTimer = 14;
+    const isCoconut = t.kind === 'palm';
     const food: DroppedFood = {
       id: state.nextId++,
-      kind: 'berry',
-      x: t.x + (Math.random() - 0.5) * 56,
-      y: t.y + 22 + Math.random() * 24,
-      color: Math.random() > 0.4 ? '#DC7558' : '#D97278',
+      kind: isCoconut ? 'coconut' : 'berry',
+      x: t.x + (Math.random() - 0.5) * 60,
+      y: t.y + 24 + Math.random() * 24,
+      color: isCoconut ? '#8A5A3A' : Math.random() > 0.4 ? '#DC7558' : '#D97278',
       life: 0,
     };
     state.foods.push(food);
-    if (state.foods.length > 20) state.foods.shift();
+    if (state.foods.length > 24) state.foods.shift();
     return food;
   }
   return null;
@@ -1133,7 +1665,196 @@ export function tapMushroom(state: DinoIslandState, mushroomId: number): boolean
   const m = state.mushrooms.find((x) => x.id === mushroomId);
   if (!m) return false;
   m.bounce = 1.0;
+  // Domino chorus: queue nearby mushrooms to bounce sequentially!
+  for (const other of state.mushrooms) {
+    if (other.id !== m.id) {
+      const dist = Math.hypot(other.x - m.x, other.y - m.y);
+      if (dist < 130 && !state.pendingMushroomChain.some((q) => q.id === other.id)) {
+        state.pendingMushroomChain.push({ id: other.id, delay: 0.14 + (dist / 130) * 0.22 });
+      }
+    }
+  }
+  // Nearby dinos hop cheerfully!
+  for (const d of state.dinos) {
+    if (d.locomotion !== 'air' && Math.hypot(d.x - m.x, d.y - m.y) < 105) {
+      d.bounce = Math.max(d.bounce, 0.72);
+    }
+  }
   return true;
+}
+
+export function tapGeyser(state: DinoIslandState, geyserId: number): boolean {
+  const g = state.geysers.find((x) => x.id === geyserId);
+  if (!g || g.eruptTimer > 0.5) return false;
+  g.eruptTimer = 2.4;
+  // Geyser steam pushes nearby boulders and makes dinos hop!
+  for (const b of state.boulders) {
+    const dist = Math.hypot(b.x - g.x, b.y - g.y);
+    if (dist < 95) {
+      const len = Math.max(1, dist);
+      pushBoulder(state, b.id, ((b.x - g.x) / len) * 240, ((b.y - g.y) / len) * 240);
+    }
+  }
+  for (const d of state.dinos) {
+    if (d.locomotion !== 'air' && Math.hypot(d.x - g.x, d.y - g.y) < 100) {
+      d.bounce = 0.95;
+      d.state = 'happy';
+      d.stateTimer = 0.85;
+    }
+  }
+  return true;
+}
+
+export function tapGiantBloom(state: DinoIslandState, bloomId: number): boolean {
+  const b = state.giantBlooms.find((x) => x.id === bloomId);
+  if (!b) return false;
+  b.targetOpen = b.targetOpen > 0.7 ? 0.3 : 1.0;
+  b.timer = 7.5;
+  // Opening attracts butterflies to flutter around this flower!
+  if (b.targetOpen > 0.7) {
+    for (const bf of state.butterflies) {
+      if (Math.hypot(bf.x - b.x, bf.y - b.y) < 420) {
+        bf.targetX = b.x + (Math.random() - 0.5) * 48;
+        bf.targetY = b.y + (Math.random() - 0.5) * 40;
+      }
+    }
+  }
+  return true;
+}
+
+export function tapHollowLog(state: DinoIslandState, logId: number): { hit: boolean; pitch: number } {
+  const l = state.hollowLogs.find((x) => x.id === logId);
+  if (!l) return { hit: false, pitch: 1 };
+  l.bounce = 1.0;
+  l.peekTimer = 2.4;
+  return { hit: true, pitch: l.pitch };
+}
+
+export function tapStoneTotem(state: DinoIslandState, totemId: number): number | null {
+  const t = state.stoneTotems.find((x) => x.id === totemId);
+  if (!t) return null;
+  t.glow = 1.0;
+  t.shake = 1.0;
+  return t.noteIndex;
+}
+
+export function tapCampfire(state: DinoIslandState, fireId: number): boolean {
+  const f = state.campfires.find((x) => x.id === fireId);
+  if (!f) return false;
+  f.lit = !f.lit;
+  f.flame = f.lit ? 1.0 : 0;
+  return f.lit;
+}
+
+export function tapCoralReef(state: DinoIslandState, reefId: number): boolean {
+  const c = state.coralReefs.find((x) => x.id === reefId);
+  if (!c) return false;
+  c.sway = 1.0;
+  c.fishBurst = 1.0;
+  addWaterRipple(state, c.x, c.y, 64 * c.scale);
+  return true;
+}
+
+export function tapPearlClam(state: DinoIslandState, clamId: number): boolean {
+  const cl = state.pearlClams.find((x) => x.id === clamId);
+  if (!cl) return false;
+  cl.open = !cl.open;
+  if (cl.open) {
+    cl.sparkle = 1.0;
+    addWaterRipple(state, cl.x, cl.y, 52 * cl.scale);
+  }
+  return cl.open;
+}
+
+export function tapSeaTurtle(state: DinoIslandState, turtleId: number): boolean {
+  const t = state.seaTurtles.find((x) => x.id === turtleId);
+  if (!t) return false;
+  t.spinTimer = 1.3;
+  addWaterRipple(state, t.x, t.y, 58);
+  return true;
+}
+
+export function tapJellyfish(state: DinoIslandState, jellyId: number): number | null {
+  const j = state.jellyfishes.find((x) => x.id === jellyId);
+  if (!j) return null;
+  j.bounce = 1.0;
+  j.glowBoost = 1.0;
+  addWaterRipple(state, j.x, j.y, 44);
+  return j.noteIndex;
+}
+
+export function tapBeachCrab(state: DinoIslandState, crabId: number): boolean {
+  const c = state.beachCrabs.find((x) => x.id === crabId);
+  if (!c) return false;
+  c.snapTimer = 0.7;
+  c.scurryTimer = 1.1;
+  const dir = Math.random() > 0.5 ? 1 : -1;
+  c.vx = dir * 115;
+  c.vy = (Math.random() - 0.5) * 40;
+  return true;
+}
+
+export function tapStarfish(state: DinoIslandState, starId: number): boolean {
+  const s = state.starfishes.find((x) => x.id === starId);
+  if (!s) return false;
+  s.spinVel = 8.5;
+  return true;
+}
+
+export function tapWhirlpool(state: DinoIslandState, poolId: number): boolean {
+  const w = state.whirlpools.find((x) => x.id === poolId);
+  if (!w) return false;
+  w.boostTimer = 3.2;
+  addWaterRipple(state, w.x, w.y, w.r + 34);
+  return true;
+}
+
+export function pushDriftwood(
+  state: DinoIslandState,
+  woodId: number,
+  vx: number,
+  vy: number
+): boolean {
+  const d = state.driftwoods.find((x) => x.id === woodId);
+  if (!d) return false;
+  const maxSpd = 380;
+  const spd = Math.hypot(vx, vy);
+  if (spd > maxSpd) {
+    d.vx = (vx / spd) * maxSpd;
+    d.vy = (vy / spd) * maxSpd;
+  } else {
+    d.vx = vx;
+    d.vy = vy;
+  }
+  return true;
+}
+
+export function getWeatherAt(state: DinoIslandState, x: number, y: number): WeatherZone | null {
+  for (const z of state.weatherZones) {
+    if (z.active && Math.hypot(x - z.x, y - z.y) <= z.r) {
+      return z;
+    }
+  }
+  return null;
+}
+
+export function toggleWeatherZone(state: DinoIslandState, zoneId: WeatherZoneId): boolean {
+  const z = state.weatherZones.find((w) => w.id === zoneId);
+  if (!z) return false;
+  z.active = !z.active;
+  z.timer = z.active ? 16 : 0;
+  if (z.active && z.id === 'swamp_rain') {
+    z.rainbowAlpha = 0.05;
+  }
+  if (z.active && z.id === 'sea_squall') {
+    z.lightningFlash = 0.85;
+    triggerSeaCreature(state);
+    for (const j of state.jellyfishes) j.glowBoost = 1.0;
+  }
+  if (z.active && z.id === 'volcano_ash') {
+    state.volcano.heat = Math.min(1, state.volcano.heat + 0.35);
+  }
+  return z.active;
 }
 
 export function tapToad(state: DinoIslandState, toadId: number): boolean {
@@ -1162,9 +1883,14 @@ export function tapTarBone(state: DinoIslandState, boneIndex: number): number | 
 
 export function triggerSeaCreature(state: DinoIslandState): boolean {
   const sc = state.seaCreature;
-  if (sc.targetEmerge > 0.5 && sc.timer > 2) return false;
+  if (sc.targetEmerge > 0.5 && sc.timer > 2) {
+    sc.spoutTimer = 1.8;
+    addWaterRipple(state, sc.x, sc.y, 108);
+    return false;
+  }
   sc.targetEmerge = 1;
-  sc.timer = 5.5;
+  sc.timer = 6.5;
+  sc.spoutTimer = 2.0;
   addWaterRipple(state, sc.x, sc.y, 92);
   return true;
 }
@@ -1244,6 +1970,22 @@ export function stepDinoIsland(state: DinoIslandState, rawDt: number): DinoStepE
         const inWater = terr === 'ocean' || terr === 'shallow' || terr === 'swamp';
         ev.lavaSplashes.push({ x: lr.x, y: lr.y, inWater });
         if (inWater) addWaterRipple(state, lr.x, lr.y, 44);
+        // Lava rock lights nearby unlit campfires!
+        for (const cf of state.campfires) {
+          if (!cf.lit && Math.hypot(lr.x - cf.x, lr.y - cf.y) < 120) {
+            cf.lit = true;
+            cf.flame = 1.0;
+            ev.campfireLitEvents.push({ x: cf.x, y: cf.y });
+          }
+        }
+        // Lava rock warms nearby nests!
+        for (const nest of state.nests) {
+          if (Math.hypot(lr.x - nest.x, lr.y - nest.y) < 130) {
+            for (const egg of nest.eggs) {
+              if (!egg.hatched) egg.wobble = Math.max(egg.wobble, 0.9);
+            }
+          }
+        }
       }
       if (lr.life > 5.5) {
         vol.lavaRocks.splice(i, 1);
@@ -1309,9 +2051,81 @@ export function stepDinoIsland(state: DinoIslandState, rawDt: number): DinoStepE
         b.vy = 140;
       }
 
-      // Boulder knocks berry trees
+      // Boulder hits other boulders (elastic bounce!)
+      for (const other of state.boulders) {
+        if (other.id <= b.id || other.dragging) continue;
+        const dx = other.x - b.x;
+        const dy = other.y - b.y;
+        const dist = Math.hypot(dx, dy);
+        const minDist = b.r + other.r;
+        if (dist > 0.01 && dist < minDist) {
+          const nx = dx / dist;
+          const ny = dy / dist;
+          const push = (minDist - dist) * 0.52;
+          b.x -= nx * push;
+          b.y -= ny * push;
+          other.x += nx * push;
+          other.y += ny * push;
+          const tmpVx = b.vx;
+          const tmpVy = b.vy;
+          b.vx = other.vx * 0.78 - nx * 45;
+          b.vy = other.vy * 0.78 - ny * 45;
+          other.vx = tmpVx * 0.78 + nx * 45;
+          other.vy = tmpVy * 0.78 + ny * 45;
+          ev.boulderHits.push({ kind: 'boulder', x: (b.x + other.x) * 0.5, y: (b.y + other.y) * 0.5 });
+        }
+      }
+
+      // Boulder rolls into a cave -> shoots out the other cave!
+      for (let ci = 0; ci < 2; ci++) {
+        const cave = CAVE_PAIR[ci];
+        if (spd > 60 && Math.hypot(b.x - cave.x, b.y - cave.y) < cave.r * 0.65) {
+          const exit = CAVE_PAIR[ci === 0 ? 1 : 0];
+          b.x = exit.x + Math.cos(exit.angle) * 76;
+          b.y = exit.y + Math.sin(exit.angle) * 76;
+          b.vx = Math.cos(exit.angle) * Math.max(190, spd * 0.85);
+          b.vy = Math.sin(exit.angle) * Math.max(190, spd * 0.85);
+          ev.boulderCaveTeleport.push({ boulderId: b.id, x: b.x, y: b.y });
+          break;
+        }
+      }
+
+      // Boulder chimes stone totems!
+      for (const st of state.stoneTotems) {
+        if (Math.hypot(b.x - st.x, b.y - st.y) < b.r + 28) {
+          st.glow = 1.0;
+          st.shake = 1.0;
+          b.vx *= -0.55;
+          b.vy *= -0.55;
+          ev.boulderHits.push({ kind: 'totem', x: st.x, y: st.y, noteIndex: st.noteIndex });
+          ev.totemChimes.push({ x: st.x, y: st.y, noteIndex: st.noteIndex });
+        }
+      }
+
+      // Boulder triggers geyser!
+      for (const g of state.geysers) {
+        if (g.eruptTimer <= 0.2 && Math.hypot(b.x - g.x, b.y - g.y) < b.r + 30) {
+          if (tapGeyser(state, g.id)) {
+            ev.geyserErupts.push({ x: g.x, y: g.y });
+          }
+        }
+      }
+
+      // Boulder swirls inside whirlpools!
+      for (const wp of state.whirlpools) {
+        const wdist = Math.hypot(b.x - wp.x, b.y - wp.y);
+        if (wdist < wp.r) {
+          const ang = Math.atan2(b.y - wp.y, b.x - wp.x);
+          b.vx += (-Math.sin(ang) * 260 - (b.x - wp.x) * 2) * dt;
+          b.vy += (Math.cos(ang) * 260 - (b.y - wp.y) * 2) * dt;
+          wp.boostTimer = Math.max(wp.boostTimer, 1.4);
+          ev.boulderHits.push({ kind: 'whirlpool', x: wp.x, y: wp.y });
+        }
+      }
+
+      // Boulder knocks berry & coconut trees
       for (const t of state.trees) {
-        if (t.kind === 'berry' && t.fruits > 0 && Math.hypot(t.x - b.x, t.y - b.y) < b.r + 34) {
+        if ((t.kind === 'berry' || t.kind === 'palm') && t.fruits > 0 && Math.hypot(t.x - b.x, t.y - b.y) < b.r + 34) {
           if (shakeTree(state, t.id)) {
             ev.boulderHits.push({ kind: 'tree', x: t.x, y: t.y });
           }
@@ -1349,10 +2163,10 @@ export function stepDinoIsland(state: DinoIslandState, rawDt: number): DinoStepE
     fr.glowPhase += dt * 2.4;
   }
 
-  // Trees & mushrooms
+  // Trees & mushrooms (including domino mushroom chain queue!)
   for (const t of state.trees) {
     t.sway *= Math.exp(-3.2 * dt);
-    if (t.kind === 'berry' && t.fruits < t.maxFruits) {
+    if ((t.kind === 'berry' || t.kind === 'palm') && t.fruits < t.maxFruits) {
       t.regrowTimer -= dt;
       if (t.regrowTimer <= 0) {
         t.fruits += 1;
@@ -1360,8 +2174,255 @@ export function stepDinoIsland(state: DinoIslandState, rawDt: number): DinoStepE
       }
     }
   }
+  for (let i = state.pendingMushroomChain.length - 1; i >= 0; i--) {
+    const q = state.pendingMushroomChain[i];
+    q.delay -= dt;
+    if (q.delay <= 0) {
+      state.pendingMushroomChain.splice(i, 1);
+      const m = state.mushrooms.find((x) => x.id === q.id);
+      if (m) {
+        m.bounce = 1.0;
+        ev.mushroomChain.push({ id: m.id, x: m.x, y: m.y, color: m.color });
+      }
+    }
+  }
   for (const m of state.mushrooms) {
     m.bounce = Math.max(0, m.bounce - dt * 3.8);
+  }
+
+  // --- New Land Objects Updates ---
+  for (const g of state.geysers) {
+    g.eruptTimer = Math.max(0, g.eruptTimer - dt);
+    g.coolTimer = Math.max(0, g.coolTimer - dt);
+  }
+  for (const bl of state.giantBlooms) {
+    if (bl.timer > 0) {
+      bl.timer -= dt;
+      if (bl.timer <= 0) bl.targetOpen = 0.25;
+    }
+    bl.open += (bl.targetOpen - bl.open) * Math.min(1, dt * 4.5);
+  }
+  for (const bf of state.butterflies) {
+    bf.phase += dt * 11;
+    const dx = bf.targetX - bf.x;
+    const dy = bf.targetY - bf.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 16) {
+      const pick = state.giantBlooms[(bf.id + Math.floor(state.time * 0.4)) % state.giantBlooms.length];
+      bf.targetX = (pick ? pick.x : bf.homeX) + (Math.random() - 0.5) * 90;
+      bf.targetY = (pick ? pick.y : bf.homeY) + (Math.random() - 0.5) * 75;
+    } else {
+      bf.x += (dx / dist) * bf.speed * dt + Math.sin(bf.phase * 0.35) * 14 * dt;
+      bf.y += (dy / dist) * bf.speed * dt + Math.cos(bf.phase * 0.28) * 10 * dt;
+    }
+  }
+  for (const hl of state.hollowLogs) {
+    hl.bounce = Math.max(0, hl.bounce - dt * 4);
+    hl.peekTimer = Math.max(0, hl.peekTimer - dt);
+  }
+  for (const st of state.stoneTotems) {
+    st.glow = Math.max(0, st.glow - dt * 0.85);
+    st.shake = Math.max(0, st.shake - dt * 4);
+  }
+  for (const cf of state.campfires) {
+    cf.flame += ((cf.lit ? 1 : 0) - cf.flame) * Math.min(1, dt * 6);
+    if (cf.lit) {
+      // Rain clouds extinguish campfire!
+      for (const cl of state.clouds) {
+        if (cl.rainTimer > 0 && Math.hypot(cl.x - cf.x, cl.y - cf.y) < 120) {
+          cf.lit = false;
+          ev.campfireExtinguished.push({ x: cf.x, y: cf.y });
+          ev.steamPuffs.push({ x: cf.x, y: cf.y });
+          break;
+        }
+      }
+    }
+  }
+
+  // --- New Ocean & Coastline Objects Updates ---
+  for (const cr of state.coralReefs) {
+    cr.sway = Math.max(0, cr.sway - dt * 2.4);
+    cr.fishBurst = Math.max(0, cr.fishBurst - dt * 0.8);
+  }
+  for (const cl of state.pearlClams) {
+    cl.openProgress += ((cl.open ? 1 : 0) - cl.openProgress) * Math.min(1, dt * 4.8);
+    cl.sparkle = Math.max(0, cl.sparkle - dt * 0.7);
+  }
+  for (const tu of state.seaTurtles) {
+    if (tu.spinTimer > 0) {
+      tu.spinTimer = Math.max(0, tu.spinTimer - dt);
+      tu.angle += dt * 9.5;
+      tu.orbitAngle += tu.speed * 2.2 * dt;
+    } else {
+      tu.orbitAngle += tu.speed * dt;
+      const nx = tu.centerX + Math.cos(tu.orbitAngle) * tu.radiusX;
+      const ny = tu.centerY + Math.sin(tu.orbitAngle) * tu.radiusY;
+      tu.angle = Math.atan2(ny - tu.y, nx - tu.x);
+      tu.x = nx;
+      tu.y = ny;
+    }
+    // Sea turtle entering whirlpool spins!
+    for (const wp of state.whirlpools) {
+      if (Math.hypot(tu.x - wp.x, tu.y - wp.y) < wp.r * 0.85 && tu.spinTimer <= 0.1) {
+        tu.spinTimer = 1.4;
+        wp.boostTimer = Math.max(wp.boostTimer, 1.8);
+        ev.whirlpoolSwirls.push({ x: wp.x, y: wp.y });
+      }
+    }
+  }
+  for (const jf of state.jellyfishes) {
+    jf.phase += dt * 2.2;
+    jf.y = jf.baseY + Math.sin(jf.phase) * 14 - jf.bounce * 18;
+    jf.bounce = Math.max(0, jf.bounce - dt * 3.2);
+    jf.glowBoost = Math.max(0, jf.glowBoost - dt * 0.65);
+  }
+  for (const cb of state.beachCrabs) {
+    cb.phase += dt * 7;
+    cb.snapTimer = Math.max(0, cb.snapTimer - dt);
+    cb.scurryTimer = Math.max(0, cb.scurryTimer - dt);
+    if (Math.hypot(cb.vx, cb.vy) > 4) {
+      cb.x = clamp(cb.x + cb.vx * dt, 70, WORLD_W - 70);
+      cb.y = clamp(cb.y + cb.vy * dt, 70, WORLD_H - 70);
+      cb.vx *= Math.exp(-3.2 * dt);
+      cb.vy *= Math.exp(-3.2 * dt);
+    } else if (Math.hypot(cb.x - cb.homeX, cb.y - cb.homeY) > 12) {
+      cb.x += (cb.homeX - cb.x) * dt * 0.7;
+      cb.y += (cb.homeY - cb.y) * dt * 0.7;
+    }
+    // Dinos or boulders walking close make crabs scurry sideways!
+    if (cb.scurryTimer <= 0) {
+      for (const d of state.dinos) {
+        if (d.locomotion !== 'air' && Math.hypot(d.x - cb.x, d.y - cb.y) < 80) {
+          cb.scurryTimer = 1.2;
+          cb.snapTimer = 0.5;
+          const dir = cb.x >= d.x ? 1 : -1;
+          cb.vx = dir * 105;
+          cb.vy = (Math.random() - 0.5) * 45;
+          ev.crabSnaps.push({ x: cb.x, y: cb.y });
+          break;
+        }
+      }
+    }
+  }
+  for (const sf of state.starfishes) {
+    if (Math.abs(sf.spinVel) > 0.05) {
+      sf.angle += sf.spinVel * dt;
+      sf.spinVel *= Math.exp(-2.6 * dt);
+    }
+  }
+  for (const wp of state.whirlpools) {
+    wp.boostTimer = Math.max(0, wp.boostTimer - dt);
+    wp.phase += dt * (wp.boostTimer > 0 ? 5.2 : 1.7);
+  }
+  for (const dw of state.driftwoods) {
+    if (dw.dragging) continue;
+    const spd = Math.hypot(dw.vx, dw.vy);
+    // Gentle drift toward whirlpools!
+    for (const wp of state.whirlpools) {
+      const dist = Math.hypot(dw.x - wp.x, dw.y - wp.y);
+      if (dist < wp.r + 30 && dist > 6) {
+        const ang = Math.atan2(dw.y - wp.y, dw.x - wp.x);
+        dw.vx += (-Math.sin(ang) * 180 - (dw.x - wp.x) * 1.4) * dt;
+        dw.vy += (Math.cos(ang) * 180 - (dw.y - wp.y) * 1.4) * dt;
+        dw.angle += dt * 3.8;
+        wp.boostTimer = Math.max(wp.boostTimer, 1.2);
+      }
+    }
+    if (spd > 2) {
+      const nx = clamp(dw.x + dw.vx * dt, 90, WORLD_W - 90);
+      const ny = clamp(dw.y + dw.vy * dt, 90, WORLD_H - 90);
+      const terr = getTerrainAt(nx, ny);
+      if (terr === 'ocean' || terr === 'shallow' || terr === 'swamp') {
+        dw.x = nx;
+        dw.y = ny;
+        dw.vx *= Math.exp(-1.5 * dt);
+        dw.vy *= Math.exp(-1.5 * dt);
+        if (spd > 55 && Math.random() < dt * 3) addWaterRipple(state, dw.x, dw.y, 40);
+      } else {
+        dw.vx *= -0.55;
+        dw.vy *= -0.55;
+      }
+    }
+    // Driftwood entering south bay wakes up the Sea Creature!
+    if (Math.hypot(dw.x - SEA_BAY_CENTER.x, dw.y - SEA_BAY_CENTER.y) < 175 && state.seaCreature.targetEmerge < 0.5) {
+      if (triggerSeaCreature(state)) ev.seaEmerged = true;
+    }
+  }
+
+  // --- 5 Regional Weather Clusters ---
+  state.snowSneezeCooldown = Math.max(0, state.snowSneezeCooldown - dt);
+  state.thunderCooldown = Math.max(0, state.thunderCooldown - dt);
+  for (const wz of state.weatherZones) {
+    wz.pulsePhase += dt * 2.1;
+    wz.lightningFlash = Math.max(0, wz.lightningFlash - dt * 2.6);
+    if (wz.active) {
+      wz.timer -= dt;
+      if (wz.timer <= 0) wz.active = false;
+      wz.intensity = Math.min(1, wz.intensity + dt * 2.4);
+
+      if (wz.id === 'swamp_rain') {
+        wz.rainbowAlpha = Math.min(1, wz.rainbowAlpha + dt * 0.45);
+        if (!state.rainbowSpoken && wz.rainbowAlpha > 0.45) {
+          state.rainbowSpoken = true;
+          ev.rainbowAppeared = true;
+        }
+        // Regrow berries & bloom giant flowers in East island!
+        for (const t of state.trees) {
+          if (t.kind === 'berry' && Math.hypot(t.x - wz.x, t.y - wz.y) < wz.r && t.fruits < t.maxFruits && Math.random() < dt * 0.8) {
+            t.fruits += 1;
+            ev.rainBlooms.push({ x: t.x, y: t.y - 12, color: '#DC7558' });
+          }
+        }
+        for (const bl of state.giantBlooms) {
+          if (Math.hypot(bl.x - wz.x, bl.y - wz.y) < wz.r) {
+            bl.targetOpen = 1.0;
+            bl.timer = 6.0;
+          }
+        }
+      } else if (wz.id === 'valley_breeze') {
+        for (const t of state.trees) {
+          if (Math.hypot(t.x - wz.x, t.y - wz.y) < wz.r) {
+            t.sway = Math.max(t.sway, 0.35 + Math.sin(state.time * 4 + t.id) * 0.15);
+          }
+        }
+        for (const bl of state.giantBlooms) {
+          if (Math.hypot(bl.x - wz.x, bl.y - wz.y) < wz.r) {
+            bl.targetOpen = 1.0;
+            bl.timer = 5.0;
+          }
+        }
+      } else if (wz.id === 'rock_snow') {
+        if (state.snowSneezeCooldown <= 0) {
+          for (const d of state.dinos) {
+            if (Math.hypot(d.x - wz.x, d.y - wz.y) < wz.r * 0.9) {
+              d.bounce = 0.8;
+              state.snowSneezeCooldown = 4.5;
+              ev.snowSneezes.push({ x: d.x, y: d.y });
+              break;
+            }
+          }
+        }
+      } else if (wz.id === 'volcano_ash') {
+        vol.heat = Math.min(1, vol.heat + dt * 0.18);
+      } else if (wz.id === 'sea_squall') {
+        if (state.thunderCooldown <= 0 && Math.random() < dt * 0.35) {
+          state.thunderCooldown = 5.2;
+          wz.lightningFlash = 1.0;
+          ev.lightningStrikes.push({ x: wz.x + (Math.random() - 0.5) * 180, y: wz.y - 80 });
+        }
+        for (const jf of state.jellyfishes) {
+          if (Math.hypot(jf.x - wz.x, jf.y - wz.y) < wz.r + 220) {
+            jf.glowBoost = Math.max(jf.glowBoost, 0.65);
+          }
+        }
+      }
+    } else {
+      wz.intensity = Math.max(0, wz.intensity - dt * 1.8);
+      if (wz.id === 'swamp_rain') {
+        wz.rainbowAlpha = Math.max(0, wz.rainbowAlpha - dt * 0.28);
+        if (wz.rainbowAlpha <= 0.05) state.rainbowSpoken = false;
+      }
+    }
   }
 
   // Poops sprout into fresh flowers!
@@ -1459,6 +2520,7 @@ export function stepDinoIsland(state: DinoIslandState, rawDt: number): DinoStepE
   // Hidden Sea Creature in south bay
   const sc = state.seaCreature;
   sc.wavePhase += dt * 3;
+  sc.spoutTimer = Math.max(0, sc.spoutTimer - dt);
   if (sc.timer > 0) {
     sc.timer -= dt;
     if (sc.timer <= 0) sc.targetEmerge = 0;
@@ -1474,6 +2536,29 @@ export function stepDinoIsland(state: DinoIslandState, rawDt: number): DinoStepE
     }
   }
   sc.emerge += (sc.targetEmerge - sc.emerge) * Math.min(1, dt * 3.5);
+
+  // Dino-to-Dino friendly greetings!
+  state.greetCooldown = Math.max(0, state.greetCooldown - dt);
+  if (state.greetCooldown <= 0) {
+    for (let i = 0; i < state.dinos.length; i++) {
+      const a = state.dinos[i];
+      if (a.state === 'in_cave' || a.state === 'sleeping' || a.locomotion === 'air') continue;
+      for (let j = i + 1; j < state.dinos.length; j++) {
+        const b = state.dinos[j];
+        if (b.state === 'in_cave' || b.state === 'sleeping' || b.locomotion === 'air') continue;
+        if (Math.hypot(a.x - b.x, a.y - b.y) < 84) {
+          if (a.diet === 'herbivore' && b.diet === 'herbivore') {
+            a.bounce = Math.max(a.bounce, 0.72);
+            b.bounce = Math.max(b.bounce, 0.72);
+            state.greetCooldown = 6.5;
+            ev.dinoGreetings.push({ x: (a.x + b.x) * 0.5, y: (a.y + b.y) * 0.5 - 24 });
+            break;
+          }
+        }
+      }
+      if (state.greetCooldown > 0) break;
+    }
+  }
 
   // Dinosaurs movement, trace-a-path, eating, caves, tar pits, sleeping
   for (const d of state.dinos) {
@@ -1628,6 +2713,51 @@ export function stepDinoIsland(state: DinoIslandState, rawDt: number): DinoStepE
       for (const t of state.trees) {
         if (Math.hypot(d.x - t.x, d.y - t.y) < 42) {
           t.sway = Math.max(t.sway, 0.35);
+        }
+      }
+
+      // Land dinos bounce mushrooms (domino chorus!), trigger geysers, drum hollow logs & warm eggs!
+      for (const m of state.mushrooms) {
+        if (m.bounce <= 0.1 && Math.hypot(d.x - m.x, d.y - m.y) < 42 * d.scale) {
+          tapMushroom(state, m.id);
+          ev.mushroomChain.push({ id: m.id, x: m.x, y: m.y, color: m.color });
+        }
+      }
+      for (const g of state.geysers) {
+        if (g.eruptTimer <= 0.1 && Math.hypot(d.x - g.x, d.y - g.y) < 46) {
+          if (tapGeyser(state, g.id)) ev.geyserErupts.push({ x: g.x, y: g.y });
+        }
+      }
+      for (const hl of state.hollowLogs) {
+        if (hl.bounce <= 0.08 && Math.hypot(d.x - hl.x, d.y - hl.y) < 48) {
+          hl.bounce = 0.9;
+          hl.peekTimer = 2.0;
+          ev.logDrums.push({ x: hl.x, y: hl.y, pitch: hl.pitch });
+        }
+      }
+      for (const nest of state.nests) {
+        if (!d.isBaby && Math.hypot(d.x - nest.x, d.y - nest.y) < 92) {
+          for (const egg of nest.eggs) {
+            if (!egg.hatched && egg.wobble < 0.15 && Math.random() < dt * 0.45) {
+              egg.wobble = 0.65;
+            }
+          }
+        }
+      }
+
+      // Spinosaurus catches jumping fish while swimming!
+      if (d.species === 'spino') {
+        for (const f of state.fishes) {
+          const fx = f.centerX + Math.cos(f.angle) * f.radius;
+          const fy = f.centerY + Math.sin(f.angle) * f.radius * 0.72;
+          if (f.jumpHeight > 0.2 && Math.hypot(d.x - fx, d.y - fy) < 68) {
+            f.jumpHeight = 0;
+            d.state = 'eating';
+            d.stateTimer = 0.75;
+            d.bounce = 0.8;
+            ev.eaten.push({ dinoId: d.id, species: d.species, x: fx, y: fy });
+            break;
+          }
         }
       }
 

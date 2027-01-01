@@ -60,6 +60,7 @@ import {
   CAVE_PAIR,
   MAX_ZOOM,
   MIN_ZOOM,
+  SEA_BAY_CENTER,
   SWAMP_CENTER,
   TAR_PIT_CENTER,
   VOLCANO_CENTER,
@@ -69,13 +70,29 @@ import {
   createDinoIslandState,
   cycleIslandTimeOfDay,
   getTerrainAt,
+  getWeatherAt,
   panCamera,
   pushBoulder,
+  pushDriftwood,
+  shakeTree,
   startTracePath,
   stepDinoIsland,
+  tapBeachCrab,
+  tapCampfire,
+  tapCoralReef,
   tapEggNest,
   tapFossilRock,
+  tapGeyser,
+  tapGiantBloom,
+  tapHollowLog,
+  tapJellyfish,
   tapMushroom,
+  tapPearlClam,
+  tapSeaTurtle,
+  tapStarfish,
+  tapStoneTotem,
+  tapWhirlpool,
+  toggleWeatherZone,
   triggerSeaCreature,
   triggerVolcanoEruption,
   zoomCamera,
@@ -451,5 +468,101 @@ describe('Dino Island Open World (v5.4.0)', () => {
     expect(cycleIslandTimeOfDay(st)).toBe('sunset');
     expect(cycleIslandTimeOfDay(st)).toBe('night');
     expect(cycleIslandTimeOfDay(st)).toBe('morning');
+  });
+
+  it('supports new land objects, cross-interactions, ocean life & 5 regional weather zones', () => {
+    const st = createDinoIslandState();
+    expect(st.geysers.length).toBe(3);
+    expect(st.giantBlooms.length).toBe(5);
+    expect(st.hollowLogs.length).toBe(2);
+    expect(st.stoneTotems.length).toBe(2);
+    expect(st.campfires.length).toBe(2);
+    expect(st.coralReefs.length).toBe(6);
+    expect(st.pearlClams.length).toBe(4);
+    expect(st.seaTurtles.length).toBe(3);
+    expect(st.jellyfishes.length).toBe(5);
+    expect(st.beachCrabs.length).toBe(5);
+    expect(st.starfishes.length).toBe(6);
+    expect(st.whirlpools.length).toBe(2);
+    expect(st.driftwoods.length).toBe(3);
+    expect(st.weatherZones.length).toBe(5);
+
+    // Palm tree drops coconut
+    const palm = st.trees.find((t) => t.kind === 'palm')!;
+    const drop = shakeTree(st, palm.id);
+    expect(drop?.kind).toBe('coconut');
+
+    // Geyser, bloom, hollow log, stone totem, campfire
+    expect(tapGeyser(st, st.geysers[0].id)).toBe(true);
+    expect(tapGiantBloom(st, st.giantBlooms[0].id)).toBe(true);
+    expect(tapHollowLog(st, st.hollowLogs[0].id).hit).toBe(true);
+    expect(tapStoneTotem(st, st.stoneTotems[0].id)).not.toBeNull();
+    const fire = st.campfires[1];
+    expect(fire.lit).toBe(false);
+    expect(tapCampfire(st, fire.id)).toBe(true);
+
+    // Domino mushroom chorus queues nearby mushrooms
+    tapMushroom(st, st.mushrooms[0].id);
+    expect(st.pendingMushroomChain.length).toBeGreaterThan(0);
+    let chainFired = false;
+    for (let i = 0; i < 40; i++) {
+      if (stepDinoIsland(st, 0.03).mushroomChain.length > 0) chainFired = true;
+    }
+    expect(chainFired).toBe(true);
+
+    // Boulder rolling into Cave 0 teleports out of Cave 1
+    const boulder = st.boulders[0];
+    boulder.x = CAVE_PAIR[0].x;
+    boulder.y = CAVE_PAIR[0].y;
+    pushBoulder(st, boulder.id, 150, 0);
+    const evCave = stepDinoIsland(st, 0.03);
+    expect(evCave.boulderCaveTeleport.length).toBe(1);
+    expect(Math.hypot(boulder.x - CAVE_PAIR[1].x, boulder.y - CAVE_PAIR[1].y)).toBeLessThan(120);
+
+    // Ocean interactions & driftwood waking the Sea Creature
+    expect(tapCoralReef(st, st.coralReefs[0].id)).toBe(true);
+    expect(tapPearlClam(st, st.pearlClams[0].id)).toBe(true);
+    expect(tapSeaTurtle(st, st.seaTurtles[0].id)).toBe(true);
+    expect(tapJellyfish(st, st.jellyfishes[0].id)).not.toBeNull();
+    expect(tapBeachCrab(st, st.beachCrabs[0].id)).toBe(true);
+    expect(tapStarfish(st, st.starfishes[0].id)).toBe(true);
+    expect(tapWhirlpool(st, st.whirlpools[0].id)).toBe(true);
+
+    st.seaCreature.targetEmerge = 0;
+    st.seaCreature.timer = 0;
+    const dw = st.driftwoods[0];
+    dw.x = SEA_BAY_CENTER.x + 80;
+    dw.y = SEA_BAY_CENTER.y;
+    pushDriftwood(st, dw.id, -80, 0);
+    let seaWoken = false;
+    for (let i = 0; i < 20; i++) {
+      if (stepDinoIsland(st, 0.03).seaEmerged) seaWoken = true;
+    }
+    expect(seaWoken).toBe(true);
+
+    // Regional weather clusters (swamp rain brings rainbow, sea squall glows jellyfish)
+    expect(toggleWeatherZone(st, 'swamp_rain')).toBe(true);
+    expect(getWeatherAt(st, SWAMP_CENTER.x, SWAMP_CENTER.y)?.id).toBe('swamp_rain');
+    let rainbowSeen = false;
+    for (let i = 0; i < 90; i++) {
+      if (stepDinoIsland(st, 0.03).rainbowAppeared) rainbowSeen = true;
+    }
+    expect(rainbowSeen).toBe(true);
+
+    expect(toggleWeatherZone(st, 'sea_squall')).toBe(true);
+    expect(st.jellyfishes[0].glowBoost).toBe(1);
+    expect(toggleWeatherZone(st, 'rock_snow')).toBe(true);
+    expect(toggleWeatherZone(st, 'volcano_ash')).toBe(true);
+    expect(toggleWeatherZone(st, 'valley_breeze')).toBe(true);
+
+    // Every coral reef & pearl clam MUST sit in ocean/shallow water, never on grass!
+    for (const cr of st.coralReefs) {
+      const t = getTerrainAt(cr.x, cr.y);
+      expect(t === 'ocean' || t === 'shallow').toBe(true);
+    }
+    for (const cl of st.pearlClams) {
+      const t = getTerrainAt(cl.x, cl.y);
+      expect(t === 'ocean' || t === 'shallow' || t === 'sand').toBe(true);
+    }
   });
 });

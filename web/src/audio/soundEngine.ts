@@ -1612,6 +1612,180 @@ class SoundEngine {
     this.scheduleBubble(ctx, out, now + 0.12);
     this.scheduleBubble(ctx, out, now + 0.26);
   }
+
+  playGeyserHiss(): void {
+    if (!this.allowSfx('geyserHiss', 420)) return;
+    const bus = this.ensureSfxBus();
+    if (!bus) return;
+    const { ctx, out } = bus;
+    const now = ctx.currentTime;
+    this.playNoiseBurst(ctx, out, now, 0.56, (src) => {
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.Q.value = 1.4;
+      bp.frequency.setValueAtTime(620, now);
+      bp.frequency.exponentialRampToValueAtTime(2400, now + 0.22);
+      bp.frequency.exponentialRampToValueAtTime(1100, now + 0.55);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.18, now + 0.06);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.56);
+      src.connect(bp);
+      bp.connect(g);
+      return g;
+    });
+    this.scheduleBubble(ctx, out, now + 0.08);
+    this.scheduleBubble(ctx, out, now + 0.24);
+  }
+
+  playHollowLogDrum(pitch = 1): void {
+    if (!this.allowSfx('hollowLogDrum', 120)) return;
+    const bus = this.ensureSfxBus();
+    if (!bus) return;
+    const { ctx, out } = bus;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    const base = 158 * pitch;
+    osc.frequency.setValueAtTime(base * 1.4, now);
+    osc.frequency.exponentialRampToValueAtTime(base * 0.72, now + 0.16);
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.28, now + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+    osc.connect(g);
+    g.connect(out);
+    osc.start(now);
+    osc.stop(now + 0.26);
+    this.scheduleWoodClack(ctx, out, now, 0.5, 0.85 * pitch);
+  }
+
+  playStoneChime(index = 0): void {
+    if (!this.allowSfx(`stoneChime_${index}`, 110)) return;
+    const bus = this.ensureSfxBus();
+    if (!bus) return;
+    const { ctx, out } = bus;
+    const now = ctx.currentTime;
+    const freq = PENTATONIC[((index % PENTATONIC.length) + PENTATONIC.length) % PENTATONIC.length] * 0.75;
+    const osc = ctx.createOscillator();
+    const ov = ctx.createOscillator();
+    const g = ctx.createGain();
+    const ovg = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, now);
+    ov.type = 'sine';
+    ov.frequency.setValueAtTime(freq * 2.02, now);
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.22, now + 0.014);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.78);
+    ovg.gain.setValueAtTime(0.075, now);
+    ovg.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+    osc.connect(g);
+    ov.connect(ovg);
+    ovg.connect(g);
+    g.connect(out);
+    osc.start(now);
+    ov.start(now);
+    osc.stop(now + 0.82);
+    ov.stop(now + 0.4);
+  }
+
+  playShellChime(): void {
+    if (!this.allowSfx('shellChime', 280)) return;
+    const bus = this.ensureSfxBus();
+    if (!bus) return;
+    const now = bus.ctx.currentTime;
+    this.scheduleMarimba(bus.ctx, bus.out, now, 3, 0.16, 1.5);
+    this.scheduleMarimba(bus.ctx, bus.out, now + 0.08, 5, 0.15, 1.5);
+    this.scheduleMarimba(bus.ctx, bus.out, now + 0.16, 7, 0.18, 1.5);
+  }
+
+  playJellyChime(index = 0): void {
+    if (!this.allowSfx(`jellyChime_${index}`, 110)) return;
+    const bus = this.ensureSfxBus();
+    if (!bus) return;
+    const now = bus.ctx.currentTime;
+    this.scheduleMarimba(bus.ctx, bus.out, now, index + 2, 0.18, 1.65);
+    this.scheduleBubble(bus.ctx, bus.out, now + 0.06);
+  }
+
+  playCrabSnap(): void {
+    if (!this.allowSfx('crabSnap', 180)) return;
+    const bus = this.ensureSfxBus();
+    if (!bus) return;
+    const now = bus.ctx.currentTime;
+    this.scheduleWoodClack(bus.ctx, bus.out, now, 0.55, 2.05);
+    this.scheduleWoodClack(bus.ctx, bus.out, now + 0.095, 0.48, 2.25);
+  }
+
+  playWhirlpoolSwirl(): void {
+    if (!this.allowSfx('whirlpoolSwirl', 380)) return;
+    const bus = this.ensureSfxBus();
+    if (!bus) return;
+    const { ctx, out } = bus;
+    const now = ctx.currentTime;
+    this.playNoiseBurst(ctx, out, now, 0.46, (src) => {
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.Q.value = 2.4;
+      bp.frequency.setValueAtTime(420, now);
+      bp.frequency.exponentialRampToValueAtTime(1250, now + 0.24);
+      bp.frequency.exponentialRampToValueAtTime(520, now + 0.46);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.14, now + 0.08);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.46);
+      src.connect(bp);
+      bp.connect(g);
+      return g;
+    });
+    this.scheduleBubble(ctx, out, now + 0.1);
+    this.scheduleBubble(ctx, out, now + 0.24);
+  }
+
+  playSoftThunder(): void {
+    if (!this.allowSfx('softThunder', 900)) return;
+    const bus = this.ensureSfxBus();
+    if (!bus) return;
+    const { ctx, out } = bus;
+    const now = ctx.currentTime;
+    this.playNoiseBurst(ctx, out, now, 0.92, (src) => {
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(185, now);
+      lp.frequency.exponentialRampToValueAtTime(72, now + 0.9);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.22, now + 0.14);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.92);
+      src.connect(lp);
+      lp.connect(g);
+      return g;
+    });
+  }
+
+  playWindGust(): void {
+    if (!this.allowSfx('windGust', 480)) return;
+    const bus = this.ensureSfxBus();
+    if (!bus) return;
+    const { ctx, out } = bus;
+    const now = ctx.currentTime;
+    this.playNoiseBurst(ctx, out, now, 0.62, (src) => {
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.Q.value = 1.6;
+      bp.frequency.setValueAtTime(420, now);
+      bp.frequency.exponentialRampToValueAtTime(980, now + 0.28);
+      bp.frequency.exponentialRampToValueAtTime(520, now + 0.62);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.11, now + 0.16);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.62);
+      src.connect(bp);
+      bp.connect(g);
+      return g;
+    });
+  }
 }
 
 export const soundEngine = new SoundEngine();

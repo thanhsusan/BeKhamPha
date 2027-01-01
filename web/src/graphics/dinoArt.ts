@@ -1,14 +1,29 @@
 import {
+  BeachCrab,
   BoulderEntity,
+  ButterflyCritter,
   CAVE_PAIR,
+  CampfireProp,
+  CentipedeCritter,
   CloudEntity,
+  CoralReef,
   DinoEntity,
+  DinoIslandState,
+  DriftwoodProp,
   EggNest,
   FishCritter,
   FossilRock,
+  GeyserProp,
+  GiantBloom,
+  HollowLogProp,
+  JellyfishCritter,
   MushroomProp,
+  PearlClam,
   SWAMP_CENTER,
   SeaCreatureState,
+  SeaTurtle,
+  StarfishProp,
+  StoneTotem,
   TAR_PIT_CENTER,
   TarPitState,
   ToadCritter,
@@ -18,54 +33,70 @@ import {
   WATERFALL_SOURCE,
   WORLD_H,
   WORLD_W,
-  CentipedeCritter,
+  WeatherZone,
+  WhirlpoolProp,
   getTerrainAt,
+  sampleIslandElevation,
 } from '../toys/dinoIslandLogic';
 import { INK } from './uiKit';
 import { POK_PALETTE, RoomMood, drawContactShadow } from './pokArt';
 
+type Rgb = [number, number, number];
+
 const TERRAIN_PALETTES: Record<
   RoomMood,
   {
-    ocean: [number, number, number];
-    shallow: [number, number, number];
-    sand: [number, number, number];
-    grass: [number, number, number];
-    volcano: [number, number, number];
-    tar: [number, number, number];
-    rock: [number, number, number];
-    swamp: [number, number, number];
+    oceanDeep: Rgb;
+    ocean: Rgb;
+    shallow: Rgb;
+    wetSand: Rgb;
+    sand: Rgb;
+    grass: Rgb;
+    grassHigh: Rgb;
+    volcano: Rgb;
+    tar: Rgb;
+    rock: Rgb;
+    swamp: Rgb;
   }
 > = {
   morning: {
-    ocean: [82, 146, 174],
-    shallow: [122, 189, 198],
-    sand: [232, 206, 152],
-    grass: [132, 173, 126],
-    volcano: [168, 121, 97],
-    tar: [56, 52, 54],
-    rock: [184, 169, 144],
-    swamp: [98, 151, 134],
+    oceanDeep: [54, 114, 146],
+    ocean: [78, 144, 174],
+    shallow: [122, 194, 202],
+    wetSand: [212, 184, 134],
+    sand: [236, 212, 158],
+    grass: [130, 175, 124],
+    grassHigh: [152, 190, 134],
+    volcano: [168, 118, 92],
+    tar: [50, 46, 50],
+    rock: [188, 173, 148],
+    swamp: [92, 150, 136],
   },
   sunset: {
+    oceanDeep: [54, 78, 112],
     ocean: [82, 110, 144],
-    shallow: [130, 156, 168],
-    sand: [226, 180, 126],
-    grass: [138, 151, 102],
-    volcano: [164, 104, 82],
-    tar: [52, 46, 50],
-    rock: [176, 146, 124],
-    swamp: [98, 128, 112],
+    shallow: [134, 160, 172],
+    wetSand: [204, 158, 112],
+    sand: [230, 184, 130],
+    grass: [138, 152, 102],
+    grassHigh: [162, 164, 108],
+    volcano: [166, 102, 78],
+    tar: [46, 40, 46],
+    rock: [178, 148, 124],
+    swamp: [94, 128, 114],
   },
   night: {
+    oceanDeep: [24, 40, 64],
     ocean: [36, 58, 86],
-    shallow: [52, 86, 108],
-    sand: [138, 122, 98],
-    grass: [66, 98, 84],
-    volcano: [94, 70, 64],
-    tar: [28, 27, 32],
-    rock: [104, 98, 92],
-    swamp: [52, 82, 78],
+    shallow: [54, 90, 112],
+    wetSand: [112, 100, 82],
+    sand: [142, 126, 100],
+    grass: [62, 96, 82],
+    grassHigh: [74, 110, 92],
+    volcano: [94, 68, 62],
+    tar: [24, 23, 28],
+    rock: [104, 98, 94],
+    swamp: [48, 80, 78],
   },
 };
 
@@ -74,9 +105,18 @@ function hashNoise(x: number, y: number): number {
   return s - Math.floor(s);
 }
 
+function smoothstep(edge0: number, edge1: number, x: number): number {
+  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+
+function mixRgb(a: Rgb, b: Rgb, t: number): Rgb {
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+}
+
 /**
- * Bakes the entire 2800x1900 dual-island terrain once per timeOfDay into an offscreen buffer
- * scaled down slightly for silky 60fps tablet panning and zooming with gouache/paper grain.
+ * Painterly gouache/watercolor terrain baker with smoothstep biome transitions,
+ * shoreline drop shadow, winding stream, stepping stones, reeds & lily pads.
  */
 export function bakeIslandTerrainCanvas(timeOfDay: RoomMood): HTMLCanvasElement {
   const scale = 0.5;
@@ -92,108 +132,210 @@ export function bakeIslandTerrainCanvas(timeOfDay: RoomMood): HTMLCanvasElement 
   const img = ctx.createImageData(cw, ch);
   const data = img.data;
 
-  // Compute organic smooth pixel map (1x1 at half-res with subtle paper grain — crisp & anti-blocky!)
   for (let py = 0; py < ch; py++) {
     const wy = py / scale;
     for (let px = 0; px < cw; px++) {
       const wx = px / scale;
-      const t = getTerrainAt(wx, wy);
-      const rgb = pal[t];
-      const grain = (hashNoise(px * 0.7, py * 0.7) - 0.5) * 10;
-      const macro = Math.sin(wx * 0.015) * Math.cos(wy * 0.013) * 5;
-      let r = rgb[0] + grain + macro;
-      let g = rgb[1] + grain + macro;
-      let b = rgb[2] + grain + macro;
+      const elev = sampleIslandElevation(wx, wy);
 
-      if (t === 'volcano') {
-        const d = Math.hypot(wx - VOLCANO_CENTER.x, wy - VOLCANO_CENTER.y);
-        const shade = Math.max(-22, Math.min(22, (d - 110) * 0.2));
-        r += shade;
-        g += shade * 0.7;
-        b += shade * 0.5;
+      // Smooth blended ocean -> shallow -> wet sand -> sand -> grass -> highland grass
+      let col: Rgb;
+      if (elev < -0.26) {
+        col = mixRgb(pal.oceanDeep, pal.ocean, smoothstep(-0.62, -0.26, elev));
+      } else if (elev < -0.1) {
+        col = mixRgb(pal.ocean, pal.shallow, smoothstep(-0.26, -0.1, elev));
+      } else if (elev < 0.0) {
+        col = mixRgb(pal.shallow, pal.wetSand, smoothstep(-0.1, 0.0, elev));
+      } else if (elev < 0.05) {
+        col = mixRgb(pal.wetSand, pal.sand, smoothstep(0.0, 0.05, elev));
+      } else if (elev < 0.19) {
+        col = mixRgb(pal.sand, pal.grass, smoothstep(0.11, 0.19, elev));
+      } else {
+        col = mixRgb(pal.grass, pal.grassHigh, smoothstep(0.28, 0.55, elev));
       }
 
+      // Soft shoreline foam contour line directly hugging actual coastline
+      const foamBand = Math.abs(elev + 0.02);
+      if (foamBand < 0.013) {
+        const f = (1 - foamBand / 0.013) * (timeOfDay === 'night' ? 0.25 : 0.45);
+        col = mixRgb(col, [255, 253, 246], f);
+      }
+
+      // Subtle 2.5D coast drop-shadow shelf just outside island edge
+      if (elev < 0.0 && elev > -0.09) {
+        const sh = (1 - Math.abs(elev + 0.03) / 0.06) * 0.14;
+        if (sh > 0) col = [col[0] * (1 - sh), col[1] * (1 - sh), col[2] * (1 - sh)];
+      }
+
+      // Blend biome overlays smoothly (swamp, tar pit, volcano cone, rocky ridges)
+      const sdx = (wx - SWAMP_CENTER.x) / SWAMP_CENTER.rx;
+      const sdy = (wy - SWAMP_CENTER.y) / SWAMP_CENTER.ry;
+      const swD = Math.sqrt(sdx * sdx + sdy * sdy) - Math.sin(wx * 0.03) * 0.05;
+      if (swD < 1.15) {
+        col = mixRgb(col, pal.swamp, 1 - smoothstep(0.84, 1.12, swD));
+      }
+
+      const tdx = (wx - TAR_PIT_CENTER.x) / TAR_PIT_CENTER.rx;
+      const tdy = (wy - TAR_PIT_CENTER.y) / TAR_PIT_CENTER.ry;
+      const tarD = Math.sqrt(tdx * tdx + tdy * tdy) - Math.cos(wy * 0.028 + wx * 0.015) * 0.06;
+      if (tarD < 1.14) {
+        const tRim = 1 - smoothstep(0.88, 1.12, tarD);
+        col = mixRgb(col, tarD > 0.92 ? [102, 92, 82] : pal.tar, tRim);
+      }
+
+      const vD = Math.hypot(wx - VOLCANO_CENTER.x, wy - VOLCANO_CENTER.y);
+      if (vD < VOLCANO_CENTER.slopeR * 1.05) {
+        const shade = Math.max(-20, Math.min(20, (vD - 115) * 0.19));
+        const vCol: Rgb = [pal.volcano[0] + shade, pal.volcano[1] + shade * 0.7, pal.volcano[2] + shade * 0.5];
+        col = mixRgb(col, vCol, 1 - smoothstep(VOLCANO_CENTER.slopeR * 0.74, VOLCANO_CENTER.slopeR * 1.02, vD));
+      }
+
+      const rD1 = Math.hypot((wx - 1370) / 150, (wy - 620) / 124);
+      const rD2 = Math.hypot((wx - 1260) / 118, (wy - 1180) / 96);
+      const rMin = Math.min(rD1, rD2);
+      if (rMin < 1.15) {
+        col = mixRgb(col, pal.rock, 1 - smoothstep(0.76, 1.12, rMin));
+      }
+
+      // Soft watercolor pigment grain
+      const grain = (hashNoise(px * 0.72, py * 0.72) - 0.5) * 9;
+      const brush = Math.sin(wx * 0.014 + wy * 0.009) * 4.5 + Math.cos(wy * 0.017 - wx * 0.006) * 3.5;
       const i = (py * cw + px) * 4;
-      data[i] = Math.max(0, Math.min(255, Math.round(r)));
-      data[i + 1] = Math.max(0, Math.min(255, Math.round(g)));
-      data[i + 2] = Math.max(0, Math.min(255, Math.round(b)));
+      data[i] = Math.max(0, Math.min(255, Math.round(col[0] + grain + brush)));
+      data[i + 1] = Math.max(0, Math.min(255, Math.round(col[1] + grain + brush)));
+      data[i + 2] = Math.max(0, Math.min(255, Math.round(col[2] + grain + brush)));
       data[i + 3] = 255;
     }
   }
   ctx.putImageData(img, 0, 0);
 
-  // Hand-drawn stylized contour details in world coords
   ctx.save();
   ctx.scale(scale, scale);
 
-  // Stepping stones along the sandbar bridge between islands
-  for (let i = 0; i < 9; i++) {
-    const sx = 1525 + i * 42;
-    const sy = 995 + Math.sin(sx * 0.009) * 18 + (i % 2 === 0 ? -12 : 12);
-    ctx.fillStyle = timeOfDay === 'night' ? '#8E8478' : '#E7DAC2';
-    ctx.strokeStyle = 'rgba(60,49,43,0.32)';
-    ctx.lineWidth = 3;
+  // Natural sandy-bank winding stream connecting East Swamp out toward the south bay
+  const traceStream = () => {
     ctx.beginPath();
-    ctx.ellipse(sx, sy, 22, 13, (i % 3) * 0.25 - 0.2, 0, Math.PI * 2);
+    ctx.moveTo(SWAMP_CENTER.x - 42, SWAMP_CENTER.y + 84);
+    ctx.bezierCurveTo(2050, 1085, 2005, 1185, 1985, 1295);
+    ctx.bezierCurveTo(1972, 1368, 1938, 1412, 1900, 1472);
+  };
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = timeOfDay === 'night' ? '#8C7E66' : '#E0C795';
+  ctx.lineWidth = 66;
+  traceStream();
+  ctx.stroke();
+  ctx.strokeStyle = timeOfDay === 'night' ? '#497A92' : '#7EC8D8';
+  ctx.lineWidth = 42;
+  traceStream();
+  ctx.stroke();
+  ctx.strokeStyle = timeOfDay === 'night' ? 'rgba(180,225,240,0.22)' : 'rgba(255,253,247,0.42)';
+  ctx.lineWidth = 4.5;
+  ctx.setLineDash([16, 28]);
+  traceStream();
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Soft watercolor elevation contour rings on West valley
+  ctx.strokeStyle = timeOfDay === 'night' ? 'rgba(255,253,247,0.06)' : 'rgba(81,126,104,0.14)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.ellipse(1040, 930, 310, 220, -0.08, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.ellipse(1060, 945, 440, 320, 0.05, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Stepping stones along the curved sandbar bridge between islands
+  for (let i = 0; i < 10; i++) {
+    const sx = 1495 + i * 44;
+    const sy = 995 + Math.sin(sx * 0.009) * 18 + (i % 2 === 0 ? -11 : 11);
+    drawContactShadow(ctx, sx, sy + 5, 22, 12, 0.16);
+    ctx.fillStyle = timeOfDay === 'night' ? '#8E8478' : '#ECE0CA';
+    ctx.strokeStyle = 'rgba(60,49,43,0.34)';
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.ellipse(sx, sy, 23, 14, (i % 3) * 0.22 - 0.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,253,247,0.42)';
+    ctx.beginPath();
+    ctx.ellipse(sx - 5, sy - 4, 8, 4, -0.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Soft grass meadow tufts + tiny wild daisies
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 110; i++) {
+    const gx = 390 + hashNoise(i, 1.3) * 2140;
+    const gy = 450 + hashNoise(i, 7.9) * 1020;
+    if (getTerrainAt(gx, gy) !== 'grass') continue;
+    ctx.strokeStyle = timeOfDay === 'night' ? 'rgba(34,54,46,0.45)' : 'rgba(72,118,92,0.32)';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(gx, gy);
+    ctx.quadraticCurveTo(gx - 6, gy - 13, gx - 10, gy - 17);
+    ctx.moveTo(gx, gy);
+    ctx.quadraticCurveTo(gx + 5, gy - 12, gx + 9, gy - 15);
+    ctx.stroke();
+    if (i % 5 === 0) {
+      ctx.fillStyle = i % 10 === 0 ? '#FFF6CC' : '#F6C9C9';
+      ctx.beginPath();
+      ctx.arc(gx + 10, gy - 4, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Smooth river pebbles around swamp & beach
+  const pebbles: Array<[number, number, number]> = [
+    [1980, 770, 9],
+    [2002, 785, 6],
+    [2265, 760, 10],
+    [2285, 775, 7],
+    [1490, 930, 8],
+    [1880, 1065, 10],
+    [820, 1405, 9],
+    [845, 1418, 6],
+  ];
+  for (const [px, py, pr] of pebbles) {
+    ctx.fillStyle = timeOfDay === 'night' ? '#706B66' : '#CFC2B0';
+    ctx.strokeStyle = 'rgba(60,49,43,0.28)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(px, py, pr * 1.25, pr * 0.9, 0.3, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
   }
 
-  // Soft grass meadow tufts on both islands
-  ctx.strokeStyle = timeOfDay === 'night' ? 'rgba(34,54,46,0.45)' : 'rgba(81,126,104,0.32)';
-  ctx.lineWidth = 4;
-  ctx.lineCap = 'round';
-  for (let i = 0; i < 90; i++) {
-    const gx = 420 + hashNoise(i, 1.3) * 2100;
-    const gy = 480 + hashNoise(i, 7.9) * 960;
-    if (getTerrainAt(gx, gy) !== 'grass') continue;
-    ctx.beginPath();
-    ctx.moveTo(gx, gy);
-    ctx.quadraticCurveTo(gx - 6, gy - 14, gx - 10, gy - 18);
-    ctx.moveTo(gx, gy);
-    ctx.quadraticCurveTo(gx + 5, gy - 12, gx + 9, gy - 16);
-    ctx.stroke();
-  }
-
-  // Rocky ridge shading bands around caves
-  ctx.fillStyle = timeOfDay === 'night' ? 'rgba(54,48,44,0.35)' : 'rgba(130,108,84,0.22)';
-  ctx.beginPath();
-  ctx.ellipse(1370, 620, 135, 108, -0.2, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.ellipse(1260, 1180, 105, 80, 0.3, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Gentle shoreline foam dashes along shallow edge
-  ctx.strokeStyle = timeOfDay === 'night' ? 'rgba(170,210,226,0.18)' : 'rgba(255,253,247,0.42)';
-  ctx.lineWidth = 5;
-  ctx.setLineDash([18, 22]);
-  ctx.beginPath();
-  ctx.ellipse(1020, 960, 710, 600, 0, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.ellipse(2160, 980, 488, 456, 0, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.setLineDash([]);
-
-  // Cute dashed lily pads in the east swamp
-  const lilyCoords: Array<[number, number, number]> = [
-    [2065, 815, 22],
-    [2225, 835, 20],
-    [2135, 925, 24],
-    [2095, 895, 19],
-    [2190, 795, 16],
+  // Cute lily pads in East Swamp + pink lotus bud on one
+  const lilyCoords: Array<[number, number, number, boolean]> = [
+    [2065, 815, 22, true],
+    [2225, 835, 20, false],
+    [2135, 925, 25, true],
+    [2095, 895, 19, false],
+    [2190, 795, 17, false],
   ];
-  for (const [lx, ly, lr] of lilyCoords) {
-    ctx.fillStyle = timeOfDay === 'night' ? '#42705A' : '#6DA581';
+  for (const [lx, ly, lr, hasLotus] of lilyCoords) {
+    ctx.fillStyle = timeOfDay === 'night' ? '#3E6B55' : '#66A37D';
     ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.5;
+    ctx.lineWidth = 2.4;
     ctx.beginPath();
     ctx.moveTo(lx, ly);
     ctx.arc(lx, ly, lr, 0.25, Math.PI * 2 - 0.25);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+    if (hasLotus) {
+      ctx.fillStyle = '#F2A2B2';
+      ctx.beginPath();
+      ctx.arc(lx - 4, ly - 3, 6.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#FFE38A';
+      ctx.beginPath();
+      ctx.arc(lx - 4, ly - 3, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   ctx.restore();
@@ -208,52 +350,57 @@ export function drawWaterfallAndSwampWaves(
   const sx = WATERFALL_SOURCE.x;
   const sy = WATERFALL_SOURCE.y;
 
-  // Stone cliff shelf above waterfall
-  drawContactShadow(ctx, sx, sy + 18, 66, 22, 0.24);
+  drawContactShadow(ctx, sx, sy + 18, 68, 22, 0.24);
   ctx.save();
-  ctx.fillStyle = timeOfDay === 'night' ? '#6B6258' : '#B7A288';
+  // Organic layered cliff shelf above waterfall
+  ctx.fillStyle = timeOfDay === 'night' ? '#655D54' : '#B29D83';
   ctx.strokeStyle = INK;
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.ellipse(sx, sy - 6, 62, 34, 0, 0, Math.PI * 2);
+  ctx.ellipse(sx, sy - 8, 66, 35, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
+  ctx.fillStyle = timeOfDay === 'night' ? '#3C6A54' : '#73A67B';
+  ctx.beginPath();
+  ctx.ellipse(sx - 28, sy - 16, 22, 11, -0.2, 0, Math.PI * 2);
+  ctx.ellipse(sx + 30, sy - 14, 20, 10, 0.25, 0, Math.PI * 2);
+  ctx.fill();
 
   // Animated cascading water ribbon into East Swamp
-  const flowGrad = ctx.createLinearGradient(sx, sy - 8, sx - 6, sy + 76);
-  flowGrad.addColorStop(0, timeOfDay === 'night' ? '#70B0C8' : '#BCE7F0');
-  flowGrad.addColorStop(1, timeOfDay === 'night' ? '#4A89A2' : '#7BC4D4');
+  const flowGrad = ctx.createLinearGradient(sx, sy - 8, sx - 4, sy + 82);
+  flowGrad.addColorStop(0, timeOfDay === 'night' ? '#7BBCD4' : '#C9EFF6');
+  flowGrad.addColorStop(1, timeOfDay === 'night' ? '#498AA4' : '#73C2D4');
   ctx.fillStyle = flowGrad;
   ctx.beginPath();
-  ctx.moveTo(sx - 28, sy - 6);
-  ctx.lineTo(sx + 28, sy - 6);
-  ctx.lineTo(sx + 38, sy + 76);
-  ctx.lineTo(sx - 38, sy + 76);
+  ctx.moveTo(sx - 30, sy - 4);
+  ctx.lineTo(sx + 30, sy - 4);
+  ctx.lineTo(sx + 42, sy + 80);
+  ctx.lineTo(sx - 42, sy + 80);
   ctx.closePath();
   ctx.fill();
 
-  ctx.strokeStyle = 'rgba(255,253,247,0.72)';
-  ctx.lineWidth = 3.5;
+  ctx.strokeStyle = 'rgba(255,253,247,0.76)';
+  ctx.lineWidth = 3.6;
   ctx.lineCap = 'round';
-  for (let i = -1; i <= 1; i++) {
-    const ox = i * 16;
-    const drop = (time * 88 + i * 24) % 68;
+  for (let i = -2; i <= 2; i++) {
+    const ox = i * 11;
+    const drop = (time * 92 + i * 21 + 100) % 72;
     ctx.beginPath();
     ctx.moveTo(sx + ox, sy + drop);
-    ctx.lineTo(sx + ox, sy + Math.min(72, drop + 18));
+    ctx.lineTo(sx + ox, sy + Math.min(76, drop + 18));
     ctx.stroke();
   }
 
-  // White foam splash ellipse where waterfall meets swamp
+  // Billowing white foam splash ellipse
   const foamPulse = 1 + Math.sin(time * 5.2) * 0.1;
-  ctx.fillStyle = 'rgba(255,253,247,0.68)';
+  ctx.fillStyle = 'rgba(255,253,247,0.72)';
   ctx.beginPath();
-  ctx.ellipse(sx, sy + 76, 46 * foamPulse, 14 * foamPulse, 0, 0, Math.PI * 2);
+  ctx.ellipse(sx, sy + 80, 48 * foamPulse, 15 * foamPulse, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Subtle ambient ocean glint waves
-  ctx.strokeStyle = timeOfDay === 'night' ? 'rgba(200,224,240,0.16)' : 'rgba(255,253,247,0.28)';
-  ctx.lineWidth = 3;
+  // Ambient shimmering ocean wave glints
+  ctx.strokeStyle = timeOfDay === 'night' ? 'rgba(200,224,240,0.18)' : 'rgba(255,253,247,0.34)';
+  ctx.lineWidth = 3.2;
   const waveSpots: Array<[number, number]> = [
     [290, 420],
     [1680, 420],
@@ -261,23 +408,24 @@ export function drawWaterfallAndSwampWaves(
     [2480, 1480],
     [340, 1520],
     [2540, 560],
+    [190, 960],
+    [1360, 1560],
+    [2420, 390],
   ];
   for (const [wx, wy] of waveSpots) {
-    const drift = Math.sin(time * 1.1 + wx * 0.01) * 18;
+    const drift = Math.sin(time * 1.15 + wx * 0.01) * 18;
     ctx.beginPath();
     ctx.moveTo(wx + drift - 28, wy);
-    ctx.quadraticCurveTo(wx + drift, wy - 7, wx + drift + 28, wy);
+    ctx.quadraticCurveTo(wx + drift, wy - 8, wx + drift + 28, wy);
     ctx.stroke();
   }
 
-  // Gentle swamp center ripple
   const sr = 28 + Math.sin(time * 2) * 6;
-  ctx.strokeStyle = 'rgba(255,253,247,0.28)';
+  ctx.strokeStyle = 'rgba(255,253,247,0.32)';
   ctx.lineWidth = 2.4;
   ctx.beginPath();
   ctx.ellipse(SWAMP_CENTER.x, SWAMP_CENTER.y, sr * 1.8, sr * 1.2, 0, 0, Math.PI * 2);
   ctx.stroke();
-
   ctx.restore();
 }
 
@@ -292,28 +440,50 @@ export function drawVolcanoOverlay(
   const vy = volcano.y + shakeY;
 
   ctx.save();
-  // Stepped terracotta volcano cone rings
-  const rings: Array<[number, string]> = [
-    [188, '#9A6B54'],
-    [146, '#AE795F'],
-    [106, '#845946'],
-  ];
-  for (const [r, col] of rings) {
+  // Organic scalloped volcanic ridges instead of rigid circles
+  const drawRidge = (rad: number, lobes: number, wob: number, col: string) => {
     ctx.fillStyle = col;
     ctx.strokeStyle = INK;
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.ellipse(vx, vy, r, r * 0.86, 0, 0, Math.PI * 2);
+    const steps = 28;
+    for (let i = 0; i <= steps; i++) {
+      const a = (Math.PI * 2 * i) / steps;
+      const r = rad * (1 + Math.sin(a * lobes + 0.6) * wob + Math.cos(a * (lobes + 2)) * (wob * 0.45));
+      const px = vx + Math.cos(a) * r;
+      const py = vy + Math.sin(a) * r * 0.87;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
     ctx.fill();
     ctx.stroke();
-  }
+  };
 
-  // Lava glow rim & molten pool inside crater
-  const pulse = 0.85 + Math.sin(time * (volcano.eruptTimer > 0 ? 11 : 3)) * 0.15;
-  const lavaG = ctx.createRadialGradient(vx, vy, 6, vx, vy, volcano.craterR);
-  lavaG.addColorStop(0, '#FFE38A');
-  lavaG.addColorStop(0.55, '#F28E3A');
-  lavaG.addColorStop(1, '#B8422C');
+  drawRidge(192, 7, 0.06, '#8F624C');
+  drawRidge(150, 6, 0.07, '#A77259');
+  drawRidge(112, 8, 0.05, '#7E5442');
+
+  // Subtle basalt rock highlights on sunny side
+  ctx.fillStyle = 'rgba(255,224,194,0.16)';
+  ctx.beginPath();
+  ctx.ellipse(vx - 62, vy - 56, 48, 24, -0.55, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Lava glow halo & bubbling molten crater
+  const pulse = 0.88 + Math.sin(time * (volcano.eruptTimer > 0 ? 11 : 3)) * 0.12;
+  const haloG = ctx.createRadialGradient(vx, vy, volcano.craterR * 0.6, vx, vy, volcano.craterR * 1.9);
+  haloG.addColorStop(0, volcano.eruptTimer > 0 ? 'rgba(255,152,62,0.52)' : 'rgba(255,140,62,0.22)');
+  haloG.addColorStop(1, 'rgba(255,140,62,0)');
+  ctx.fillStyle = haloG;
+  ctx.beginPath();
+  ctx.arc(vx, vy, volcano.craterR * 1.9, 0, Math.PI * 2);
+  ctx.fill();
+
+  const lavaG = ctx.createRadialGradient(vx - 8, vy - 8, 6, vx, vy, volcano.craterR);
+  lavaG.addColorStop(0, '#FFF1A8');
+  lavaG.addColorStop(0.5, '#F5933A');
+  lavaG.addColorStop(1, '#AE3B27');
   ctx.fillStyle = lavaG;
   ctx.strokeStyle = INK;
   ctx.lineWidth = 3.5;
@@ -322,26 +492,35 @@ export function drawVolcanoOverlay(
   ctx.fill();
   ctx.stroke();
 
-  // Lava rivulets dripping gently down slope when hot
-  if (volcano.heat > 0.38 || volcano.eruptTimer > 0) {
-    ctx.strokeStyle = '#F28E3A';
-    ctx.lineWidth = 9;
-    ctx.lineCap = 'round';
-    for (const ang of [0.9, 2.2, -1.2]) {
-      const len = 72 + Math.sin(time * 3 + ang) * 10 + (volcano.eruptTimer > 0 ? 40 : 0);
-      ctx.beginPath();
-      ctx.moveTo(vx + Math.cos(ang) * 46, vy + Math.sin(ang) * 40);
-      ctx.quadraticCurveTo(
-        vx + Math.cos(ang + 0.15) * (len * 0.65),
-        vy + Math.sin(ang + 0.15) * (len * 0.56),
-        vx + Math.cos(ang) * len,
-        vy + Math.sin(ang) * len * 0.86
-      );
-      ctx.stroke();
-    }
+  // Lava fissures dripping down slope
+  ctx.strokeStyle = '#F28E3A';
+  ctx.lineWidth = volcano.eruptTimer > 0 ? 11 : 7;
+  ctx.lineCap = 'round';
+  for (const ang of [0.85, 2.25, -1.15]) {
+    const len = 76 + Math.sin(time * 3 + ang) * 10 + (volcano.eruptTimer > 0 ? 48 : volcano.heat * 18);
+    ctx.beginPath();
+    ctx.moveTo(vx + Math.cos(ang) * 44, vy + Math.sin(ang) * 38);
+    ctx.quadraticCurveTo(
+      vx + Math.cos(ang + 0.16) * (len * 0.62),
+      vy + Math.sin(ang + 0.16) * (len * 0.54),
+      vx + Math.cos(ang) * len,
+      vy + Math.sin(ang) * len * 0.86
+    );
+    ctx.stroke();
   }
 
-  // Arcing lava rocks with shadow
+  // Rising warm volcanic puffs
+  for (let i = 0; i < 3; i++) {
+    const t = ((time * 0.42 + i * 0.33) % 1);
+    const sx = vx + Math.sin(time * 1.4 + i * 2) * 18 + t * 24;
+    const sy = vy - 18 - t * 68;
+    ctx.fillStyle = `rgba(240, 232, 224, ${((1 - t) * (volcano.eruptTimer > 0 ? 0.58 : 0.28)).toFixed(2)})`;
+    ctx.beginPath();
+    ctx.arc(sx, sy, 12 + t * 22, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Arcing lava rocks
   for (const lr of volcano.lavaRocks) {
     drawContactShadow(ctx, lr.x, lr.y, lr.r * 0.9, lr.r * 0.52, 0.25);
     const ry = lr.y - lr.z;
@@ -360,20 +539,17 @@ export function drawVolcanoOverlay(
       ctx.fill();
     }
   }
-
   ctx.restore();
 }
 
 export function drawTarPitOverlay(ctx: CanvasRenderingContext2D, tarPit: TarPitState): void {
   ctx.save();
-  // Sticky glossy sheen ellipse
-  ctx.strokeStyle = 'rgba(205,195,210,0.22)';
+  ctx.strokeStyle = 'rgba(205,195,215,0.22)';
   ctx.lineWidth = 5;
   ctx.beginPath();
-  ctx.ellipse(TAR_PIT_CENTER.x - 18, TAR_PIT_CENTER.y - 14, TAR_PIT_CENTER.rx * 0.72, TAR_PIT_CENTER.ry * 0.62, -0.1, 0, Math.PI * 2);
+  ctx.ellipse(TAR_PIT_CENTER.x - 20, TAR_PIT_CENTER.y - 16, TAR_PIT_CENTER.rx * 0.68, TAR_PIT_CENTER.ry * 0.58, -0.1, 0, Math.PI * 2);
   ctx.stroke();
 
-  // Animated tar bubbles
   for (const b of tarPit.bubbles) {
     const t = b.phase % 1;
     const r = Math.sin(t * Math.PI) * b.maxR;
@@ -385,20 +561,19 @@ export function drawTarPitOverlay(ctx: CanvasRenderingContext2D, tarPit: TarPitS
     ctx.arc(b.x, b.y, r, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = 'rgba(255,253,247,0.38)';
+    ctx.fillStyle = 'rgba(255,253,247,0.42)';
     ctx.beginPath();
-    ctx.arc(b.x - r * 0.3, b.y - r * 0.3, r * 0.22, 0, Math.PI * 2);
+    ctx.arc(b.x - r * 0.3, b.y - r * 0.3, r * 0.24, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  // Playable xylophone dino bones poking out of tar
   for (const bone of tarPit.bones) {
     const sc = bone.scale * (1 + Math.sin(bone.bounce * Math.PI) * 0.22);
     ctx.save();
     ctx.translate(bone.x, bone.y - bone.bounce * 8);
     ctx.rotate(bone.angle);
     ctx.scale(sc, sc);
-    ctx.fillStyle = '#F5ECD8';
+    ctx.fillStyle = '#F7EFE0';
     ctx.strokeStyle = INK;
     ctx.lineWidth = 2.6;
     ctx.beginPath();
@@ -426,21 +601,45 @@ export function drawCaveMouth(
   ctx.save();
   ctx.translate(c.x, c.y);
 
-  // Outer stone mound arch
-  drawContactShadow(ctx, 0, 26, 62, 24, 0.25);
-  ctx.fillStyle = '#9F8F7B';
+  drawContactShadow(ctx, 0, 26, 66, 25, 0.26);
+  ctx.fillStyle = '#9D8C78';
   ctx.strokeStyle = INK;
   ctx.lineWidth = 3.2;
   ctx.beginPath();
   ctx.arc(0, 0, c.r, Math.PI * 0.85, Math.PI * 2.15);
-  ctx.lineTo(c.r * 0.92, 26);
-  ctx.lineTo(-c.r * 0.92, 26);
+  ctx.lineTo(c.r * 0.94, 26);
+  ctx.lineTo(-c.r * 0.94, 26);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
 
-  // Dark inviting cave tunnel interior
-  ctx.fillStyle = '#2B2420';
+  // Moss draping over arch
+  ctx.fillStyle = '#6A9D74';
+  ctx.beginPath();
+  ctx.ellipse(-26, -34, 18, 9, -0.35, 0, Math.PI * 2);
+  ctx.ellipse(24, -36, 16, 8, 0.35, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Glowing crystal gem beside cave entrance
+  const gemGlow = 0.7 + Math.sin(time * 3 + caveIdx * 2) * 0.3;
+  ctx.fillStyle = `rgba(130, 212, 232, ${(0.32 * gemGlow).toFixed(2)})`;
+  ctx.beginPath();
+  ctx.arc(-44, 16, 16, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#8CD8E8';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-44, 2);
+  ctx.lineTo(-37, 16);
+  ctx.lineTo(-44, 24);
+  ctx.lineTo(-51, 16);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Deep inviting cave interior
+  ctx.fillStyle = '#29221E';
   ctx.beginPath();
   ctx.arc(0, 12, c.r * 0.62, Math.PI, Math.PI * 2);
   ctx.lineTo(c.r * 0.62, 26);
@@ -448,7 +647,6 @@ export function drawCaveMouth(
   ctx.closePath();
   ctx.fill();
 
-  // Cute blinking eyes peering out when a dinosaur is traversing inside!
   if (hasDinoInside) {
     const blink = Math.sin(time * 8) > -0.75;
     if (blink) {
@@ -465,25 +663,29 @@ export function drawCaveMouth(
 export function drawEggNest(ctx: CanvasRenderingContext2D, nest: EggNest, time: number): void {
   ctx.save();
   ctx.translate(nest.x, nest.y);
-  drawContactShadow(ctx, 0, 12, 52, 26, 0.22);
+  drawContactShadow(ctx, 0, 12, 54, 26, 0.24);
 
-  // Woven straw ring nest
-  ctx.fillStyle = '#C99F64';
+  // Woven straw nest rim
+  ctx.fillStyle = '#C99E60';
   ctx.strokeStyle = INK;
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.ellipse(0, 0, 48, 30, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 0, 50, 31, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
+  ctx.strokeStyle = 'rgba(130, 88, 38, 0.45)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 42, 25, 0, 0, Math.PI * 2);
+  ctx.stroke();
 
-  ctx.fillStyle = '#9E7843';
+  ctx.fillStyle = '#99723C';
   ctx.beginPath();
   ctx.ellipse(0, 2, 34, 19, 0, 0, Math.PI * 2);
   ctx.fill();
 
   for (const egg of nest.eggs) {
     if (egg.hatched) {
-      // Empty cracked shell pieces in nest
       ctx.fillStyle = '#F7EFE1';
       ctx.strokeStyle = INK;
       ctx.lineWidth = 2;
@@ -500,17 +702,17 @@ export function drawEggNest(ctx: CanvasRenderingContext2D, nest: EggNest, time: 
     ctx.translate(egg.offsetX, egg.offsetY);
     ctx.rotate(wob);
 
-    const shellCol =
+    const baseCol =
       egg.species === 'trex'
-        ? '#F6E4C8'
+        ? '#F6E2C4'
         : egg.species === 'brachio'
-          ? '#DCECD9'
+          ? '#D8EBD5'
           : egg.species === 'tricera'
-            ? '#F6E2B3'
+            ? '#F6DFAB'
             : egg.species === 'spino'
-              ? '#D7E8F2'
-              : '#EFE0EE';
-    ctx.fillStyle = shellCol;
+              ? '#D2E6F2'
+              : '#EEDDED';
+    ctx.fillStyle = baseCol;
     ctx.strokeStyle = INK;
     ctx.lineWidth = 2.6;
     ctx.beginPath();
@@ -518,15 +720,19 @@ export function drawEggNest(ctx: CanvasRenderingContext2D, nest: EggNest, time: 
     ctx.fill();
     ctx.stroke();
 
-    // Cute speckles
-    ctx.fillStyle = 'rgba(124, 174, 149, 0.65)';
+    // 3D egg sheen highlight
+    ctx.fillStyle = 'rgba(255,253,247,0.58)';
     ctx.beginPath();
-    ctx.arc(-6, -12, 3.5, 0, Math.PI * 2);
-    ctx.arc(7, -6, 3, 0, Math.PI * 2);
-    ctx.arc(1, -18, 2.5, 0, Math.PI * 2);
+    ctx.ellipse(-6, -15, 4.5, 7, -0.3, 0, Math.PI * 2);
     ctx.fill();
 
-    // Progressive crack zigzag lines!
+    ctx.fillStyle = 'rgba(124, 174, 149, 0.68)';
+    ctx.beginPath();
+    ctx.arc(-5, -10, 3.5, 0, Math.PI * 2);
+    ctx.arc(7, -6, 3.2, 0, Math.PI * 2);
+    ctx.arc(2, -18, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+
     if (egg.stage >= 1) {
       ctx.strokeStyle = INK;
       ctx.lineWidth = 2.4;
@@ -559,47 +765,73 @@ export function drawTreeOrBush(
   ctx.scale(tree.scale, tree.scale);
 
   if (tree.kind === 'palm') {
-    drawContactShadow(ctx, 8, 12, 38, 18, 0.2);
+    drawContactShadow(ctx, 10, 14, 42, 20, 0.2);
     ctx.rotate(sway);
-    const frondCol = timeOfDay === 'night' ? '#3B6652' : '#6A9C72';
-    const frondHi = timeOfDay === 'night' ? '#4C7E66' : '#86B889';
-    for (let i = 0; i < 6; i++) {
+    const frondCol = timeOfDay === 'night' ? '#36604D' : '#5E9367';
+    const frondHi = timeOfDay === 'night' ? '#497962' : '#82B886';
+    for (let i = 0; i < 7; i++) {
       ctx.save();
-      ctx.rotate((Math.PI * 2 * i) / 6 + 0.2);
+      ctx.rotate((Math.PI * 2 * i) / 7 + 0.15);
       ctx.fillStyle = i % 2 === 0 ? frondCol : frondHi;
       ctx.strokeStyle = INK;
       ctx.lineWidth = 2.4;
       ctx.beginPath();
       ctx.moveTo(0, 0);
-      ctx.quadraticCurveTo(18, -22, 46, -6);
-      ctx.quadraticCurveTo(18, 14, 0, 0);
+      ctx.quadraticCurveTo(18, -22, 50, -5);
+      ctx.quadraticCurveTo(18, 15, 0, 0);
       ctx.fill();
       ctx.stroke();
+      // Center rib line
+      ctx.strokeStyle = 'rgba(42,68,48,0.35)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(4, 0);
+      ctx.quadraticCurveTo(22, -4, 44, -4);
+      ctx.stroke();
       ctx.restore();
+    }
+    // Coconuts tucked around crown!
+    const nutPts: Array<[number, number]> = [
+      [-9, 4],
+      [9, -3],
+    ];
+    for (let i = 0; i < tree.fruits; i++) {
+      const [nx, ny] = nutPts[i % nutPts.length];
+      ctx.fillStyle = '#8A5A3A';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(nx, ny, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
     }
     ctx.fillStyle = POK_PALETTE.walnut;
     ctx.strokeStyle = INK;
     ctx.lineWidth = 2.2;
     ctx.beginPath();
-    ctx.arc(0, 0, 8, 0, Math.PI * 2);
+    ctx.arc(0, 0, 6.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
   } else if (tree.kind === 'berry') {
-    drawContactShadow(ctx, 4, 14, 34, 15, 0.2);
+    drawContactShadow(ctx, 4, 15, 36, 16, 0.2);
     ctx.rotate(sway * 0.8);
-    ctx.fillStyle = timeOfDay === 'night' ? '#3B6654' : '#5F936D';
+    ctx.fillStyle = timeOfDay === 'night' ? '#365E4E' : '#528761';
     ctx.strokeStyle = INK;
     ctx.lineWidth = 2.6;
-    for (const [bx, by, br] of [[-16, 4, 22], [16, 4, 22], [0, -10, 26]]) {
+    for (const [bx, by, br] of [[-17, 5, 22], [17, 5, 22], [0, -10, 27]]) {
       ctx.beginPath();
       ctx.arc(bx, by, br, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     }
-    // Red/coral berries hanging on bush
+    // Soft lighter sunlit crown tuft
+    ctx.fillStyle = timeOfDay === 'night' ? '#457360' : '#6DA577';
+    ctx.beginPath();
+    ctx.arc(-6, -12, 13, 0, Math.PI * 2);
+    ctx.fill();
     const berryPts: Array<[number, number]> = [
-      [-13, 0],
-      [12, -2],
+      [-13, 1],
+      [13, -1],
       [0, -14],
     ];
     for (let i = 0; i < tree.fruits; i++) {
@@ -608,29 +840,32 @@ export function drawTreeOrBush(
       ctx.strokeStyle = INK;
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(fx, fy, 7.5, 0, Math.PI * 2);
+      ctx.arc(fx, fy, 7.6, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = 'rgba(255,253,247,0.55)';
+      ctx.fillStyle = 'rgba(255,253,247,0.6)';
       ctx.beginPath();
-      ctx.arc(fx - 2.2, fy - 2.2, 2.2, 0, Math.PI * 2);
+      ctx.arc(fx - 2.2, fy - 2.2, 2.3, 0, Math.PI * 2);
       ctx.fill();
     }
   } else {
-    // Low fern cluster
     ctx.rotate(sway * 0.9);
-    ctx.fillStyle = timeOfDay === 'night' ? '#42705A' : '#7CB084';
+    ctx.fillStyle = timeOfDay === 'night' ? '#42705A' : '#78B080';
     ctx.strokeStyle = INK;
     ctx.lineWidth = 2.2;
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 6; i++) {
       ctx.save();
-      ctx.rotate((Math.PI * 2 * i) / 5);
+      ctx.rotate((Math.PI * 2 * i) / 6);
       ctx.beginPath();
-      ctx.ellipse(16, 0, 17, 7, 0, 0, Math.PI * 2);
+      ctx.ellipse(16, 0, 17, 6.8, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
       ctx.restore();
     }
+    ctx.fillStyle = '#92C798';
+    ctx.beginPath();
+    ctx.arc(0, 0, 5, 0, Math.PI * 2);
+    ctx.fill();
   }
   ctx.restore();
 }
@@ -639,10 +874,9 @@ export function drawMushroom(ctx: CanvasRenderingContext2D, m: MushroomProp): vo
   const stretch = 1 + Math.sin(m.bounce * Math.PI) * 0.34;
   ctx.save();
   ctx.translate(m.x, m.y);
-  ctx.scale(m.scale * (2 - stretch * 0.5 > 0 ? 1 + (stretch - 1) * 0.5 : 1), m.scale * stretch);
+  ctx.scale(m.scale * (1 + (stretch - 1) * 0.35), m.scale * stretch);
   drawContactShadow(ctx, 0, 12, 18, 9, 0.2);
 
-  // Cream stem
   ctx.fillStyle = '#F6ECD8';
   ctx.strokeStyle = INK;
   ctx.lineWidth = 2.4;
@@ -651,7 +885,6 @@ export function drawMushroom(ctx: CanvasRenderingContext2D, m: MushroomProp): vo
   ctx.fill();
   ctx.stroke();
 
-  // Polka-dot cap
   ctx.fillStyle = m.color;
   ctx.beginPath();
   ctx.arc(0, 0, 21, Math.PI, Math.PI * 2);
@@ -691,7 +924,6 @@ export function drawBoulder(ctx: CanvasRenderingContext2D, b: BoulderEntity): vo
   ctx.fill();
   ctx.stroke();
 
-  // Warm rock highlight facet
   ctx.fillStyle = 'rgba(255,253,247,0.28)';
   ctx.beginPath();
   ctx.ellipse(-b.r * 0.24, -b.r * 0.34, b.r * 0.38, b.r * 0.22, -0.4, 0, Math.PI * 2);
@@ -713,7 +945,6 @@ export function drawFossilRock(ctx: CanvasRenderingContext2D, fr: FossilRock): v
     ctx.ellipse(0, 0, 32, 24, -0.1, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
-    // Hint spiral or crack lines
     ctx.strokeStyle = fr.hits > 0 ? '#3C312B' : 'rgba(60,49,43,0.45)';
     ctx.lineWidth = fr.hits > 0 ? 3 : 2.2;
     ctx.beginPath();
@@ -725,11 +956,10 @@ export function drawFossilRock(ctx: CanvasRenderingContext2D, fr: FossilRock): v
     }
     ctx.stroke();
   } else {
-    // Glowing discovered amber / ammonite / fossil fern!
     const pulse = 0.72 + Math.sin(fr.glowPhase) * 0.28;
-    ctx.fillStyle = `rgba(242, 193, 78, ${0.35 * pulse})`;
+    ctx.fillStyle = `rgba(242, 193, 78, ${(0.38 * pulse).toFixed(2)})`;
     ctx.beginPath();
-    ctx.arc(0, 0, 36, 0, Math.PI * 2);
+    ctx.arc(0, 0, 38, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.fillStyle = fr.kind === 'amber' ? '#E99B35' : fr.kind === 'ammonite' ? '#E6D6BC' : '#96BA9B';
@@ -740,7 +970,6 @@ export function drawFossilRock(ctx: CanvasRenderingContext2D, fr: FossilRock): v
     ctx.fill();
     ctx.stroke();
 
-    // Inner fossil glyph
     ctx.strokeStyle = fr.kind === 'amber' ? '#FFF3C4' : '#6A5848';
     ctx.lineWidth = 2.5;
     if (fr.kind === 'ammonite') {
@@ -771,6 +1000,552 @@ export function drawFossilRock(ctx: CanvasRenderingContext2D, fr: FossilRock): v
       ctx.stroke();
     }
   }
+  ctx.restore();
+}
+
+export function drawGeyser(ctx: CanvasRenderingContext2D, g: GeyserProp, time: number): void {
+  ctx.save();
+  ctx.translate(g.x, g.y);
+  ctx.scale(g.scale, g.scale);
+  drawContactShadow(ctx, 0, 8, 30, 15, 0.2);
+
+  // Stone thermal rim
+  ctx.fillStyle = '#A89B8B';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 28, 18, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Warm turquoise mineral spring pool
+  const pulse = 0.85 + Math.sin(time * (g.eruptTimer > 0 ? 12 : 3.2) + g.id) * 0.15;
+  ctx.fillStyle = g.eruptTimer > 0 ? '#D4F5FF' : '#7BCED8';
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 16 * pulse, 10 * pulse, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  if (g.eruptTimer > 0) {
+    const h = 42 + Math.sin(time * 22) * 14 + Math.min(1, g.eruptTimer) * 40;
+    const plumeG = ctx.createLinearGradient(0, 0, 0, -h);
+    plumeG.addColorStop(0, 'rgba(182, 240, 250, 0.92)');
+    plumeG.addColorStop(1, 'rgba(255, 253, 247, 0.25)');
+    ctx.fillStyle = plumeG;
+    ctx.beginPath();
+    ctx.moveTo(-12, -2);
+    ctx.quadraticCurveTo(-24, -h * 0.65, -28, -h);
+    ctx.quadraticCurveTo(0, -h - 18, 28, -h);
+    ctx.quadraticCurveTo(24, -h * 0.65, 12, -2);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+export function drawGiantBloom(ctx: CanvasRenderingContext2D, bl: GiantBloom, time: number): void {
+  const spread = 0.72 + bl.open * 0.5;
+  ctx.save();
+  ctx.translate(bl.x, bl.y);
+  ctx.scale(bl.scale, bl.scale);
+  drawContactShadow(ctx, 0, 10, 24, 11, 0.18);
+
+  // Leaf base
+  ctx.fillStyle = '#5F936D';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.ellipse(-16, 8, 15, 7, -0.4, 0, Math.PI * 2);
+  ctx.ellipse(16, 8, 15, 7, 0.4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Blooming giant petals
+  ctx.rotate(Math.sin(time * 1.4 + bl.id) * 0.05);
+  for (let i = 0; i < 6; i++) {
+    ctx.save();
+    ctx.rotate((Math.PI * 2 * i) / 6);
+    ctx.fillStyle = bl.color;
+    ctx.beginPath();
+    ctx.ellipse(13 * spread, 0, 12 * spread, 7.5 * spread, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+  ctx.fillStyle = '#FFE38A';
+  ctx.beginPath();
+  ctx.arc(0, 0, 8.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+export function drawButterflies(ctx: CanvasRenderingContext2D, butterflies: ButterflyCritter[]): void {
+  for (const bf of butterflies) {
+    const flap = Math.abs(Math.sin(bf.phase));
+    ctx.save();
+    ctx.translate(bf.x, bf.y);
+    ctx.rotate(Math.sin(bf.phase * 0.2) * 0.4);
+    ctx.fillStyle = bf.color;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.ellipse(-6 * flap - 2, -2, 7 * flap + 2, 5, -0.4, 0, Math.PI * 2);
+    ctx.ellipse(6 * flap + 2, -2, 7 * flap + 2, 5, 0.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = INK;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 2, 5.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+export function drawHollowLog(ctx: CanvasRenderingContext2D, hl: HollowLogProp, time: number): void {
+  const sc = 1 + Math.sin(hl.bounce * Math.PI) * 0.16;
+  ctx.save();
+  ctx.translate(hl.x, hl.y);
+  ctx.rotate(hl.angle);
+  ctx.scale(sc, sc);
+  drawContactShadow(ctx, 2, 14, 42, 14, 0.24);
+
+  // Cute peek-a-boo critter popping out of hollow log!
+  if (hl.peekTimer > 0) {
+    const pop = Math.min(1, hl.peekTimer > 0.4 ? 1 : hl.peekTimer / 0.4);
+    const px = 36 + pop * 16 + Math.sin(time * 8) * 2;
+    ctx.fillStyle = '#7FB069';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(px, 0, 12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = INK;
+    ctx.beginPath();
+    ctx.arc(px + 4, -4, 2.2, 0, Math.PI * 2);
+    ctx.arc(px + 4, 4, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.fillStyle = '#8A5C3B';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.8;
+  ctx.beginPath();
+  ctx.roundRect(-38, -16, 76, 32, 12);
+  ctx.fill();
+  ctx.stroke();
+
+  // Bark grain lines
+  ctx.strokeStyle = 'rgba(60,36,20,0.45)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-24, -6);
+  ctx.lineTo(14, -6);
+  ctx.moveTo(-18, 6);
+  ctx.lineTo(22, 6);
+  ctx.stroke();
+
+  // Dark hollow opening on right end
+  ctx.fillStyle = '#2B201A';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.ellipse(36, 0, 8, 13, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+export function drawStoneTotem(ctx: CanvasRenderingContext2D, st: StoneTotem, time: number): void {
+  const sx = Math.sin(time * 32) * st.shake * 5;
+  ctx.save();
+  ctx.translate(st.x + sx, st.y);
+  drawContactShadow(ctx, 2, 18, 30, 13, 0.26);
+
+  if (st.glow > 0.05) {
+    ctx.fillStyle = `rgba(130, 212, 232, ${(0.42 * st.glow).toFixed(2)})`;
+    ctx.beginPath();
+    ctx.arc(0, -14, 44, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Stacked standing rune stones
+  ctx.fillStyle = '#9D9388';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.8;
+  ctx.beginPath();
+  ctx.roundRect(-22, -26, 44, 44, 12);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#B5AA9D';
+  ctx.beginPath();
+  ctx.roundRect(-15, -48, 30, 26, 9);
+  ctx.fill();
+  ctx.stroke();
+
+  // Glowing carved spiral rune
+  ctx.strokeStyle = st.glow > 0.1 ? '#B8F6FF' : 'rgba(60,49,43,0.45)';
+  ctx.lineWidth = 2.8;
+  ctx.beginPath();
+  ctx.arc(0, -6, 9, 0, Math.PI * 1.6);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(0, -35, 5, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+export function drawCampfire(ctx: CanvasRenderingContext2D, cf: CampfireProp, time: number): void {
+  ctx.save();
+  ctx.translate(cf.x, cf.y);
+  drawContactShadow(ctx, 0, 12, 28, 12, 0.24);
+
+  // Stone ring
+  ctx.fillStyle = '#8F857B';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.2;
+  for (let i = 0; i < 6; i++) {
+    const a = (Math.PI * 2 * i) / 6;
+    ctx.beginPath();
+    ctx.arc(Math.cos(a) * 21, Math.sin(a) * 14, 7.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // Crossed wood logs
+  ctx.fillStyle = '#7D5132';
+  for (const rot of [-0.5, 0.5]) {
+    ctx.save();
+    ctx.rotate(rot);
+    ctx.beginPath();
+    ctx.roundRect(-18, -4.5, 36, 9, 4);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Animated dancing flame when lit
+  if (cf.flame > 0.05) {
+    const f = cf.flame;
+    const flick = Math.sin(time * 16 + cf.id) * 4;
+    const glowG = ctx.createRadialGradient(0, -8, 6, 0, -8, 72 * f);
+    glowG.addColorStop(0, `rgba(255,168,68,${(0.42 * f).toFixed(2)})`);
+    glowG.addColorStop(1, 'rgba(255,168,68,0)');
+    ctx.fillStyle = glowG;
+    ctx.beginPath();
+    ctx.arc(0, -8, 72 * f, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#F28E3A';
+    ctx.beginPath();
+    ctx.moveTo(-14 * f, 2);
+    ctx.quadraticCurveTo(-12 * f, -22 * f, flick * 0.5, -36 * f);
+    ctx.quadraticCurveTo(12 * f, -22 * f, 14 * f, 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#FFE38A';
+    ctx.beginPath();
+    ctx.moveTo(-7 * f, 1);
+    ctx.quadraticCurveTo(0, -20 * f, 7 * f, 1);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+export function drawCoralReef(ctx: CanvasRenderingContext2D, cr: CoralReef, time: number): void {
+  const sw = Math.sin(time * 2.5 + cr.id) * 0.05 + Math.sin(time * 12) * cr.sway * 0.14;
+  ctx.save();
+  ctx.translate(cr.x, cr.y);
+  ctx.scale(cr.scale, cr.scale);
+  ctx.rotate(sw);
+
+  // Soft underwater shadow halo
+  ctx.fillStyle = 'rgba(22, 72, 92, 0.22)';
+  ctx.beginPath();
+  ctx.ellipse(0, 6, 42, 26, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const branches: Array<[number, number, number, number, string]> = [
+    [-20, 4, 15, 0.4, cr.palette[0]],
+    [18, 6, 14, -0.35, cr.palette[1]],
+    [0, -10, 17, 0.1, cr.palette[2]],
+  ];
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.2;
+  for (const [bx, by, r, rot, col] of branches) {
+    ctx.save();
+    ctx.translate(bx, by);
+    ctx.rotate(rot);
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.arc(-r * 0.7, -r * 0.5, r * 0.52, 0, Math.PI * 2);
+    ctx.arc(r * 0.7, -r * 0.45, r * 0.48, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Darting tiny reef fish burst on tap!
+  if (cr.fishBurst > 0.05) {
+    const p = 1 - cr.fishBurst;
+    for (let i = 0; i < 4; i++) {
+      const a = (Math.PI * 2 * i) / 4 + p * 2.2;
+      const dist = 28 + p * 44;
+      ctx.fillStyle = i % 2 === 0 ? '#FFE38A' : '#F29D5B';
+      ctx.beginPath();
+      ctx.ellipse(Math.cos(a) * dist, Math.sin(a) * dist, 7, 4, a + 1.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+export function drawPearlClam(ctx: CanvasRenderingContext2D, cl: PearlClam, time: number): void {
+  ctx.save();
+  ctx.translate(cl.x, cl.y);
+  ctx.scale(cl.scale, cl.scale);
+  drawContactShadow(ctx, 0, 8, 28, 16, 0.22);
+
+  // Bottom shell
+  ctx.fillStyle = '#E8C5CF';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.ellipse(0, 4, 24, 16, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Glowing pearl revealed when open
+  if (cl.openProgress > 0.1) {
+    const p = cl.openProgress;
+    const glow = 0.4 + Math.sin(time * 4) * 0.15 + cl.sparkle * 0.45;
+    ctx.fillStyle = `rgba(255, 250, 224, ${Math.min(0.85, glow * p).toFixed(2)})`;
+    ctx.beginPath();
+    ctx.arc(0, 0, 18 * p, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#FFFDF7';
+    ctx.beginPath();
+    ctx.arc(0, 0, 9.5 * p, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // Hinged top scalloped lid opening upward
+  const lidY = -cl.openProgress * 18;
+  ctx.fillStyle = '#D9A7B8';
+  ctx.beginPath();
+  ctx.ellipse(0, lidY, 24, 14 * (1 - cl.openProgress * 0.35), 0, Math.PI, Math.PI * 2);
+  ctx.quadraticCurveTo(24, lidY + 8, 0, lidY + 6);
+  ctx.quadraticCurveTo(-24, lidY + 8, -24, lidY);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+export function drawSeaTurtle(ctx: CanvasRenderingContext2D, tu: SeaTurtle, time: number): void {
+  ctx.save();
+  ctx.translate(tu.x, tu.y);
+  ctx.rotate(tu.angle);
+  ctx.scale(tu.scale, tu.scale);
+
+  const stroke = Math.sin(time * 4.5 + tu.id) * 0.25;
+  ctx.fillStyle = '#5D9171';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.4;
+
+  // 4 paddling flippers
+  for (const [fx, fy, rot] of [
+    [10, -18, -0.5 + stroke],
+    [10, 18, 0.5 - stroke],
+    [-14, -14, -0.9 - stroke * 0.5],
+    [-14, 14, 0.9 + stroke * 0.5],
+  ]) {
+    ctx.save();
+    ctx.translate(fx, fy);
+    ctx.rotate(rot);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 12, 5.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Head
+  ctx.beginPath();
+  ctx.ellipse(24, 0, 9.5, 7.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = INK;
+  ctx.beginPath();
+  ctx.arc(28, -3, 2, 0, Math.PI * 2);
+  ctx.arc(28, 3, 2, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Patterned domed shell
+  ctx.fillStyle = '#73A272';
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 22, 17, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#517E58';
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 11, 8, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+export function drawJellyfish(ctx: CanvasRenderingContext2D, jf: JellyfishCritter, time: number, timeOfDay: RoomMood): void {
+  const glowAmt = (timeOfDay === 'night' ? 0.65 : timeOfDay === 'sunset' ? 0.4 : 0.22) + jf.glowBoost * 0.45;
+  ctx.save();
+  ctx.translate(jf.x, jf.y);
+
+  // Soft bioluminescent aura
+  ctx.fillStyle = jf.color;
+  ctx.globalAlpha = Math.min(0.65, glowAmt);
+  ctx.beginPath();
+  ctx.arc(0, 0, 32 + jf.bounce * 10, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+
+  // Waving tentacles
+  ctx.strokeStyle = jf.color;
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+  for (let i = -2; i <= 2; i++) {
+    const wave = Math.sin(time * 4 + jf.phase + i) * 6;
+    ctx.beginPath();
+    ctx.moveTo(i * 6, 4);
+    ctx.quadraticCurveTo(i * 6 + wave, 18, i * 5 - wave * 0.5, 29);
+    ctx.stroke();
+  }
+
+  // Translucent dome bell
+  ctx.fillStyle = jf.color;
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.arc(0, 4, 17, Math.PI, Math.PI * 2);
+  ctx.quadraticCurveTo(17, 10, 0, 9);
+  ctx.quadraticCurveTo(-17, 10, -17, 4);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+export function drawBeachCrabsAndStarfish(
+  ctx: CanvasRenderingContext2D,
+  crabs: BeachCrab[],
+  stars: StarfishProp[],
+  time: number
+): void {
+  for (const s of stars) {
+    ctx.save();
+    ctx.translate(s.x, s.y);
+    ctx.rotate(s.angle);
+    ctx.scale(s.scale, s.scale);
+    ctx.fillStyle = s.color;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = (Math.PI * 2 * i) / 10;
+      const r = i % 2 === 0 ? 15 : 6.5;
+      const px = Math.cos(a) * r;
+      const py = Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  for (const c of crabs) {
+    const snap = c.snapTimer > 0 ? Math.sin(time * 28) * 0.25 : 0;
+    ctx.save();
+    ctx.translate(c.x, c.y);
+    drawContactShadow(ctx, 0, 7, 15, 7, 0.2);
+    ctx.fillStyle = '#DC6D56';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2;
+    // Cute pincers
+    for (const side of [-1, 1]) {
+      ctx.save();
+      ctx.translate(side * 16, -6);
+      ctx.rotate(side * (0.35 + snap));
+      ctx.beginPath();
+      ctx.arc(0, 0, 6.5, 0.4, Math.PI * 2 - 0.4);
+      ctx.lineTo(0, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 14, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = INK;
+    ctx.beginPath();
+    ctx.arc(-5, -8, 2.2, 0, Math.PI * 2);
+    ctx.arc(5, -8, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+export function drawWhirlpool(ctx: CanvasRenderingContext2D, wp: WhirlpoolProp): void {
+  ctx.save();
+  ctx.translate(wp.x, wp.y);
+  ctx.rotate(wp.phase);
+
+  const rings = 3;
+  for (let i = 0; i < rings; i++) {
+    const r = wp.r * (0.34 + i * 0.28);
+    ctx.strokeStyle = i === 0 ? 'rgba(255,253,247,0.72)' : 'rgba(255,253,247,0.42)';
+    ctx.lineWidth = i === 0 ? 4 : 3.2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(0, 0, r, i * 1.1, i * 1.1 + Math.PI * 1.35);
+    ctx.stroke();
+  }
+  ctx.fillStyle = 'rgba(26, 70, 96, 0.42)';
+  ctx.beginPath();
+  ctx.arc(0, 0, wp.r * 0.28, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+export function drawDriftwood(ctx: CanvasRenderingContext2D, dw: DriftwoodProp): void {
+  ctx.save();
+  ctx.translate(dw.x, dw.y);
+  ctx.rotate(dw.angle);
+  ctx.fillStyle = 'rgba(255,253,247,0.42)';
+  ctx.beginPath();
+  ctx.ellipse(0, 4, dw.length * 0.56, 15, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = dw.dragging ? '#B98C62' : '#9B6F48';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.roundRect(-dw.length * 0.5, -10, dw.length, 20, 9);
+  ctx.fill();
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(60,38,20,0.4)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-dw.length * 0.3, -3);
+  ctx.lineTo(dw.length * 0.28, -3);
+  ctx.stroke();
   ctx.restore();
 }
 
@@ -808,7 +1583,6 @@ export function drawToadAndCentipede(
     ctx.save();
     ctx.translate(c.x, c.y);
     if (c.curlTimer > 0) {
-      // Curled cute spiral ball
       ctx.fillStyle = '#C97B56';
       ctx.strokeStyle = INK;
       ctx.lineWidth = 2;
@@ -845,7 +1619,7 @@ export function drawFishCritter(ctx: CanvasRenderingContext2D, f: FishCritter): 
   ctx.save();
   ctx.translate(fx, fy - jumpY);
   ctx.rotate(dir);
-  ctx.globalAlpha = f.jumpHeight > 0.05 ? 1 : 0.72;
+  ctx.globalAlpha = f.jumpHeight > 0.05 ? 1 : 0.74;
   ctx.fillStyle = f.jumpHeight > 0.05 ? '#F29D5B' : '#DFB27D';
   ctx.strokeStyle = INK;
   ctx.lineWidth = 1.8;
@@ -865,13 +1639,12 @@ export function drawFishCritter(ctx: CanvasRenderingContext2D, f: FishCritter): 
 
 export function drawSeaCreature(ctx: CanvasRenderingContext2D, sc: SeaCreatureState): void {
   if (sc.emerge < 0.04) {
-    // Mysterious gentle swirl silhouette in south bay inviting curiosity
     ctx.save();
-    ctx.strokeStyle = 'rgba(255,253,247,0.32)';
-    ctx.lineWidth = 3;
-    const r = 34 + Math.sin(sc.wavePhase) * 8;
+    ctx.strokeStyle = 'rgba(255,253,247,0.38)';
+    ctx.lineWidth = 3.2;
+    const r = 34 + Math.sin(sc.wavePhase) * 9;
     ctx.beginPath();
-    ctx.arc(sc.x, sc.y, r, 0, Math.PI * 1.4);
+    ctx.arc(sc.x, sc.y, r, 0, Math.PI * 1.45);
     ctx.stroke();
     ctx.restore();
     return;
@@ -880,38 +1653,57 @@ export function drawSeaCreature(ctx: CanvasRenderingContext2D, sc: SeaCreatureSt
   ctx.save();
   ctx.translate(sc.x, sc.y);
   const s = sc.emerge;
-  ctx.fillStyle = 'rgba(255,253,247,0.52)';
+  ctx.fillStyle = 'rgba(255,253,247,0.58)';
   ctx.beginPath();
-  ctx.ellipse(0, 10, 56 * s, 20 * s, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 12, 62 * s, 22 * s, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Friendly Plesiosaur neck & head curving gracefully out of water
+  // Gentle flippers peaking on sides
   ctx.strokeStyle = INK;
-  ctx.lineWidth = 3.2;
+  ctx.lineWidth = 3;
+  ctx.fillStyle = '#5B8BB3';
+  ctx.beginPath();
+  ctx.ellipse(-44 * s, 14, 18 * s, 8 * s, -0.35, 0, Math.PI * 2);
+  ctx.ellipse(40 * s, 16, 16 * s, 7 * s, 0.3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
   ctx.fillStyle = '#6D9DC5';
   const wave = Math.sin(sc.wavePhase * 1.4) * 8;
   ctx.beginPath();
-  ctx.ellipse(-28, 12, 24 * s, 14 * s, -0.1, 0, Math.PI * 2);
+  ctx.ellipse(-26, 12, 26 * s, 15 * s, -0.1, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
   ctx.beginPath();
   ctx.moveTo(4, 12);
-  ctx.quadraticCurveTo(18 + wave, -36 * s, 4, -68 * s);
-  ctx.lineTo(22, -68 * s);
+  ctx.quadraticCurveTo(18 + wave, -36 * s, 4, -70 * s);
+  ctx.lineTo(22, -70 * s);
   ctx.quadraticCurveTo(36 + wave, -36 * s, 26, 12);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
 
   ctx.beginPath();
-  ctx.ellipse(22 + wave * 0.4, -74 * s, 22 * s, 14 * s, -0.15, 0, Math.PI * 2);
+  ctx.ellipse(22 + wave * 0.4, -76 * s, 23 * s, 14.5 * s, -0.15, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
+  // Cheerful water spout arc!
+  if (sc.spoutTimer > 0) {
+    ctx.strokeStyle = 'rgba(220, 246, 255, 0.85)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(22 + wave * 0.4, -88 * s);
+    ctx.quadraticCurveTo(8, -124 * s, -12, -98 * s);
+    ctx.moveTo(22 + wave * 0.4, -88 * s);
+    ctx.quadraticCurveTo(36, -124 * s, 54, -98 * s);
+    ctx.stroke();
+  }
+
   ctx.fillStyle = INK;
   ctx.beginPath();
-  ctx.arc(28 + wave * 0.4, -77 * s, 3.2 * s, 0, Math.PI * 2);
+  ctx.arc(28 + wave * 0.4, -79 * s, 3.2 * s, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 }
@@ -925,7 +1717,6 @@ export function drawCloudWithRain(
   ctx.translate(c.x, c.y);
   ctx.scale(c.scale, c.scale);
 
-  // Falling gentle raindrops beneath cloud when active
   if (c.rainTimer > 0) {
     ctx.strokeStyle = 'rgba(130, 198, 224, 0.78)';
     ctx.lineWidth = 3;
@@ -951,7 +1742,6 @@ export function drawCloudWithRain(
     ctx.arc(32, 6, 24, 0, Math.PI * 2);
     ctx.roundRect(-42, -6, 84, 34, 16);
   };
-  // Draw seamless outer outline first, then solid puffy interior fill (no inner overlapping seams!)
   ctx.strokeStyle = 'rgba(60, 49, 43, 0.42)';
   ctx.lineWidth = 5.4;
   drawCloudSilhouette();
@@ -962,13 +1752,200 @@ export function drawCloudWithRain(
   ctx.restore();
 }
 
+export function drawWeatherZones(
+  ctx: CanvasRenderingContext2D,
+  zones: WeatherZone[],
+  time: number
+): void {
+  const fillSoftTint = (x: number, y: number, r: number, rgbaInner: string, rgbaOuter: string) => {
+    const g = ctx.createRadialGradient(x, y, r * 0.25, x, y, r);
+    g.addColorStop(0, rgbaInner);
+    g.addColorStop(1, rgbaOuter);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  };
+
+  for (const z of zones) {
+    // 1. Active localized weather particles / feathered radial tint inside the biome
+    if (z.intensity > 0.03) {
+      ctx.save();
+      ctx.globalAlpha = z.intensity;
+      if (z.id === 'swamp_rain') {
+        fillSoftTint(z.x, z.y, z.r, 'rgba(72, 118, 142, 0.2)', 'rgba(72, 118, 142, 0)');
+        ctx.strokeStyle = 'rgba(176, 224, 244, 0.72)';
+        ctx.lineWidth = 2.6;
+        ctx.lineCap = 'round';
+        for (let i = 0; i < 24; i++) {
+          const rx = z.x + Math.sin(i * 7.3) * (z.r * 0.8);
+          const base = z.y - z.r * 0.56;
+          const ry = base + ((time * 280 + i * 53) % (z.r * 1.15));
+          ctx.beginPath();
+          ctx.moveTo(rx, ry);
+          ctx.lineTo(rx - 8, ry + 18);
+          ctx.stroke();
+        }
+      } else if (z.id === 'rock_snow') {
+        fillSoftTint(z.x, z.y, z.r, 'rgba(210, 232, 248, 0.22)', 'rgba(210, 232, 248, 0)');
+        ctx.fillStyle = '#FFFDF7';
+        for (let i = 0; i < 22; i++) {
+          const sx = z.x + Math.sin(i * 5.7 + time * 0.9) * (z.r * 0.76);
+          const sy = z.y - z.r * 0.68 + ((time * 68 + i * 41) % (z.r * 1.32));
+          ctx.beginPath();
+          ctx.arc(sx, sy, 4 + (i % 3) * 1.6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (z.id === 'volcano_ash') {
+        fillSoftTint(z.x, z.y, z.r, 'rgba(232, 134, 84, 0.2)', 'rgba(232, 134, 84, 0)');
+        for (let i = 0; i < 18; i++) {
+          const ax = z.x + Math.cos(time * 0.8 + i * 1.3) * (z.r * 0.62);
+          const ay = z.y + Math.sin(time * 1.1 + i * 1.7) * (z.r * 0.52) - ((time * 32 + i * 23) % 45);
+          ctx.fillStyle = i % 2 === 0 ? '#F7B46E' : '#E87654';
+          ctx.beginPath();
+          ctx.arc(ax, ay, 3.6 + (i % 2), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (z.id === 'valley_breeze') {
+        ctx.strokeStyle = 'rgba(255, 250, 224, 0.58)';
+        ctx.lineWidth = 3.2;
+        ctx.lineCap = 'round';
+        for (let i = 0; i < 7; i++) {
+          const progress = ((time * 0.6 + i * 0.17) % 1);
+          const gx = z.x - z.r * 0.75 + progress * z.r * 1.35;
+          const gy = z.y - z.r * 0.45 + i * 54 + Math.sin(progress * Math.PI * 2) * 14;
+          ctx.beginPath();
+          ctx.moveTo(gx, gy);
+          ctx.quadraticCurveTo(gx + 34, gy - 12, gx + 68, gy);
+          ctx.stroke();
+        }
+      } else if (z.id === 'sea_squall') {
+        fillSoftTint(z.x, z.y, z.r, 'rgba(34, 58, 86, 0.28)', 'rgba(34, 58, 86, 0)');
+        ctx.strokeStyle = 'rgba(182, 220, 242, 0.72)';
+        ctx.lineWidth = 2.8;
+        for (let i = 0; i < 24; i++) {
+          const rx = z.x + Math.cos(i * 4.3) * (z.r * 0.85);
+          const ry = z.y - z.r * 0.6 + ((time * 320 + i * 47) % (z.r * 1.2));
+          ctx.beginPath();
+          ctx.moveTo(rx, ry);
+          ctx.lineTo(rx - 14, ry + 24);
+          ctx.stroke();
+        }
+        if (z.lightningFlash > 0.12) {
+          ctx.strokeStyle = `rgba(255, 242, 168, ${z.lightningFlash.toFixed(2)})`;
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.moveTo(z.triggerX, z.triggerY + 12);
+          ctx.lineTo(z.triggerX - 24, z.triggerY + 70);
+          ctx.lineTo(z.triggerX + 12, z.triggerY + 74);
+          ctx.lineTo(z.triggerX - 18, z.triggerY + 148);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+
+    // 2. Rainbow arching over the East Waterfall after/during Swamp Rain!
+    if (z.id === 'swamp_rain' && z.rainbowAlpha > 0.05) {
+      ctx.save();
+      ctx.globalAlpha = z.rainbowAlpha * 0.78;
+      const colors = ['#E87A88', '#F29D5B', '#F2D06B', '#80C495', '#6DB3DC', '#9B89C0'];
+      for (let i = 0; i < colors.length; i++) {
+        ctx.strokeStyle = colors[i];
+        ctx.lineWidth = 9;
+        ctx.beginPath();
+        ctx.arc(WATERFALL_SOURCE.x - 10, WATERFALL_SOURCE.y + 100, 175 - i * 9, Math.PI * 1.08, Math.PI * 1.92);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 3. Cute tactile sky cluster badge (clickable toggle for each region's weather!)
+    ctx.save();
+    const bob = Math.sin(z.pulsePhase) * 4;
+    ctx.translate(z.triggerX, z.triggerY + bob);
+    const badgeFill =
+      z.id === 'volcano_ash'
+        ? z.active
+          ? '#F6B48F'
+          : '#EFE2D6'
+        : z.id === 'valley_breeze'
+          ? z.active
+            ? '#FFE699'
+            : '#FFF5DA'
+          : z.id === 'rock_snow'
+            ? z.active
+              ? '#D4EEFF'
+              : '#F0F7FC'
+            : z.id === 'swamp_rain'
+              ? z.active
+                ? '#A9D6EC'
+                : '#E4EFF4'
+              : z.active
+                ? '#7F9AB8'
+                : '#CBD8E6';
+    const drawPuff = () => {
+      ctx.beginPath();
+      ctx.arc(-20, 4, 16, 0, Math.PI * 2);
+      ctx.moveTo(22, -6);
+      ctx.arc(0, -6, 22, 0, Math.PI * 2);
+      ctx.moveTo(36, 4);
+      ctx.arc(20, 4, 16, 0, Math.PI * 2);
+      ctx.roundRect(-28, -4, 56, 24, 12);
+    };
+    ctx.strokeStyle = z.active ? '#3C312B' : 'rgba(60,49,43,0.48)';
+    ctx.lineWidth = z.active ? 5.6 : 4.2;
+    drawPuff();
+    ctx.stroke();
+    ctx.fillStyle = badgeFill;
+    drawPuff();
+    ctx.fill();
+
+    // Small minimal icon symbol inside cloud
+    ctx.font = "800 18px 'Baloo 2', sans-serif";
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = INK;
+    const sym =
+      z.id === 'volcano_ash'
+        ? '♨'
+        : z.id === 'valley_breeze'
+          ? '〰'
+          : z.id === 'rock_snow'
+            ? '❄'
+            : z.id === 'swamp_rain'
+              ? '☂'
+              : '⚡';
+    ctx.fillText(sym, 0, 2);
+    ctx.restore();
+  }
+}
+
+export function drawAtmosphericGlow(
+  ctx: CanvasRenderingContext2D,
+  state: DinoIslandState,
+  time: number
+): void {
+  if (state.timeOfDay === 'morning') return;
+  const k = state.timeOfDay === 'night' ? 0.45 : 0.16;
+  ctx.save();
+  // Warm volcano crater night glow
+  const vg = ctx.createRadialGradient(state.volcano.x, state.volcano.y, 20, state.volcano.x, state.volcano.y, 280);
+  vg.addColorStop(0, `rgba(255, 138, 52, ${(k * (0.9 + Math.sin(time * 4) * 0.1)).toFixed(2)})`);
+  vg.addColorStop(1, 'rgba(255, 138, 52, 0)');
+  ctx.fillStyle = vg;
+  ctx.beginPath();
+  ctx.arc(state.volcano.x, state.volcano.y, 280, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
 export function drawDottedTracePath(ctx: CanvasRenderingContext2D, dino: DinoEntity, time: number): void {
   if (dino.path.length === 0) return;
   ctx.save();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
-  // Soft dark shadow under path
   ctx.strokeStyle = 'rgba(60, 49, 43, 0.25)';
   ctx.lineWidth = 10;
   ctx.setLineDash([2, 18]);
@@ -978,7 +1955,6 @@ export function drawDottedTracePath(ctx: CanvasRenderingContext2D, dino: DinoEnt
   for (const pt of dino.path) ctx.lineTo(pt.x, pt.y + 4);
   ctx.stroke();
 
-  // Warm cream/ochre Pok Pok dotted path
   ctx.strokeStyle = '#FFF5D6';
   ctx.lineWidth = 7;
   ctx.beginPath();
@@ -1012,11 +1988,11 @@ export function drawDinoCreature(
   const stepSwing = isWalking ? Math.sin(dino.walkPhase) * 8 : 0;
   const tailWag = Math.sin(time * (isWalking ? 6 : 2.5) + dino.id) * (isWalking ? 11 : 6);
   const blinking = Math.sin(dino.blinkPhase) > 0.96 || dino.state === 'sleeping';
+  const happyEyes = dino.state === 'happy' || dino.state === 'eating';
 
   ctx.save();
   ctx.translate(dino.x, dino.y);
 
-  // Flying Pteranodon renders shadow offset lower on the ground
   if (dino.species === 'ptero') {
     drawContactShadow(ctx, 22, 54, 42 * dino.scale, 18 * dino.scale, 0.18);
   } else {
@@ -1027,7 +2003,6 @@ export function drawDinoCreature(
   ctx.rotate(dino.angle + tarWobble);
   ctx.scale(dino.scale, dino.scale);
 
-  // Sleeping curled posture tint
   if (dino.state === 'sleeping') {
     ctx.scale(0.94, 1.04);
   }
@@ -1038,7 +2013,11 @@ export function drawDinoCreature(
   ctx.lineCap = 'round';
 
   const drawEye = (ex: number, ey: number, r = 3.6) => {
-    if (blinking) {
+    if (happyEyes) {
+      ctx.beginPath();
+      ctx.arc(ex, ey + 1, r * 0.9, Math.PI * 1.15, Math.PI * 1.85);
+      ctx.stroke();
+    } else if (blinking) {
       ctx.beginPath();
       ctx.moveTo(ex - r, ey);
       ctx.lineTo(ex + r, ey);
@@ -1052,18 +2031,29 @@ export function drawDinoCreature(
       ctx.beginPath();
       ctx.arc(ex + 0.8, ey, r * 0.68, 0, Math.PI * 2);
       ctx.fill();
+      ctx.fillStyle = '#FFFDF7';
+      ctx.beginPath();
+      ctx.arc(ex + 1.6, ey - 1.2, r * 0.25, 0, Math.PI * 2);
+      ctx.fill();
     }
   };
 
+  const drawCheeks = (cx: number, cyOffset: number) => {
+    if (!happyEyes) return;
+    ctx.fillStyle = 'rgba(232, 114, 130, 0.5)';
+    ctx.beginPath();
+    ctx.arc(cx, -cyOffset, 3.8, 0, Math.PI * 2);
+    ctx.arc(cx, cyOffset, 3.8, 0, Math.PI * 2);
+    ctx.fill();
+  };
+
   if (dino.species === 'trex') {
-    // Feet
     ctx.fillStyle = '#C45B43';
     ctx.beginPath();
     ctx.ellipse(2 + stepSwing, -18, 9, 6, 0, 0, Math.PI * 2);
     ctx.ellipse(2 - stepSwing, 18, 9, 6, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
-    // Tail
     ctx.fillStyle = '#DC7558';
     ctx.beginPath();
     ctx.moveTo(-14, -10);
@@ -1072,19 +2062,20 @@ export function drawDinoCreature(
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    // Body
     ctx.beginPath();
     ctx.ellipse(-2, 0, 26, 19, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
-    // Back stripes
+    ctx.fillStyle = 'rgba(255,220,188,0.28)';
+    ctx.beginPath();
+    ctx.ellipse(-2, -6, 16, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
     ctx.fillStyle = '#B35339';
     for (const sx of [-16, -4, 8]) {
       ctx.beginPath();
       ctx.ellipse(sx, 0, 4, 8, 0, 0, Math.PI * 2);
       ctx.fill();
     }
-    // Head
     ctx.fillStyle = '#DC7558';
     ctx.beginPath();
     ctx.roundRect(14, -14, 30, 28, 12);
@@ -1099,8 +2090,8 @@ export function drawDinoCreature(
     }
     drawEye(26, -7, 3.2);
     drawEye(26, 7, 3.2);
+    drawCheeks(32, 10);
   } else if (dino.species === 'brachio') {
-    // 4 sturdy legs
     ctx.fillStyle = '#629179';
     for (const [lx, ly, ph] of [[12, -16, 1], [-14, -16, -1], [12, 16, -1], [-14, 16, 1]]) {
       ctx.beginPath();
@@ -1108,7 +2099,6 @@ export function drawDinoCreature(
       ctx.fill();
       ctx.stroke();
     }
-    // Tail
     ctx.fillStyle = '#7CAE95';
     ctx.beginPath();
     ctx.moveTo(-18, -8);
@@ -1117,19 +2107,20 @@ export function drawDinoCreature(
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    // Large rounded body
     ctx.beginPath();
     ctx.ellipse(-4, 0, 28, 22, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
-    // Warm spots
+    ctx.fillStyle = 'rgba(220,248,230,0.28)';
+    ctx.beginPath();
+    ctx.ellipse(-4, -8, 16, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
     ctx.fillStyle = '#517E68';
     for (const [sx, sy] of [[-12, -6], [-2, 8], [8, -8]]) {
       ctx.beginPath();
       ctx.arc(sx, sy, 5, 0, Math.PI * 2);
       ctx.fill();
     }
-    // Long graceful neck reaching forward
     ctx.fillStyle = '#7CAE95';
     const neckSway = Math.sin(time * 2.2 + dino.id) * 4;
     ctx.beginPath();
@@ -1146,6 +2137,7 @@ export function drawDinoCreature(
     ctx.stroke();
     drawEye(58, neckSway - 4, 2.8);
     drawEye(58, neckSway + 4, 2.8);
+    drawCheeks(60, 7);
   } else if (dino.species === 'tricera') {
     ctx.fillStyle = '#CE982C';
     for (const [lx, ly, ph] of [[10, -16, 1], [-12, -16, -1], [10, 16, -1], [-12, 16, 1]]) {
@@ -1166,13 +2158,18 @@ export function drawDinoCreature(
     ctx.ellipse(-2, 0, 26, 20, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
-    // Iconic scalloped frill shield
     ctx.fillStyle = '#DC7558';
     ctx.beginPath();
     ctx.ellipse(18, 0, 14, 24, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
-    // Head + 3 ivory horns
+    // Dotted frill trim
+    ctx.fillStyle = '#FFF0B8';
+    for (const fy of [-16, -8, 8, 16]) {
+      ctx.beginPath();
+      ctx.arc(16, fy, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.fillStyle = '#F2C14E';
     ctx.beginPath();
     ctx.ellipse(29, 0, 14, 13, 0, 0, Math.PI * 2);
@@ -1194,8 +2191,8 @@ export function drawDinoCreature(
     }
     drawEye(30, -6, 2.7);
     drawEye(30, 6, 2.7);
+    drawCheeks(35, 9);
   } else if (dino.species === 'ankylo') {
-    // Tail club!
     ctx.fillStyle = '#9B89C0';
     ctx.beginPath();
     ctx.moveTo(-18, -6);
@@ -1210,8 +2207,6 @@ export function drawDinoCreature(
     ctx.ellipse(-49, tailWag * 0.8, 10, 8, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
-
-    // Armored shell body
     ctx.fillStyle = '#9B89C0';
     ctx.beginPath();
     ctx.ellipse(0, 0, 27, 23, 0, 0, Math.PI * 2);
@@ -1220,11 +2215,10 @@ export function drawDinoCreature(
     ctx.fillStyle = '#E8D9C5';
     for (const [sx, sy] of [[-12, -11], [2, -12], [-12, 11], [2, 12], [-4, 0], [10, 0]]) {
       ctx.beginPath();
-      ctx.arc(sx, sy, 4.2, 0, Math.PI * 2);
+      ctx.arc(sx, sy, 4.4, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     }
-    // Cute blunt head
     ctx.fillStyle = '#9B89C0';
     ctx.beginPath();
     ctx.ellipse(27, 0, 11, 10, 0, 0, Math.PI * 2);
@@ -1232,8 +2226,8 @@ export function drawDinoCreature(
     ctx.stroke();
     drawEye(31, -4.5, 2.6);
     drawEye(31, 4.5, 2.6);
+    drawCheeks(33, 7);
   } else if (dino.species === 'spino') {
-    // Swimming ripple tail
     ctx.fillStyle = '#6798C1';
     ctx.beginPath();
     ctx.moveTo(-16, -9);
@@ -1246,7 +2240,6 @@ export function drawDinoCreature(
     ctx.ellipse(0, 0, 29, 18, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
-    // Iconic terracotta/gold dorsal sail running down the spine!
     ctx.fillStyle = '#DC7558';
     ctx.beginPath();
     ctx.roundRect(-20, -6, 36, 12, 6);
@@ -1255,10 +2248,9 @@ export function drawDinoCreature(
     ctx.fillStyle = '#F2C14E';
     for (let sx = -13; sx <= 10; sx += 11) {
       ctx.beginPath();
-      ctx.arc(sx, 0, 3.6, 0, Math.PI * 2);
+      ctx.arc(sx, 0, 3.8, 0, Math.PI * 2);
       ctx.fill();
     }
-    // Long snout head
     ctx.fillStyle = '#6798C1';
     ctx.beginPath();
     ctx.roundRect(18, -10, 32, 20, 9);
@@ -1266,8 +2258,8 @@ export function drawDinoCreature(
     ctx.stroke();
     drawEye(29, -5.2, 2.7);
     drawEye(29, 5.2, 2.7);
+    drawCheeks(34, 8);
   } else {
-    // Soaring Pteranodon wings flapping gracefully
     const flap = Math.sin(time * 9.5 + dino.id) * 14;
     ctx.fillStyle = '#D97278';
     ctx.beginPath();
@@ -1284,8 +2276,18 @@ export function drawDinoCreature(
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+    // Delicate wing ribs
+    ctx.strokeStyle = 'rgba(255,232,190,0.45)';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(0, -10);
+    ctx.lineTo(-2, -46 + flap);
+    ctx.moveTo(0, 10);
+    ctx.lineTo(-2, 46 - flap);
+    ctx.stroke();
 
-    // Body, crest & golden beak
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.8;
     ctx.fillStyle = '#C95A62';
     ctx.beginPath();
     ctx.ellipse(0, 0, 17, 11, 0, 0, Math.PI * 2);
@@ -1299,7 +2301,6 @@ export function drawDinoCreature(
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    // Rear head crest
     ctx.fillStyle = '#D97278';
     ctx.beginPath();
     ctx.moveTo(10, -4);
@@ -1314,7 +2315,6 @@ export function drawDinoCreature(
 
   ctx.restore();
 
-  // Floating gentle Zzz when sleeping at night
   if (dino.state === 'sleeping') {
     ctx.save();
     ctx.font = "800 18px 'Baloo 2', sans-serif";

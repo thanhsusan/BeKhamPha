@@ -47,9 +47,11 @@ async function bootstrap(): Promise<void> {
 
   const blocksScene = new WoodenBlocksScene();
   const tangramScene = new WoodenTangramScene();
+  const dinoIslandScene = new DinoIslandScene();
   const params = new URLSearchParams(window.location.search);
   const startScene = params.get('scene');
   const startSub = params.get('sub');
+  const startCam = params.get('cam');
   if (startSub) {
     if (startScene === 'tangram') {
       tangramScene.setInitialSubMode(startSub);
@@ -57,10 +59,13 @@ async function bootstrap(): Promise<void> {
       blocksScene.setInitialSubMode(startSub);
     }
   }
+  if (startCam && startScene === 'dinoisland') {
+    dinoIslandScene.setInitialCameraPreset(startCam);
+  }
 
   app.registerScene(new PlayroomShelfScene());
   app.registerScene(new MarbleMachineScene());
-  app.registerScene(new DinoIslandScene());
+  app.registerScene(dinoIslandScene);
   app.registerScene(new BusyBoardScene());
   app.registerScene(new MusicalBlobsScene());
   app.registerScene(tangramScene);
