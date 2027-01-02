@@ -1,16 +1,16 @@
 {
-    "appVersionCode":  21,
-    "appVersionName":  "5.5.0",
+    "appVersionCode":  22,
+    "appVersionName":  "5.6.0",
     "minAppVersionCode":  15,
-    "webPatchVersion":  21,
+    "webPatchVersion":  22,
     "webPatchUrl":  "https://raw.githubusercontent.com/thanhsusan/BeKhamPha/main/remote/BeKhamPha-Web.html",
-    "webPatchSha256":  "865441fe1af9caf05354a15577b60dac7d57097599291305717f87755fc58dc6",
-    "webPatchNotes":  "Bản cập nhật v5.5.0: Nâng cấp lớn Đảo Khủng Long — thêm 5 vật thể đất liền (suối nước nóng geyser, hoa khổng lồ \u0026 bướm, khúc gỗ rỗng ú òa, cột đá chuông cổ, đống lửa trại), 8 sinh vật/vật thể biển (san hô, vỏ sò ngọc trai, rùa biển, sứa phát quang, cua cát, sao biển, xoáy nước, gỗ trôi), 5 cụm thời tiết riêng từng khu vực (tro núi lửa, gió thung lũng, tuyết đỉnh đá, mưa \u0026 cầu vồng đầm lầy, giông biển), tương tác chéo giữa các vật thể, đồ họa màu nước 2.5D \u0026 6 câu thuyết minh miền Nam mới.",
-    "apkUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/download/v5.5.0/BeKhamPha-v5.5.0.apk",
-    "apkSha256":  "12b5a1d01871158e05f6f471c9b01970bcb1565f57858206704c3843aa48253c",
-    "apkNotes":  "Bản cập nhật v5.5.0: Nâng cấp lớn Đảo Khủng Long — thêm 5 vật thể đất liền (suối nước nóng geyser, hoa khổng lồ \u0026 bướm, khúc gỗ rỗng ú òa, cột đá chuông cổ, đống lửa trại), 8 sinh vật/vật thể biển (san hô, vỏ sò ngọc trai, rùa biển, sứa phát quang, cua cát, sao biển, xoáy nước, gỗ trôi), 5 cụm thời tiết riêng từng khu vực (tro núi lửa, gió thung lũng, tuyết đỉnh đá, mưa \u0026 cầu vồng đầm lầy, giông biển), tương tác chéo giữa các vật thể, đồ họa màu nước 2.5D \u0026 6 câu thuyết minh miền Nam mới.",
-    "latestTag":  "v5.5.0",
-    "releasePageUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/tag/v5.5.0",
+    "webPatchSha256":  "147803f70bd35fab8b99086736b0cf7ab72dc881dea1b6f3fa1af0287e8e9984",
+    "webPatchNotes":  "Đảo Khủng Long v5.6.0: mở rộng thành cụm 3 đảo nối nhau (thêm Đảo Nam Pha Lê, 2 cầu đá bước \u0026 cụm thời tiết Mưa hoa đảo Nam), bổ sung sinh vật mới (Khủng Long Kiếm Lưng, Mào Nhạc, Biển Xanh, cá đuối manta, chuồn chuồn, cụm pha lê phát sáng), và nâng cấp núi lửa phun trào 6 kiểu vui nhộn kèm âm thanh \u0026 12 câu thuyết minh giọng miền Nam mới (141/141 clip).",
+    "apkUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/download/v5.6.0/BeKhamPha-v5.6.0.apk",
+    "apkSha256":  "e543ceebcc96e05cec7a090e233c04bb2e958300d3dec0cfc5137e5639d20de5",
+    "apkNotes":  "Đảo Khủng Long v5.6.0: mở rộng thành cụm 3 đảo nối nhau (thêm Đảo Nam Pha Lê, 2 cầu đá bước \u0026 cụm thời tiết Mưa hoa đảo Nam), bổ sung sinh vật mới (Khủng Long Kiếm Lưng, Mào Nhạc, Biển Xanh, cá đuối manta, chuồn chuồn, cụm pha lê phát sáng), và nâng cấp núi lửa phun trào 6 kiểu vui nhộn kèm âm thanh \u0026 12 câu thuyết minh giọng miền Nam mới (141/141 clip).",
+    "latestTag":  "v5.6.0",
+    "releasePageUrl":  "https://github.com/thanhsusan/BeKhamPha/releases/tag/v5.6.0",
     "forceMajorUpdate":  false,
-    "updatedAt":  "2027-01-01T02:52:34Z"
+    "updatedAt":  "2027-01-02T13:04:52Z"
 }

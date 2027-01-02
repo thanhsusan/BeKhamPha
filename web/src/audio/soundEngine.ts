@@ -1218,7 +1218,17 @@ class SoundEngine {
   }
 
   playDinoSpeciesCall(
-    species: 'trex' | 'brachio' | 'tricera' | 'ankylo' | 'spino' | 'ptero' | 'baby'
+    species:
+      | 'trex'
+      | 'brachio'
+      | 'tricera'
+      | 'ankylo'
+      | 'spino'
+      | 'ptero'
+      | 'stego'
+      | 'parasaur'
+      | 'plesio'
+      | 'baby'
   ): void {
     if (!this.allowSfx(`dinoCall_${species}`, 260)) return;
     const bus = this.ensureSfxBus();
@@ -1376,6 +1386,57 @@ class SoundEngine {
       g.connect(out);
       osc.start(now);
       osc.stop(now + 0.36);
+      return;
+    }
+
+    if (species === 'stego') {
+      // Gentle woody thump + sparkling plate chime
+      this.scheduleWoodClack(ctx, out, now, 0.56, 0.72);
+      this.scheduleMarimba(ctx, out, now + 0.06, 2, 0.2, 1.15);
+      this.scheduleMarimba(ctx, out, now + 0.16, 4, 0.18, 1.25);
+      return;
+    }
+
+    if (species === 'parasaur') {
+      // Playful curved-crest double honk-flute melody!
+      for (const [delay, f0, f1] of [[0, 310, 440], [0.16, 440, 520]] as const) {
+        const osc = ctx.createOscillator();
+        const lp = ctx.createBiquadFilter();
+        const g = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(f0, now + delay);
+        osc.frequency.exponentialRampToValueAtTime(f1, now + delay + 0.13);
+        lp.type = 'lowpass';
+        lp.frequency.value = 1200;
+        g.gain.setValueAtTime(0.001, now + delay);
+        g.gain.linearRampToValueAtTime(0.2, now + delay + 0.03);
+        g.gain.exponentialRampToValueAtTime(0.001, now + delay + 0.16);
+        osc.connect(lp);
+        lp.connect(g);
+        g.connect(out);
+        osc.start(now + delay);
+        osc.stop(now + delay + 0.18);
+      }
+      return;
+    }
+
+    if (species === 'plesio') {
+      // Soft melodic underwater song + water bubbles
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(280, now);
+      osc.frequency.exponentialRampToValueAtTime(420, now + 0.22);
+      osc.frequency.exponentialRampToValueAtTime(260, now + 0.56);
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.18, now + 0.07);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.58);
+      osc.connect(g);
+      g.connect(out);
+      osc.start(now);
+      osc.stop(now + 0.6);
+      this.scheduleBubble(ctx, out, now + 0.14);
+      this.scheduleBubble(ctx, out, now + 0.3);
       return;
     }
 
@@ -1785,6 +1846,212 @@ class SoundEngine {
       bp.connect(g);
       return g;
     });
+  }
+
+  playVolcanoFun(
+    style:
+      | 'lava_fountain'
+      | 'bubble_party'
+      | 'confetti_fireworks'
+      | 'fruit_rain'
+      | 'music_notes'
+      | 'snow_crystals'
+  ): void {
+    if (!this.allowSfx(`volcanoFun_${style}`, 220)) return;
+    const bus = this.ensureSfxBus();
+    if (!bus) return;
+    const { ctx, out } = bus;
+    const now = ctx.currentTime;
+
+    if (style === 'lava_fountain') {
+      // Bubbly cartoon rise + warm bouncy bass pop + marimba boing!
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(95, now);
+      osc.frequency.exponentialRampToValueAtTime(340, now + 0.16);
+      osc.frequency.exponentialRampToValueAtTime(110, now + 0.34);
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.28, now + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+      osc.connect(g);
+      g.connect(out);
+      osc.start(now);
+      osc.stop(now + 0.4);
+      this.scheduleBubble(ctx, out, now + 0.06);
+      this.scheduleBubble(ctx, out, now + 0.14);
+      this.scheduleMarimba(ctx, out, now + 0.2, 4, 0.22, 1.3);
+      this.playVolcanoRumble();
+      return;
+    }
+
+    if (style === 'bubble_party') {
+      // Rapid ascending soap-bubble pop cascade + sparkle chime
+      const pops = [0, 0.07, 0.14, 0.21, 0.28, 0.35];
+      pops.forEach((delay, idx) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        const base = 320 + idx * 95;
+        osc.frequency.setValueAtTime(base, now + delay);
+        osc.frequency.exponentialRampToValueAtTime(base * 2.1, now + delay + 0.06);
+        g.gain.setValueAtTime(0.001, now + delay);
+        g.gain.linearRampToValueAtTime(0.18, now + delay + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.001, now + delay + 0.08);
+        osc.connect(g);
+        g.connect(out);
+        osc.start(now + delay);
+        osc.stop(now + delay + 0.09);
+      });
+      this.scheduleMarimba(ctx, out, now + 0.42, 7, 0.2, 1.8);
+      return;
+    }
+
+    if (style === 'confetti_fireworks') {
+      // Rising slide-whistle rocket + soft pop + twinkling fireworks + party toot!
+      const rocket = ctx.createOscillator();
+      const rg = ctx.createGain();
+      rocket.type = 'sine';
+      rocket.frequency.setValueAtTime(340, now);
+      rocket.frequency.exponentialRampToValueAtTime(1480, now + 0.22);
+      rg.gain.setValueAtTime(0.001, now);
+      rg.gain.linearRampToValueAtTime(0.14, now + 0.03);
+      rg.gain.exponentialRampToValueAtTime(0.001, now + 0.23);
+      rocket.connect(rg);
+      rg.connect(out);
+      rocket.start(now);
+      rocket.stop(now + 0.25);
+
+      this.playNoiseBurst(ctx, out, now + 0.22, 0.14, (src) => {
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.value = 1200;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.001, now + 0.22);
+        g.gain.linearRampToValueAtTime(0.2, now + 0.24);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+        src.connect(bp);
+        bp.connect(g);
+        return g;
+      });
+      [0.25, 0.32, 0.39, 0.46].forEach((d, idx) => {
+        this.scheduleMarimba(ctx, out, now + d, idx * 2 + 2, 0.18, 1.75);
+      });
+      return;
+    }
+
+    if (style === 'fruit_rain') {
+      // Goofy spring boing + cascading wooden xylophone fruit plops!
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(180, now);
+      osc.frequency.exponentialRampToValueAtTime(560, now + 0.12);
+      osc.frequency.exponentialRampToValueAtTime(310, now + 0.24);
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.24, now + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.27);
+      osc.connect(g);
+      g.connect(out);
+      osc.start(now);
+      osc.stop(now + 0.29);
+      [0.14, 0.22, 0.3, 0.38, 0.46].forEach((d, i) => {
+        this.scheduleWoodClack(ctx, out, now + d, 0.52, 1.0 + i * 0.22);
+      });
+      return;
+    }
+
+    if (style === 'music_notes') {
+      // Silly joyful volcano fanfare melody (bouncy bass + cheerful major pentatonic)
+      const notes = [0, 2, 4, 5, 7];
+      notes.forEach((n, i) => {
+        this.scheduleMarimba(ctx, out, now + i * 0.085, n, 0.22, 1.4);
+      });
+      this.scheduleWoodClack(ctx, out, now, 0.5, 0.72);
+      this.scheduleWoodClack(ctx, out, now + 0.17, 0.5, 0.85);
+      this.scheduleMarimba(ctx, out, now + 0.44, 7, 0.2, 2.0);
+      return;
+    }
+
+    // 'snow_crystals': comical inhale glissando + playful soft "hắt xì!" + icy crystal bells
+    const inhale = ctx.createOscillator();
+    const ig = ctx.createGain();
+    inhale.type = 'sine';
+    inhale.frequency.setValueAtTime(260, now);
+    inhale.frequency.exponentialRampToValueAtTime(880, now + 0.24);
+    ig.gain.setValueAtTime(0.001, now);
+    ig.gain.linearRampToValueAtTime(0.14, now + 0.16);
+    ig.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+    inhale.connect(ig);
+    ig.connect(out);
+    inhale.start(now);
+    inhale.stop(now + 0.26);
+
+    this.playNoiseBurst(ctx, out, now + 0.27, 0.18, (src) => {
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 1400;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.001, now + 0.27);
+      g.gain.linearRampToValueAtTime(0.19, now + 0.29);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+      src.connect(hp);
+      hp.connect(g);
+      return g;
+    });
+    this.scheduleMarimba(ctx, out, now + 0.36, 5, 0.17, 2.0);
+    this.scheduleMarimba(ctx, out, now + 0.45, 7, 0.18, 2.2);
+  }
+
+  playCrystalHarp(index = 0): void {
+    if (!this.allowSfx(`crystalHarp_${index}`, 95)) return;
+    const bus = this.ensureSfxBus();
+    if (!bus) return;
+    const { ctx, out } = bus;
+    const now = ctx.currentTime;
+    const freq = PENTATONIC[((index % PENTATONIC.length) + PENTATONIC.length) % PENTATONIC.length] * 1.5;
+    const osc = ctx.createOscillator();
+    const shimmer = ctx.createOscillator();
+    const g = ctx.createGain();
+    const sg = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, now);
+    shimmer.type = 'triangle';
+    shimmer.frequency.setValueAtTime(freq * 2, now);
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.2, now + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
+    sg.gain.setValueAtTime(0.065, now);
+    sg.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+    osc.connect(g);
+    shimmer.connect(sg);
+    sg.connect(g);
+    g.connect(out);
+    osc.start(now);
+    shimmer.start(now);
+    osc.stop(now + 0.76);
+    shimmer.stop(now + 0.42);
+  }
+
+  playDragonflyZip(): void {
+    if (!this.allowSfx('dragonflyZip', 160)) return;
+    const bus = this.ensureSfxBus();
+    if (!bus) return;
+    const { ctx, out } = bus;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(920, now);
+    osc.frequency.exponentialRampToValueAtTime(1680, now + 0.09);
+    osc.frequency.exponentialRampToValueAtTime(1040, now + 0.2);
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.11, now + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+    osc.connect(g);
+    g.connect(out);
+    osc.start(now);
+    osc.stop(now + 0.24);
   }
 }
 

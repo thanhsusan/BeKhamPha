@@ -122,6 +122,55 @@ const CORE_PROMPTS: VoiceClipSpec[] = [
     id: 'dino_snow',
     text: 'Lạnh mát quá! Trên đỉnh núi đá có bông tuyết trắng rơi kìa con!',
   },
+  // 3-Island Expansion + New Creatures + 6 Volcano Eruption Styles
+  {
+    id: 'dino_stego',
+    text: 'Bạn Khủng Long Kiếm Lưng có hàng vảy đẹp quá nè!',
+  },
+  {
+    id: 'dino_parasaur',
+    text: 'Bạn Khủng Long Mào Nhạc kêu píp píp vui ghê chưa!',
+  },
+  {
+    id: 'dino_plesio',
+    text: 'Bạn Khủng Long Biển Xanh bơi lội uyển chuyển quá kìa!',
+  },
+  {
+    id: 'dino_crystal',
+    text: 'Leng keng! Cụm pha lê phát sáng ngân nga nghe thật hay!',
+  },
+  {
+    id: 'dino_manta',
+    text: 'Bạn cá đuối manta lượn sóng ngoài biển sâu thật là êm!',
+  },
+  {
+    id: 'dino_blossom',
+    text: 'Ôi, mưa cánh hoa hồng bay khắp Đảo Pha Lê đẹp quá con ơi!',
+  },
+  {
+    id: 'dino_volcano_lava',
+    text: 'Ù ù bùm! Núi lửa phun dung nham ấm rồi nè!',
+  },
+  {
+    id: 'dino_volcano_bubbles',
+    text: 'Bụp bụp bụp! Ôi, núi lửa phun toàn bong bóng xà phòng dễ thương quá!',
+  },
+  {
+    id: 'dino_volcano_fireworks',
+    text: 'Đoàng! Pháo hoa giấy rực rỡ nổ trên núi lửa vui quá trời!',
+  },
+  {
+    id: 'dino_volcano_fruit',
+    text: 'Rào rào! Mưa trái cây ngọt rơi từ núi lửa cho các bạn khủng long ăn nè!',
+  },
+  {
+    id: 'dino_volcano_music',
+    text: 'Tùng tùng tùng! Núi lửa đang hát vang nốt nhạc vui nhộn kìa!',
+  },
+  {
+    id: 'dino_volcano_sneeze',
+    text: 'Hắt xì! Núi lửa hắt hơi ra toàn bông tuyết lấp lánh rồi nè!',
+  },
   {
     id: 'pok_family_box',
     text: 'Hộp thư yêu thương! Mình mở thẻ vui chơi cùng Ba Má nha con!',

@@ -58,17 +58,22 @@ import {
 } from '../toys/woodenBlocksLogic';
 import {
   CAVE_PAIR,
+  CRYSTAL_POOL_CENTER,
   MAX_ZOOM,
   MIN_ZOOM,
   SEA_BAY_CENTER,
+  SOUTH_ISLAND_CENTER,
   SWAMP_CENTER,
   TAR_PIT_CENTER,
   VOLCANO_CENTER,
+  VOLCANO_ERUPTION_STYLES,
   activateCloudRain,
   appendTracePoint,
   canDinoTraverse,
   createDinoIslandState,
   cycleIslandTimeOfDay,
+  getBridge2Point,
+  getBridge3Point,
   getTerrainAt,
   getWeatherAt,
   panCamera,
@@ -80,12 +85,15 @@ import {
   tapBeachCrab,
   tapCampfire,
   tapCoralReef,
+  tapCrystalCluster,
+  tapDragonfly,
   tapEggNest,
   tapFossilRock,
   tapGeyser,
   tapGiantBloom,
   tapHollowLog,
   tapJellyfish,
+  tapMantaRay,
   tapMushroom,
   tapPearlClam,
   tapSeaTurtle,
@@ -356,26 +364,39 @@ describe('Pok Pok Montessori Toys (v5.0.0)', () => {
   });
 });
 
-describe('Dino Island Open World (v5.4.0)', () => {
-  it('classifies dual-island biomes and provides a continuous walkable sandbar bridge', () => {
+describe('Dino Island Open World (v5.6.0 - 3 Islands & 6 Volcano Styles)', () => {
+  it('classifies 3-island biomes and provides 3 continuous walkable sandbar bridges', () => {
     expect(getTerrainAt(VOLCANO_CENTER.x, VOLCANO_CENTER.y)).toBe('volcano');
     expect(getTerrainAt(TAR_PIT_CENTER.x, TAR_PIT_CENTER.y)).toBe('tar');
     expect(getTerrainAt(SWAMP_CENTER.x, SWAMP_CENTER.y)).toBe('swamp');
+    expect(getTerrainAt(CRYSTAL_POOL_CENTER.x, CRYSTAL_POOL_CENTER.y)).toBe('crystal');
+    expect(getTerrainAt(SOUTH_ISLAND_CENTER.x, SOUTH_ISLAND_CENTER.y - 210)).toBe('grass');
     expect(getTerrainAt(120, 120)).toBe('ocean');
 
-    // Every sample along the bridge x=1500..1880 MUST be walkable by land dinosaurs
+    // Bridge 1 (West <-> East)
     for (let x = 1500; x <= 1880; x += 20) {
       const y = 995 + Math.sin(x * 0.009) * 18;
       expect(canDinoTraverse('land', getTerrainAt(x, y))).toBe(true);
     }
+    // Bridge 2 (West <-> South)
+    for (let i = 0; i <= 20; i++) {
+      const pt = getBridge2Point(i / 20);
+      expect(canDinoTraverse('land', getTerrainAt(pt.x, pt.y))).toBe(true);
+    }
+    // Bridge 3 (East <-> South)
+    for (let i = 0; i <= 24; i++) {
+      const pt = getBridge3Point(i / 24);
+      expect(canDinoTraverse('land', getTerrainAt(pt.x, pt.y))).toBe(true);
+    }
     expect(canDinoTraverse('land', 'ocean')).toBe(false);
+    expect(canDinoTraverse('land', 'crystal')).toBe(true);
     expect(canDinoTraverse('amphibious', 'ocean')).toBe(true);
     expect(canDinoTraverse('air', 'ocean')).toBe(true);
   });
 
   it('traces paths for dinosaurs, hatches baby dinos, erupts volcano, and teleports through caves', () => {
     const st = createDinoIslandState();
-    expect(st.dinos.length).toBe(6);
+    expect(st.dinos.length).toBe(9);
 
     // Trace path for T-Rex across the valley
     const trex = st.dinos.find((d) => d.species === 'trex')!;
@@ -392,12 +413,12 @@ describe('Dino Island Open World (v5.4.0)', () => {
     const hatched = tapEggNest(st, nest.id, 0).hatchedDino;
     expect(hatched).not.toBeNull();
     expect(hatched!.isBaby).toBe(true);
-    expect(st.dinos.length).toBe(7);
+    expect(st.dinos.length).toBe(10);
 
     // Volcano erupts via direct trigger AND via boulder roll into crater
     expect(triggerVolcanoEruption(st)).toBe(true);
     expect(st.volcano.lavaRocks.length).toBeGreaterThan(0);
-    st.volcano.eruptTimer = 0;
+    st.volcano.tapCooldown = 0;
     const boulder = st.boulders[0];
     boulder.x = VOLCANO_CENTER.x + 40;
     boulder.y = VOLCANO_CENTER.y + 10;
@@ -470,22 +491,25 @@ describe('Dino Island Open World (v5.4.0)', () => {
     expect(cycleIslandTimeOfDay(st)).toBe('morning');
   });
 
-  it('supports new land objects, cross-interactions, ocean life & 5 regional weather zones', () => {
+  it('supports new land objects, cross-interactions, ocean life & 6 regional weather zones', () => {
     const st = createDinoIslandState();
-    expect(st.geysers.length).toBe(3);
-    expect(st.giantBlooms.length).toBe(5);
-    expect(st.hollowLogs.length).toBe(2);
-    expect(st.stoneTotems.length).toBe(2);
-    expect(st.campfires.length).toBe(2);
-    expect(st.coralReefs.length).toBe(6);
-    expect(st.pearlClams.length).toBe(4);
-    expect(st.seaTurtles.length).toBe(3);
-    expect(st.jellyfishes.length).toBe(5);
-    expect(st.beachCrabs.length).toBe(5);
-    expect(st.starfishes.length).toBe(6);
-    expect(st.whirlpools.length).toBe(2);
-    expect(st.driftwoods.length).toBe(3);
-    expect(st.weatherZones.length).toBe(5);
+    expect(st.geysers.length).toBe(4);
+    expect(st.giantBlooms.length).toBe(7);
+    expect(st.hollowLogs.length).toBe(3);
+    expect(st.stoneTotems.length).toBe(3);
+    expect(st.campfires.length).toBe(3);
+    expect(st.crystalClusters.length).toBe(4);
+    expect(st.coralReefs.length).toBe(8);
+    expect(st.pearlClams.length).toBe(6);
+    expect(st.seaTurtles.length).toBe(4);
+    expect(st.jellyfishes.length).toBe(7);
+    expect(st.beachCrabs.length).toBe(7);
+    expect(st.starfishes.length).toBe(8);
+    expect(st.whirlpools.length).toBe(3);
+    expect(st.driftwoods.length).toBe(4);
+    expect(st.mantaRays.length).toBe(3);
+    expect(st.dragonflies.length).toBe(5);
+    expect(st.weatherZones.length).toBe(6);
 
     // Palm tree drops coconut
     const palm = st.trees.find((t) => t.kind === 'palm')!;
@@ -554,8 +578,18 @@ describe('Dino Island Open World (v5.4.0)', () => {
     expect(toggleWeatherZone(st, 'rock_snow')).toBe(true);
     expect(toggleWeatherZone(st, 'volcano_ash')).toBe(true);
     expect(toggleWeatherZone(st, 'valley_breeze')).toBe(true);
+    expect(toggleWeatherZone(st, 'south_blossom')).toBe(true);
+    expect(getWeatherAt(st, SOUTH_ISLAND_CENTER.x, SOUTH_ISLAND_CENTER.y)?.id).toBe('south_blossom');
 
-    // Every coral reef & pearl clam MUST sit in ocean/shallow water, never on grass!
+    // New creatures & crystal harp interactions
+    expect(st.dinos.some((d) => d.species === 'stego')).toBe(true);
+    expect(st.dinos.some((d) => d.species === 'parasaur')).toBe(true);
+    expect(st.dinos.some((d) => d.species === 'plesio')).toBe(true);
+    expect(tapCrystalCluster(st, st.crystalClusters[0].id)).not.toBeNull();
+    expect(tapMantaRay(st, st.mantaRays[0].id)).toBe(true);
+    expect(tapDragonfly(st, st.dragonflies[0].id)).toBe(true);
+
+    // Every coral reef, pearl clam, sea turtle & manta ray MUST sit in ocean/shallow/sand, never on grass!
     for (const cr of st.coralReefs) {
       const t = getTerrainAt(cr.x, cr.y);
       expect(t === 'ocean' || t === 'shallow').toBe(true);
@@ -564,5 +598,38 @@ describe('Dino Island Open World (v5.4.0)', () => {
       const t = getTerrainAt(cl.x, cl.y);
       expect(t === 'ocean' || t === 'shallow' || t === 'sand').toBe(true);
     }
+    for (const mr of st.mantaRays) {
+      const t = getTerrainAt(mr.x, mr.y);
+      expect(t === 'ocean' || t === 'shallow').toBe(true);
+    }
+    for (const tu of st.seaTurtles) {
+      const t = getTerrainAt(tu.centerX, tu.centerY);
+      expect(t === 'ocean' || t === 'shallow').toBe(true);
+    }
+  });
+
+  it('cycles volcano through all 6 distinct eruption styles and enforces tapCooldown', () => {
+    const st = createDinoIslandState();
+    const seen: string[] = [];
+    for (let i = 0; i < 6; i++) {
+      const beforeFoods = st.foods.length;
+      expect(triggerVolcanoEruption(st)).toBe(true);
+      const style = st.volcano.eruptionStyle;
+      seen.push(style);
+      // Immediate repeat tap without cooldown expiry must be rejected
+      expect(triggerVolcanoEruption(st)).toBe(false);
+      if (style === 'lava_fountain') {
+        expect(st.volcano.lavaRocks.length).toBeGreaterThanOrEqual(9);
+      } else if (style === 'fruit_rain') {
+        expect(st.foods.length).toBeGreaterThan(beforeFoods);
+      } else {
+        expect(st.volcano.burstParticles.length).toBeGreaterThan(0);
+      }
+      st.volcano.tapCooldown = 0;
+    }
+    expect(seen).toEqual([...VOLCANO_ERUPTION_STYLES]);
+    // Wraps cleanly back to style 0
+    expect(triggerVolcanoEruption(st)).toBe(true);
+    expect(st.volcano.eruptionStyle).toBe(VOLCANO_ERUPTION_STYLES[0]);
   });
 });

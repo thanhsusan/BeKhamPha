@@ -3,12 +3,15 @@ import {
   BoulderEntity,
   ButterflyCritter,
   CAVE_PAIR,
+  CRYSTAL_POOL_CENTER,
   CampfireProp,
   CentipedeCritter,
   CloudEntity,
   CoralReef,
+  CrystalCluster,
   DinoEntity,
   DinoIslandState,
+  DragonflyCritter,
   DriftwoodProp,
   EggNest,
   FishCritter,
@@ -17,6 +20,7 @@ import {
   GiantBloom,
   HollowLogProp,
   JellyfishCritter,
+  MantaRay,
   MushroomProp,
   PearlClam,
   SWAMP_CENTER,
@@ -35,6 +39,8 @@ import {
   WORLD_W,
   WeatherZone,
   WhirlpoolProp,
+  getBridge2Point,
+  getBridge3Point,
   getTerrainAt,
   sampleIslandElevation,
 } from '../toys/dinoIslandLogic';
@@ -57,6 +63,7 @@ const TERRAIN_PALETTES: Record<
     tar: Rgb;
     rock: Rgb;
     swamp: Rgb;
+    crystal: Rgb;
   }
 > = {
   morning: {
@@ -71,6 +78,7 @@ const TERRAIN_PALETTES: Record<
     tar: [50, 46, 50],
     rock: [188, 173, 148],
     swamp: [92, 150, 136],
+    crystal: [124, 212, 214],
   },
   sunset: {
     oceanDeep: [54, 78, 112],
@@ -84,6 +92,7 @@ const TERRAIN_PALETTES: Record<
     tar: [46, 40, 46],
     rock: [178, 148, 124],
     swamp: [94, 128, 114],
+    crystal: [142, 184, 192],
   },
   night: {
     oceanDeep: [24, 40, 64],
@@ -97,6 +106,7 @@ const TERRAIN_PALETTES: Record<
     tar: [24, 23, 28],
     rock: [104, 98, 94],
     swamp: [48, 80, 78],
+    crystal: [62, 128, 146],
   },
 };
 
@@ -167,7 +177,16 @@ export function bakeIslandTerrainCanvas(timeOfDay: RoomMood): HTMLCanvasElement 
         if (sh > 0) col = [col[0] * (1 - sh), col[1] * (1 - sh), col[2] * (1 - sh)];
       }
 
-      // Blend biome overlays smoothly (swamp, tar pit, volcano cone, rocky ridges)
+      // Blend biome overlays smoothly (crystal pool, swamp, tar pit, volcano cone, rocky ridges)
+      const cdx = (wx - CRYSTAL_POOL_CENTER.x) / CRYSTAL_POOL_CENTER.rx;
+      const cdy = (wy - CRYSTAL_POOL_CENTER.y) / CRYSTAL_POOL_CENTER.ry;
+      const crD = Math.sqrt(cdx * cdx + cdy * cdy) - Math.sin(wy * 0.032 + wx * 0.018) * 0.05;
+      if (crD < 1.18) {
+        const cRim = 1 - smoothstep(0.84, 1.16, crD);
+        const rimCol: Rgb = timeOfDay === 'night' ? [116, 146, 158] : [222, 234, 232];
+        col = mixRgb(col, crD > 0.9 ? rimCol : pal.crystal, cRim);
+      }
+
       const sdx = (wx - SWAMP_CENTER.x) / SWAMP_CENTER.rx;
       const sdy = (wy - SWAMP_CENTER.y) / SWAMP_CENTER.ry;
       const swD = Math.sqrt(sdx * sdx + sdy * sdy) - Math.sin(wx * 0.03) * 0.05;
@@ -236,7 +255,7 @@ export function bakeIslandTerrainCanvas(timeOfDay: RoomMood): HTMLCanvasElement 
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // Soft watercolor elevation contour rings on West valley
+  // Soft watercolor elevation contour rings on West valley & South Island
   ctx.strokeStyle = timeOfDay === 'night' ? 'rgba(255,253,247,0.06)' : 'rgba(81,126,104,0.14)';
   ctx.lineWidth = 3;
   ctx.beginPath();
@@ -245,11 +264,11 @@ export function bakeIslandTerrainCanvas(timeOfDay: RoomMood): HTMLCanvasElement 
   ctx.beginPath();
   ctx.ellipse(1060, 945, 440, 320, 0.05, 0, Math.PI * 2);
   ctx.stroke();
+  ctx.beginPath();
+  ctx.ellipse(CRYSTAL_POOL_CENTER.x, CRYSTAL_POOL_CENTER.y, 285, 195, 0.04, 0, Math.PI * 2);
+  ctx.stroke();
 
-  // Stepping stones along the curved sandbar bridge between islands
-  for (let i = 0; i < 10; i++) {
-    const sx = 1495 + i * 44;
-    const sy = 995 + Math.sin(sx * 0.009) * 18 + (i % 2 === 0 ? -11 : 11);
+  const drawSteppingStone = (sx: number, sy: number, i: number) => {
     drawContactShadow(ctx, sx, sy + 5, 22, 12, 0.16);
     ctx.fillStyle = timeOfDay === 'night' ? '#8E8478' : '#ECE0CA';
     ctx.strokeStyle = 'rgba(60,49,43,0.34)';
@@ -262,13 +281,30 @@ export function bakeIslandTerrainCanvas(timeOfDay: RoomMood): HTMLCanvasElement 
     ctx.beginPath();
     ctx.ellipse(sx - 5, sy - 4, 8, 4, -0.2, 0, Math.PI * 2);
     ctx.fill();
+  };
+
+  // Stepping stones along Bridge 1 (West <-> East)
+  for (let i = 0; i < 10; i++) {
+    const sx = 1495 + i * 44;
+    const sy = 995 + Math.sin(sx * 0.009) * 18 + (i % 2 === 0 ? -11 : 11);
+    drawSteppingStone(sx, sy, i);
+  }
+  // Stepping stones along Bridge 2 (West <-> South)
+  for (let i = 0; i < 8; i++) {
+    const pt = getBridge2Point((i + 0.5) / 8);
+    drawSteppingStone(pt.x + (i % 2 === 0 ? -10 : 10), pt.y, i + 1);
+  }
+  // Stepping stones along Bridge 3 (East <-> South)
+  for (let i = 0; i < 11; i++) {
+    const pt = getBridge3Point((i + 0.5) / 11);
+    drawSteppingStone(pt.x + (i % 2 === 0 ? -11 : 11), pt.y, i + 2);
   }
 
-  // Soft grass meadow tufts + tiny wild daisies
+  // Soft grass meadow tufts + tiny wild daisies across all 3 islands
   ctx.lineCap = 'round';
-  for (let i = 0; i < 110; i++) {
-    const gx = 390 + hashNoise(i, 1.3) * 2140;
-    const gy = 450 + hashNoise(i, 7.9) * 1020;
+  for (let i = 0; i < 165; i++) {
+    const gx = 390 + hashNoise(i, 1.3) * 2210;
+    const gy = 450 + hashNoise(i, 7.9) * 1810;
     if (getTerrainAt(gx, gy) !== 'grass') continue;
     ctx.strokeStyle = timeOfDay === 'night' ? 'rgba(34,54,46,0.45)' : 'rgba(72,118,92,0.32)';
     ctx.lineWidth = 3.5;
@@ -286,7 +322,7 @@ export function bakeIslandTerrainCanvas(timeOfDay: RoomMood): HTMLCanvasElement 
     }
   }
 
-  // Smooth river pebbles around swamp & beach
+  // Smooth river pebbles around swamp, beach & crystal pool
   const pebbles: Array<[number, number, number]> = [
     [1980, 770, 9],
     [2002, 785, 6],
@@ -296,6 +332,9 @@ export function bakeIslandTerrainCanvas(timeOfDay: RoomMood): HTMLCanvasElement 
     [1880, 1065, 10],
     [820, 1405, 9],
     [845, 1418, 6],
+    [1460, 1890, 8],
+    [1655, 2030, 9],
+    [1682, 2016, 6],
   ];
   for (const [px, py, pr] of pebbles) {
     ctx.fillStyle = timeOfDay === 'night' ? '#706B66' : '#CFC2B0';
@@ -307,13 +346,16 @@ export function bakeIslandTerrainCanvas(timeOfDay: RoomMood): HTMLCanvasElement 
     ctx.stroke();
   }
 
-  // Cute lily pads in East Swamp + pink lotus bud on one
+  // Cute lily pads in East Swamp + glowing crystal lotus pads in South Island Crystal Pool
   const lilyCoords: Array<[number, number, number, boolean]> = [
     [2065, 815, 22, true],
     [2225, 835, 20, false],
     [2135, 925, 25, true],
     [2095, 895, 19, false],
     [2190, 795, 17, false],
+    [1515, 1945, 19, true],
+    [1610, 1995, 21, true],
+    [1560, 1915, 16, false],
   ];
   for (const [lx, ly, lr, hasLotus] of lilyCoords) {
     ctx.fillStyle = timeOfDay === 'night' ? '#3E6B55' : '#66A37D';
@@ -470,20 +512,43 @@ export function drawVolcanoOverlay(
   ctx.ellipse(vx - 62, vy - 56, 48, 24, -0.55, 0, Math.PI * 2);
   ctx.fill();
 
-  // Lava glow halo & bubbling molten crater
+  // Crater glow halo tinted dynamically by active eruption style!
   const pulse = 0.88 + Math.sin(time * (volcano.eruptTimer > 0 ? 11 : 3)) * 0.12;
-  const haloG = ctx.createRadialGradient(vx, vy, volcano.craterR * 0.6, vx, vy, volcano.craterR * 1.9);
-  haloG.addColorStop(0, volcano.eruptTimer > 0 ? 'rgba(255,152,62,0.52)' : 'rgba(255,140,62,0.22)');
+  const activeStyle = volcano.eruptTimer > 0 ? volcano.eruptionStyle : 'lava_fountain';
+  const styleTint: Record<string, [string, string, string]> = {
+    lava_fountain: ['rgba(255,152,62,0.52)', '#FFF1A8', '#F5933A'],
+    bubble_party: ['rgba(165,232,255,0.56)', '#FFF8FF', '#8EDDF5'],
+    confetti_fireworks: ['rgba(232,122,136,0.54)', '#FFF2B2', '#E87A88'],
+    fruit_rain: ['rgba(242,157,91,0.52)', '#FFE699', '#EC8F6A'],
+    music_notes: ['rgba(155,137,192,0.56)', '#FFF1A8', '#9B89C0'],
+    snow_crystals: ['rgba(182,240,250,0.58)', '#FFFFFF', '#7ECBE8'],
+  };
+  const [haloCol, coreHi, coreMid] = styleTint[activeStyle] ?? styleTint.lava_fountain;
+
+  const haloG = ctx.createRadialGradient(vx, vy, volcano.craterR * 0.6, vx, vy, volcano.craterR * 2.05);
+  haloG.addColorStop(0, volcano.eruptTimer > 0 ? haloCol : 'rgba(255,140,62,0.22)');
   haloG.addColorStop(1, 'rgba(255,140,62,0)');
   ctx.fillStyle = haloG;
   ctx.beginPath();
-  ctx.arc(vx, vy, volcano.craterR * 1.9, 0, Math.PI * 2);
+  ctx.arc(vx, vy, volcano.craterR * 2.05, 0, Math.PI * 2);
   ctx.fill();
 
+  // Expanding shockwave ring on every eruption tap
+  if (volcano.ringPulse > 0.05) {
+    const p = 1 - volcano.ringPulse;
+    ctx.strokeStyle = coreHi;
+    ctx.globalAlpha = volcano.ringPulse * 0.78;
+    ctx.lineWidth = 6 * volcano.ringPulse + 1.5;
+    ctx.beginPath();
+    ctx.ellipse(vx, vy, volcano.craterR * (0.9 + p * 2.4), volcano.craterR * 0.84 * (0.9 + p * 2.4), 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
   const lavaG = ctx.createRadialGradient(vx - 8, vy - 8, 6, vx, vy, volcano.craterR);
-  lavaG.addColorStop(0, '#FFF1A8');
-  lavaG.addColorStop(0.5, '#F5933A');
-  lavaG.addColorStop(1, '#AE3B27');
+  lavaG.addColorStop(0, coreHi);
+  lavaG.addColorStop(0.5, coreMid);
+  lavaG.addColorStop(1, activeStyle === 'snow_crystals' ? '#589EC4' : activeStyle === 'bubble_party' ? '#8E7AC4' : '#AE3B27');
   ctx.fillStyle = lavaG;
   ctx.strokeStyle = INK;
   ctx.lineWidth = 3.5;
@@ -492,8 +557,8 @@ export function drawVolcanoOverlay(
   ctx.fill();
   ctx.stroke();
 
-  // Lava fissures dripping down slope
-  ctx.strokeStyle = '#F28E3A';
+  // Fissures dripping down slope tinted to match active eruption style
+  ctx.strokeStyle = volcano.eruptTimer > 0 ? coreMid : '#F28E3A';
   ctx.lineWidth = volcano.eruptTimer > 0 ? 11 : 7;
   ctx.lineCap = 'round';
   for (const ang of [0.85, 2.25, -1.15]) {
@@ -538,6 +603,94 @@ export function drawVolcanoOverlay(
       ctx.arc(lr.x - lr.r * 0.25, ry - lr.r * 0.25, lr.r * 0.35, 0, Math.PI * 2);
       ctx.fill();
     }
+  }
+
+  // Playful 6-style eruption burst particles (bubbles, confetti, stars, fruits, notes, snow crystals)
+  for (const p of volcano.burstParticles) {
+    const fade = Math.max(0, Math.min(1, (p.maxLife - p.life) / Math.min(0.65, p.maxLife * 0.35)));
+    const py = p.y - p.z;
+    ctx.save();
+    ctx.globalAlpha = fade;
+    ctx.translate(p.x, py);
+    ctx.rotate(p.angle);
+    if (p.kind === 'bubble') {
+      ctx.fillStyle = p.color;
+      ctx.globalAlpha = fade * 0.62;
+      ctx.strokeStyle = '#FFFDF7';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, p.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255,253,247,0.88)';
+      ctx.beginPath();
+      ctx.arc(-p.r * 0.32, -p.r * 0.32, p.r * 0.26, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (p.kind === 'confetti') {
+      ctx.fillStyle = p.color;
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(-p.r, -p.r * 0.55, p.r * 2, p.r * 1.1, 3);
+      ctx.fill();
+      ctx.stroke();
+    } else if (p.kind === 'star') {
+      ctx.fillStyle = p.color;
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const a = (Math.PI * 2 * i) / 10 - Math.PI * 0.5;
+        const rad = i % 2 === 0 ? p.r * 1.2 : p.r * 0.52;
+        const sx = Math.cos(a) * rad;
+        const sy = Math.sin(a) * rad;
+        if (i === 0) ctx.moveTo(sx, sy);
+        else ctx.lineTo(sx, sy);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (p.kind === 'fruit') {
+      ctx.fillStyle = p.color;
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, p.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255,253,247,0.65)';
+      ctx.beginPath();
+      ctx.arc(-p.r * 0.28, -p.r * 0.28, p.r * 0.28, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (p.kind === 'note') {
+      ctx.font = `800 ${Math.round(p.r * 1.7)}px 'Baloo 2', sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 4;
+      ctx.fillStyle = p.color;
+      ctx.strokeText(p.glyph ?? '♪', 0, 0);
+      ctx.fillText(p.glyph ?? '♪', 0, 0);
+    } else {
+      // 'snow' crystal star
+      ctx.strokeStyle = p.color;
+      ctx.lineWidth = 2.6;
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 3; i++) {
+        ctx.save();
+        ctx.rotate((Math.PI * i) / 3);
+        ctx.beginPath();
+        ctx.moveTo(-p.r, 0);
+        ctx.lineTo(p.r, 0);
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.fillStyle = '#FFFDF7';
+      ctx.beginPath();
+      ctx.arc(0, 0, p.r * 0.34, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
   ctx.restore();
 }
@@ -709,9 +862,13 @@ export function drawEggNest(ctx: CanvasRenderingContext2D, nest: EggNest, time: 
           ? '#D8EBD5'
           : egg.species === 'tricera'
             ? '#F6DFAB'
-            : egg.species === 'spino'
+            : egg.species === 'spino' || egg.species === 'plesio'
               ? '#D2E6F2'
-              : '#EEDDED';
+              : egg.species === 'stego'
+                ? '#D4EAD6'
+                : egg.species === 'parasaur'
+                  ? '#F8DFCC'
+                  : '#EEDDED';
     ctx.fillStyle = baseCol;
     ctx.strokeStyle = INK;
     ctx.lineWidth = 2.6;
@@ -1193,6 +1350,156 @@ export function drawStoneTotem(ctx: CanvasRenderingContext2D, st: StoneTotem, ti
   ctx.beginPath();
   ctx.arc(0, -35, 5, 0, Math.PI * 2);
   ctx.stroke();
+  ctx.restore();
+}
+
+export function drawCrystalCluster(
+  ctx: CanvasRenderingContext2D,
+  cc: CrystalCluster,
+  time: number,
+  timeOfDay: RoomMood
+): void {
+  const sx = Math.sin(time * 28) * cc.shake * 4.5;
+  ctx.save();
+  ctx.translate(cc.x + sx, cc.y);
+  ctx.scale(cc.scale, cc.scale);
+  drawContactShadow(ctx, 2, 12, 28, 12, 0.22);
+
+  const glowBase = timeOfDay === 'night' ? 0.42 : timeOfDay === 'sunset' ? 0.26 : 0.14;
+  const glowAmt = Math.min(0.8, glowBase + cc.glow * 0.48 + Math.sin(time * 2.8 + cc.id) * 0.06);
+  ctx.fillStyle = cc.color;
+  ctx.globalAlpha = glowAmt;
+  ctx.beginPath();
+  ctx.arc(0, -8, 38 + cc.glow * 14, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+
+  // 3 clustered hexagonal crystal prisms
+  const prisms: Array<[number, number, number, number, number]> = [
+    [-12, 4, 16, 30, -0.35],
+    [13, 6, 15, 27, 0.34],
+    [0, 6, 19, 40, -0.04],
+  ];
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.4;
+  for (const [px, py, pw, ph, rot] of prisms) {
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate(rot);
+    ctx.fillStyle = cc.color;
+    ctx.beginPath();
+    ctx.moveTo(-pw * 0.5, 0);
+    ctx.lineTo(-pw * 0.38, -ph * 0.72);
+    ctx.lineTo(0, -ph);
+    ctx.lineTo(pw * 0.38, -ph * 0.72);
+    ctx.lineTo(pw * 0.5, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Bright glossy crystal facet
+    ctx.fillStyle = 'rgba(255,253,247,0.52)';
+    ctx.beginPath();
+    ctx.moveTo(-pw * 0.26, -ph * 0.16);
+    ctx.lineTo(-pw * 0.22, -ph * 0.68);
+    ctx.lineTo(0, -ph * 0.88);
+    ctx.lineTo(0, -ph * 0.16);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+export function drawMantaRay(ctx: CanvasRenderingContext2D, mr: MantaRay, time: number): void {
+  const wingFlap = Math.sin(time * 3.4 + mr.id) * 0.12;
+  const flipScale = mr.flipTimer > 0 ? Math.cos(mr.flipTimer * Math.PI * 3.2) : 1;
+  ctx.save();
+  ctx.translate(mr.x, mr.y);
+  ctx.rotate(mr.angle);
+  ctx.scale(mr.scale, mr.scale * Math.max(0.28, Math.abs(flipScale)));
+
+  // Soft deep-water shadow
+  ctx.fillStyle = 'rgba(18, 52, 74, 0.24)';
+  ctx.beginPath();
+  ctx.ellipse(-2, 10, 26, 36, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Long graceful tail
+  ctx.strokeStyle = '#3B6482';
+  ctx.lineWidth = 4;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-18, 0);
+  ctx.quadraticCurveTo(-36, Math.sin(time * 4 + mr.id) * 8, -54, Math.sin(time * 4 + mr.id) * 14);
+  ctx.stroke();
+
+  // Wide diamond wings
+  ctx.fillStyle = '#4B7D9E';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.4;
+  const wy = 40 * (1 + wingFlap);
+  ctx.beginPath();
+  ctx.moveTo(22, 0);
+  ctx.quadraticCurveTo(6, -wy * 0.55, -8, -wy);
+  ctx.quadraticCurveTo(-18, -wy * 0.45, -20, 0);
+  ctx.quadraticCurveTo(-18, wy * 0.45, -8, wy);
+  ctx.quadraticCurveTo(6, wy * 0.55, 22, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Lighter pale wing spots & curved cephalic fins
+  ctx.fillStyle = 'rgba(220, 245, 255, 0.35)';
+  ctx.beginPath();
+  ctx.ellipse(-2, -16, 10, 5.5, -0.35, 0, Math.PI * 2);
+  ctx.ellipse(-2, 16, 10, 5.5, 0.35, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.2;
+  ctx.fillStyle = '#7AA8C4';
+  ctx.beginPath();
+  ctx.ellipse(22, -7, 7, 3.2, 0.25, 0, Math.PI * 2);
+  ctx.ellipse(22, 7, 7, 3.2, -0.25, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+export function drawDragonfly(ctx: CanvasRenderingContext2D, df: DragonflyCritter, time: number): void {
+  const buzz = Math.sin(df.phase) * 0.35;
+  ctx.save();
+  ctx.translate(df.x, df.y);
+  ctx.rotate(Math.sin(time * 2.2 + df.id) * 0.45);
+
+  // 4 shimmering translucent wings
+  ctx.fillStyle = 'rgba(232, 250, 255, 0.72)';
+  ctx.strokeStyle = 'rgba(60, 49, 43, 0.48)';
+  ctx.lineWidth = 1.2;
+  for (const [wy, ang] of [[-1, -0.28 + buzz], [1, 0.28 - buzz], [-1, -0.78 - buzz * 0.6], [1, 0.78 + buzz * 0.6]]) {
+    ctx.save();
+    ctx.rotate(ang);
+    ctx.beginPath();
+    ctx.ellipse(2, wy * 8, 3.4, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Slender pastel body
+  ctx.fillStyle = df.color;
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.roundRect(-12, -2.2, 22, 4.4, 2.2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = INK;
+  ctx.beginPath();
+  ctx.arc(9, -1.6, 1.4, 0, Math.PI * 2);
+  ctx.arc(9, 1.6, 1.4, 0, Math.PI * 2);
+  ctx.fill();
   ctx.restore();
 }
 
@@ -1841,6 +2148,31 @@ export function drawWeatherZones(
           ctx.lineTo(z.triggerX - 18, z.triggerY + 148);
           ctx.stroke();
         }
+      } else if (z.id === 'south_blossom') {
+        fillSoftTint(z.x, z.y, z.r, 'rgba(246, 184, 208, 0.2)', 'rgba(246, 184, 208, 0)');
+        // Subtle warm pastel sunbeams
+        ctx.strokeStyle = 'rgba(255, 242, 198, 0.24)';
+        ctx.lineWidth = 22;
+        for (let i = -1; i <= 1; i++) {
+          const sx = z.x + i * 110;
+          ctx.beginPath();
+          ctx.moveTo(sx + 50, z.y - z.r * 0.65);
+          ctx.lineTo(sx - 60, z.y + z.r * 0.5);
+          ctx.stroke();
+        }
+        // Floating blossom petals
+        for (let i = 0; i < 22; i++) {
+          const px = z.x + Math.sin(i * 6.1 + time * 1.1) * (z.r * 0.78);
+          const py = z.y - z.r * 0.65 + ((time * 54 + i * 43) % (z.r * 1.28));
+          ctx.save();
+          ctx.translate(px, py);
+          ctx.rotate(time * 1.8 + i);
+          ctx.fillStyle = i % 3 === 0 ? '#F6B8D0' : i % 3 === 1 ? '#FFE3EC' : '#FFE38A';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 6.5, 4, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
       }
       ctx.restore();
     }
@@ -1881,9 +2213,13 @@ export function drawWeatherZones(
               ? z.active
                 ? '#A9D6EC'
                 : '#E4EFF4'
-              : z.active
-                ? '#7F9AB8'
-                : '#CBD8E6';
+              : z.id === 'south_blossom'
+                ? z.active
+                  ? '#F8C4DA'
+                  : '#FCEBF2'
+                : z.active
+                  ? '#7F9AB8'
+                  : '#CBD8E6';
     const drawPuff = () => {
       ctx.beginPath();
       ctx.arc(-20, 4, 16, 0, Math.PI * 2);
@@ -1915,7 +2251,9 @@ export function drawWeatherZones(
             ? '❄'
             : z.id === 'swamp_rain'
               ? '☂'
-              : '⚡';
+              : z.id === 'south_blossom'
+                ? '✿'
+                : '⚡';
     ctx.fillText(sym, 0, 2);
     ctx.restore();
   }
@@ -1937,6 +2275,17 @@ export function drawAtmosphericGlow(
   ctx.beginPath();
   ctx.arc(state.volcano.x, state.volcano.y, 280, 0, Math.PI * 2);
   ctx.fill();
+
+  // Soft bioluminescent crystal glow around Island 3 pool at sunset/night
+  for (const cc of state.crystalClusters) {
+    const cg = ctx.createRadialGradient(cc.x, cc.y, 8, cc.x, cc.y, 125);
+    cg.addColorStop(0, `rgba(140, 224, 240, ${(k * 0.65).toFixed(2)})`);
+    cg.addColorStop(1, 'rgba(140, 224, 240, 0)');
+    ctx.fillStyle = cg;
+    ctx.beginPath();
+    ctx.arc(cc.x, cc.y, 125, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.restore();
 }
 
@@ -2259,6 +2608,163 @@ export function drawDinoCreature(
     drawEye(29, -5.2, 2.7);
     drawEye(29, 5.2, 2.7);
     drawCheeks(34, 8);
+  } else if (dino.species === 'stego') {
+    // Stegosaurus: sage body + golden-coral diamond back plates + spiked tail
+    ctx.fillStyle = '#5F946E';
+    for (const [lx, ly, ph] of [[10, -16, 1], [-12, -16, -1], [10, 16, -1], [-12, 16, 1]]) {
+      ctx.beginPath();
+      ctx.arc(lx + stepSwing * ph * 0.55, ly, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#73B082';
+    ctx.beginPath();
+    ctx.moveTo(-16, -8);
+    ctx.quadraticCurveTo(-38, tailWag * 0.45, -52, tailWag);
+    ctx.quadraticCurveTo(-36, 10 + tailWag * 0.4, -16, 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Playful tail spikes
+    ctx.fillStyle = '#FFFDF7';
+    for (const sy of [-6, 6]) {
+      ctx.beginPath();
+      ctx.moveTo(-44, tailWag * 0.7);
+      ctx.lineTo(-54, tailWag + sy * 1.4);
+      ctx.lineTo(-40, tailWag * 0.7 + sy * 0.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#73B082';
+    ctx.beginPath();
+    ctx.ellipse(-2, 0, 27, 21, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Iconic diamond plates running along the back
+    const plateCols = ['#F29D5B', '#F2C14E', '#E87A88'];
+    for (let i = 0; i < 4; i++) {
+      const px = -16 + i * 11;
+      ctx.fillStyle = plateCols[i % plateCols.length];
+      ctx.beginPath();
+      ctx.moveTo(px - 6, 0);
+      ctx.lineTo(px, -11);
+      ctx.lineTo(px + 6, 0);
+      ctx.lineTo(px, 11);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#73B082';
+    ctx.beginPath();
+    ctx.ellipse(27, 0, 12, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    drawEye(31, -4.5, 2.5);
+    drawEye(31, 4.5, 2.5);
+    drawCheeks(33, 7);
+  } else if (dino.species === 'parasaur') {
+    // Parasaurolophus: warm apricot-coral body + signature curved musical head crest
+    ctx.fillStyle = '#D17D56';
+    for (const [lx, ly, ph] of [[8, -15, 1], [-10, -15, -1], [8, 15, -1], [-10, 15, 1]]) {
+      ctx.beginPath();
+      ctx.arc(lx + stepSwing * ph * 0.65, ly, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#EC9E72';
+    ctx.beginPath();
+    ctx.moveTo(-14, -9);
+    ctx.quadraticCurveTo(-38, tailWag * 0.5, -52, tailWag);
+    ctx.quadraticCurveTo(-36, 11, -14, 9);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(-2, 0, 25, 19, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Cute sunlit cream stripes across back
+    ctx.strokeStyle = '#FFF0CC';
+    ctx.lineWidth = 4;
+    for (const sx of [-10, 0, 10]) {
+      ctx.beginPath();
+      ctx.moveTo(sx, -10);
+      ctx.lineTo(sx, 10);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.8;
+    // Head & iconic curved musical crest
+    ctx.fillStyle = '#EC9E72';
+    ctx.beginPath();
+    ctx.ellipse(25, 0, 14, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#7BC4D4';
+    ctx.beginPath();
+    ctx.moveTo(22, -6);
+    ctx.quadraticCurveTo(4, -10, -4, 0);
+    ctx.quadraticCurveTo(4, 10, 22, 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    drawEye(28, -5, 2.7);
+    drawEye(28, 5, 2.7);
+    drawCheeks(33, 8);
+  } else if (dino.species === 'plesio') {
+    // Plesiosaurus: cerulean-teal swimmer with 4 paddling flippers & graceful neck
+    const flip = Math.sin(time * 5.2 + dino.id) * 0.25;
+    ctx.fillStyle = '#4B96B2';
+    for (const [fx, fy, rot] of [
+      [8, -22, -0.5 + flip],
+      [8, 22, 0.5 - flip],
+      [-14, -19, -0.85 - flip * 0.6],
+      [-14, 19, 0.85 + flip * 0.6],
+    ]) {
+      ctx.save();
+      ctx.translate(fx, fy);
+      ctx.rotate(rot);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 14, 6.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.fillStyle = '#62B3C9';
+    ctx.beginPath();
+    ctx.moveTo(-18, -7);
+    ctx.quadraticCurveTo(-40, tailWag * 0.5, -52, tailWag);
+    ctx.quadraticCurveTo(-38, 9, -18, 7);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(-2, 0, 26, 19, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#AEE8F2';
+    for (const [sx, sy] of [[-10, -7], [4, 7], [-2, 0]]) {
+      ctx.beginPath();
+      ctx.arc(sx, sy, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const neckSway = Math.sin(time * 2.6 + dino.id) * 4;
+    ctx.fillStyle = '#62B3C9';
+    ctx.beginPath();
+    ctx.moveTo(14, -8);
+    ctx.quadraticCurveTo(36, -9 + neckSway * 0.5, 48, neckSway);
+    ctx.quadraticCurveTo(36, 9 + neckSway * 0.5, 14, 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(50, neckSway, 12, 9.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    drawEye(53, neckSway - 3.6, 2.6);
+    drawEye(53, neckSway + 3.6, 2.6);
+    drawCheeks(55, 6);
   } else {
     const flap = Math.sin(time * 9.5 + dino.id) * 14;
     ctx.fillStyle = '#D97278';

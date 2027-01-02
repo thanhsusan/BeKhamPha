@@ -1,16 +1,35 @@
 import type { RoomMood } from '../graphics/pokArt';
 
-export const WORLD_W = 2800;
-export const WORLD_H = 1900;
-export const MIN_ZOOM = 0.56;
+export const WORLD_W = 3000;
+export const WORLD_H = 2480;
+export const MIN_ZOOM = 0.46;
 export const MAX_ZOOM = 1.65;
-export const MAX_DINOS = 10;
+export const MAX_DINOS = 14;
 
 export const VOLCANO_CENTER = { x: 640, y: 560, craterR: 62, slopeR: 250 };
 export const TAR_PIT_CENTER = { x: 620, y: 1270, rx: 148, ry: 108 };
 export const SWAMP_CENTER = { x: 2140, y: 860, rx: 168, ry: 126 };
+export const SOUTH_ISLAND_CENTER = { x: 1560, y: 1960, rx: 520, ry: 350 };
+export const CRYSTAL_POOL_CENTER = { x: 1560, y: 1965, rx: 138, ry: 96 };
 export const SEA_BAY_CENTER = { x: 1860, y: 1490, r: 155 };
 export const WATERFALL_SOURCE = { x: 2150, y: 690 };
+
+export type VolcanoEruptionStyle =
+  | 'lava_fountain'
+  | 'bubble_party'
+  | 'confetti_fireworks'
+  | 'fruit_rain'
+  | 'music_notes'
+  | 'snow_crystals';
+
+export const VOLCANO_ERUPTION_STYLES: readonly VolcanoEruptionStyle[] = [
+  'lava_fountain',
+  'bubble_party',
+  'confetti_fireworks',
+  'fruit_rain',
+  'music_notes',
+  'snow_crystals',
+];
 
 export const CAVE_PAIR: [
   { x: number; y: number; r: number; angle: number; label: string },
@@ -28,9 +47,19 @@ export type TerrainKind =
   | 'volcano'
   | 'tar'
   | 'rock'
-  | 'swamp';
+  | 'swamp'
+  | 'crystal';
 
-export type DinoSpecies = 'trex' | 'brachio' | 'tricera' | 'ankylo' | 'spino' | 'ptero';
+export type DinoSpecies =
+  | 'trex'
+  | 'brachio'
+  | 'tricera'
+  | 'ankylo'
+  | 'spino'
+  | 'ptero'
+  | 'stego'
+  | 'parasaur'
+  | 'plesio';
 export type DinoLocomotion = 'land' | 'amphibious' | 'air';
 export type DinoDiet = 'carnivore' | 'herbivore' | 'omnivore';
 export type DinoBehaviorState =
@@ -116,6 +145,23 @@ export interface LavaRock {
   life: number;
 }
 
+export interface VolcanoBurstParticle {
+  kind: 'bubble' | 'confetti' | 'star' | 'fruit' | 'note' | 'snow';
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  r: number;
+  color: string;
+  spin: number;
+  angle: number;
+  life: number;
+  maxLife: number;
+  glyph?: string;
+}
+
 export interface VolcanoState {
   x: number;
   y: number;
@@ -124,6 +170,11 @@ export interface VolcanoState {
   eruptTimer: number;
   shake: number;
   lavaRocks: LavaRock[];
+  eruptionStyle: VolcanoEruptionStyle;
+  nextStyleIndex: number;
+  tapCooldown: number;
+  ringPulse: number;
+  burstParticles: VolcanoBurstParticle[];
 }
 
 export interface TarBubble {
@@ -408,12 +459,53 @@ export interface DriftwoodProp {
   dragging: boolean;
 }
 
+export interface CrystalCluster {
+  id: number;
+  x: number;
+  y: number;
+  color: string;
+  noteIndex: number;
+  glow: number;
+  shake: number;
+  scale: number;
+}
+
+export interface MantaRay {
+  id: number;
+  x: number;
+  y: number;
+  centerX: number;
+  centerY: number;
+  radiusX: number;
+  radiusY: number;
+  angle: number;
+  orbitAngle: number;
+  speed: number;
+  flipTimer: number;
+  scale: number;
+}
+
+export interface DragonflyCritter {
+  id: number;
+  x: number;
+  y: number;
+  homeX: number;
+  homeY: number;
+  targetX: number;
+  targetY: number;
+  color: string;
+  phase: number;
+  loopTimer: number;
+  speed: number;
+}
+
 export type WeatherZoneId =
   | 'volcano_ash'
   | 'valley_breeze'
   | 'rock_snow'
   | 'swamp_rain'
-  | 'sea_squall';
+  | 'sea_squall'
+  | 'south_blossom';
 
 export interface WeatherZone {
   id: WeatherZoneId;
@@ -500,6 +592,9 @@ export interface DinoIslandState {
   starfishes: StarfishProp[];
   whirlpools: WhirlpoolProp[];
   driftwoods: DriftwoodProp[];
+  crystalClusters: CrystalCluster[];
+  mantaRays: MantaRay[];
+  dragonflies: DragonflyCritter[];
   weatherZones: WeatherZone[];
   footprints: FootprintMark[];
   footprintCursor: number;
@@ -525,6 +620,7 @@ export interface DinoStepEvents {
   eaten: Array<{ dinoId: number; species: DinoSpecies; x: number; y: number }>;
   hatched: Array<{ dino: DinoEntity; x: number; y: number }>;
   volcanoErupted: boolean;
+  volcanoStyle: VolcanoEruptionStyle | null;
   lavaSplashes: Array<{ x: number; y: number; inWater: boolean }>;
   caveExits: Array<{ dinoId: number; x: number; y: number }>;
   boulderCaveTeleport: Array<{ boulderId: number; x: number; y: number }>;
@@ -556,6 +652,7 @@ export interface DinoStepEvents {
   logDrums: Array<{ x: number; y: number; pitch: number }>;
   crabSnaps: Array<{ x: number; y: number }>;
   snowSneezes: Array<{ x: number; y: number }>;
+  crystalChimes: Array<{ x: number; y: number; noteIndex: number }>;
 }
 
 const SPECIES_META: Record<
@@ -617,6 +714,30 @@ const SPECIES_META: Record<
     speed: 174,
     scale: 0.94,
   },
+  stego: {
+    nameVi: 'Khủng Long Kiếm Lưng',
+    clipId: 'dino_stego',
+    locomotion: 'land',
+    diet: 'herbivore',
+    speed: 106,
+    scale: 1.06,
+  },
+  parasaur: {
+    nameVi: 'Khủng Long Mào Nhạc',
+    clipId: 'dino_parasaur',
+    locomotion: 'land',
+    diet: 'herbivore',
+    speed: 124,
+    scale: 1.04,
+  },
+  plesio: {
+    nameVi: 'Khủng Long Biển Xanh',
+    clipId: 'dino_plesio',
+    locomotion: 'amphibious',
+    diet: 'carnivore',
+    speed: 134,
+    scale: 1.08,
+  },
 };
 
 function clamp(v: number, lo: number, hi: number): number {
@@ -635,8 +756,22 @@ function lerpAngle(cur: number, target: number, t: number): number {
   return normalizeAngle(cur + diff * Math.min(1, t));
 }
 
+export function getBridge2Point(t: number): Vec2 {
+  const ct = clamp(t, 0, 1);
+  const y = 1410 + ct * 310;
+  const x = 1140 + ct * 140 + Math.sin(y * 0.012) * 20;
+  return { x, y };
+}
+
+export function getBridge3Point(t: number): Vec2 {
+  const ct = clamp(t, 0, 1);
+  const y = 1340 + ct * 470;
+  const x = 2185 - ct * 245 + Math.sin(ct * Math.PI) * 95;
+  return { x, y };
+}
+
 /**
- * Smooth organic elevation field for the dual Cretaceous island archipelago.
+ * Smooth organic elevation field for the 3-island Cretaceous archipelago.
  * Returns ~0 at coastline, positive on land, negative in ocean.
  */
 export function sampleIslandElevation(x: number, y: number): number {
@@ -655,19 +790,43 @@ export function sampleIslandElevation(x: number, y: number): number {
   const edy = (y - 980) / 440;
   const east = 1 - Math.sqrt(edx * edx + edy * edy) + wobble * 0.9;
 
-  // Smooth Continuous Sandbar Bridge connecting West & East Islands around x=1500..1880, y=995
-  const midY = 995 + Math.sin(x * 0.009) * 18;
-  const tx = Math.max(0, Math.min(1, (x - 1460) / 460));
+  // South Crystal & Blossom Island (centered around 1560, 1960)
+  const sdx = (x - SOUTH_ISLAND_CENTER.x) / SOUTH_ISLAND_CENTER.rx;
+  const sdy = (y - SOUTH_ISLAND_CENTER.y) / SOUTH_ISLAND_CENTER.ry;
+  const south = 1 - Math.sqrt(sdx * sdx + sdy * sdy) + wobble * 0.92;
+
+  // Smooth Continuous Sandbar Bridge 1 connecting West & East Islands around x=1460..1920, y=995
+  const tx = clamp((x - 1460) / 460, 0, 1);
   const segX = 1460 + tx * 460;
   const segY = 995 + Math.sin(segX * 0.009) * 18;
   const dBridge = Math.hypot((x - segX) * 0.9, y - segY);
   const bridge = 0.14 - (dBridge - 58) * 0.0068 + wobble * 0.25;
 
-  void midY;
-  return Math.max(west, east, bridge);
+  // Bridge 2 connecting West <-> South
+  const ty2 = clamp((y - 1410) / 310, 0, 1);
+  const seg2Y = 1410 + ty2 * 310;
+  const seg2X = 1140 + ty2 * 140 + Math.sin(seg2Y * 0.012) * 20;
+  const dBridge2 = Math.hypot(x - seg2X, (y - seg2Y) * 0.9);
+  const bridge2 = 0.12 - (dBridge2 - 48) * 0.0068 + wobble * 0.25;
+
+  // Bridge 3 connecting East <-> South
+  const ty3 = clamp((y - 1340) / 470, 0, 1);
+  const seg3Y = 1340 + ty3 * 470;
+  const seg3X = 2185 - ty3 * 245 + Math.sin(ty3 * Math.PI) * 95;
+  const dBridge3 = Math.hypot((x - seg3X) * 0.92, y - seg3Y);
+  const bridge3 = 0.12 - (dBridge3 - 48) * 0.0068 + wobble * 0.25;
+
+  return Math.max(west, east, south, bridge, bridge2, bridge3);
 }
 
 export function getTerrainAt(x: number, y: number): TerrainKind {
+  // Check crystal pool inside South Island first
+  const cdx = (x - CRYSTAL_POOL_CENTER.x) / CRYSTAL_POOL_CENTER.rx;
+  const cdy = (y - CRYSTAL_POOL_CENTER.y) / CRYSTAL_POOL_CENTER.ry;
+  if (Math.hypot(cdx, cdy) < 1.0 + Math.sin(y * 0.032 + x * 0.018) * 0.06) {
+    return 'crystal';
+  }
+
   // Check swamp lagoon inside East Island first
   const sdx = (x - SWAMP_CENTER.x) / SWAMP_CENTER.rx;
   const sdy = (y - SWAMP_CENTER.y) / SWAMP_CENTER.ry;
@@ -775,6 +934,7 @@ function createEmptyEvents(): DinoStepEvents {
     eaten: [],
     hatched: [],
     volcanoErupted: false,
+    volcanoStyle: null,
     lavaSplashes: [],
     caveExits: [],
     boulderCaveTeleport: [],
@@ -801,6 +961,7 @@ function createEmptyEvents(): DinoStepEvents {
     logDrums: [],
     crabSnaps: [],
     snowSneezes: [],
+    crystalChimes: [],
   };
 }
 
@@ -820,6 +981,11 @@ export function createDinoIslandState(): DinoIslandState {
       eruptTimer: 0,
       shake: 0,
       lavaRocks: [],
+      eruptionStyle: 'lava_fountain',
+      nextStyleIndex: 0,
+      tapCooldown: 0,
+      ringPulse: 0,
+      burstParticles: [],
     },
     tarPit: {
       x: TAR_PIT_CENTER.x,
@@ -873,6 +1039,9 @@ export function createDinoIslandState(): DinoIslandState {
     starfishes: [],
     whirlpools: [],
     driftwoods: [],
+    crystalClusters: [],
+    mantaRays: [],
+    dragonflies: [],
     weatherZones: [],
     footprints: [],
     footprintCursor: 0,
@@ -887,7 +1056,7 @@ export function createDinoIslandState(): DinoIslandState {
     pendingMushroomChain: [],
   };
 
-  // 6 iconic species living across both islands
+  // 9 iconic species living across all 3 islands
   state.dinos = [
     createDino(state, 'trex', 980, 910, false),
     createDino(state, 'brachio', 1170, 940, false),
@@ -895,18 +1064,26 @@ export function createDinoIslandState(): DinoIslandState {
     createDino(state, 'ankylo', 1320, 820, false),
     createDino(state, 'spino', 2080, 900, false),
     createDino(state, 'ptero', 1120, 740, false),
+    createDino(state, 'stego', 1335, 1985, false),
+    createDino(state, 'parasaur', 1745, 2005, false),
+    createDino(state, 'plesio', 1665, 1595, false),
   ];
   state.dinos[0].angle = 0.2;
   state.dinos[1].angle = -2.4;
   state.dinos[2].angle = -0.35;
   state.dinos[3].angle = 2.6;
   state.dinos[4].angle = -0.6;
+  state.dinos[6].angle = 0.15;
+  state.dinos[7].angle = -2.8;
+  state.dinos[8].angle = 0.5;
 
-  // 3 warm stone egg nests (2 eggs each)
+  // 5 warm stone egg nests (2 eggs each) across all 3 islands
   const nestSpecs: Array<[number, number, DinoSpecies, DinoSpecies]> = [
     [1085, 1045, 'trex', 'brachio'],
     [825, 830, 'tricera', 'ankylo'],
     [2250, 1015, 'spino', 'ptero'],
+    [1405, 1895, 'stego', 'parasaur'],
+    [1720, 2105, 'plesio', 'tricera'],
   ];
   for (const [nx, ny, spA, spB] of nestSpecs) {
     state.nests.push({
@@ -920,7 +1097,7 @@ export function createDinoIslandState(): DinoIslandState {
     });
   }
 
-  // 6 rollable boulders (near volcano slope, ridge, valley, and east island)
+  // 8 rollable boulders (near volcano slope, ridge, valley, east island & south island)
   const boulderCoords: Array<[number, number, number]> = [
     [790, 665, 24],
     [545, 760, 22],
@@ -928,6 +1105,8 @@ export function createDinoIslandState(): DinoIslandState {
     [1310, 720, 25],
     [1185, 1265, 23],
     [2010, 1090, 22],
+    [1255, 1940, 23],
+    [1840, 2030, 22],
   ];
   for (const [bx, by, br] of boulderCoords) {
     state.boulders.push({
@@ -943,11 +1122,12 @@ export function createDinoIslandState(): DinoIslandState {
     });
   }
 
-  // 3 ancient fossil rocks
+  // 4 ancient fossil rocks
   const fossilSpecs: Array<[number, number, FossilRock['kind']]> = [
     [1465, 675, 'amber'],
     [1140, 1215, 'ammonite'],
     [2040, 745, 'fern'],
+    [1780, 1915, 'amber'],
   ];
   for (const [fx, fy, kind] of fossilSpecs) {
     state.fossilRocks.push({
@@ -986,6 +1166,13 @@ export function createDinoIslandState(): DinoIslandState {
     ['fern', 2345, 825, 1.02],
     ['fern', 2195, 1185, 0.96],
     ['fern', 745, 885, 0.9],
+    // Island 3 trees & bushes
+    ['palm', 1275, 2045, 1.06],
+    ['palm', 1845, 1870, 1.02],
+    ['berry', 1425, 2085, 1.02],
+    ['berry', 1765, 2055, 0.98],
+    ['fern', 1515, 1825, 0.98],
+    ['fern', 1650, 2145, 0.96],
   ];
   for (const [kind, tx, ty, sc] of treeSpecs) {
     state.trees.push({
@@ -1010,6 +1197,10 @@ export function createDinoIslandState(): DinoIslandState {
     [2360, 1215, '#DC7558', 1.08],
     [1045, 1185, '#F2C14E', 0.88],
     [1070, 1265, '#9B89C0', 0.92],
+    // Island 3 bouncy mushrooms
+    [1365, 2075, '#D97278', 0.98],
+    [1625, 2095, '#F2C14E', 1.04],
+    [1815, 1975, '#9B89C0', 0.94],
   ];
   for (const [mx, my, col, sc] of mushSpecs) {
     state.mushrooms.push({
@@ -1070,11 +1261,12 @@ export function createDinoIslandState(): DinoIslandState {
     { id: state.nextId++, centerX: 1990, centerY: 1360, radius: 80, angle: 4.1, speed: -0.52, jumpTimer: 4.4, jumpHeight: 0 },
   ];
 
-  // 3 draggable rain clouds
+  // 4 draggable rain clouds
   state.clouds = [
     { id: state.nextId++, x: 960, y: 690, scale: 1.05, rainTimer: 0, driftSpeed: 10, dragging: false },
     { id: state.nextId++, x: 1620, y: 580, scale: 0.94, rainTimer: 0, driftSpeed: 8, dragging: false },
     { id: state.nextId++, x: 2210, y: 740, scale: 1.02, rainTimer: 0, driftSpeed: 9, dragging: false },
+    { id: state.nextId++, x: 1320, y: 1805, scale: 1.0, rainTimer: 0, driftSpeed: 9, dragging: false },
   ];
 
   // Start with a gentle dropped berry near Brachiosaurus & Triceratops
@@ -1083,11 +1275,12 @@ export function createDinoIslandState(): DinoIslandState {
     { id: state.nextId++, kind: 'berry', x: 945, y: 1085, color: '#D97278', life: 0 }
   );
 
-  // --- 5 New Land Object Types ---
+  // --- 5 New Land Object Types (plus Island 3 expansions) ---
   const geyserSpecs: Array<[number, number, number]> = [
     [505, 860, 1.05],
     [840, 560, 0.96],
     [1985, 675, 1.0],
+    [1315, 2105, 1.0],
   ];
   for (const [gx, gy, sc] of geyserSpecs) {
     state.geysers.push({ id: state.nextId++, x: gx, y: gy, eruptTimer: 0, coolTimer: 0, scale: sc });
@@ -1099,6 +1292,8 @@ export function createDinoIslandState(): DinoIslandState {
     [1360, 1085, '#B28AD6', 1.02],
     [2110, 1225, '#EC8F6A', 1.06],
     [2385, 1015, '#F2C14E', 0.96],
+    [1460, 2145, '#E87A88', 1.06],
+    [1690, 2135, '#9B89C0', 1.02],
   ];
   for (const [bx, by, col, sc] of bloomSpecs) {
     state.giantBlooms.push({
@@ -1114,7 +1309,7 @@ export function createDinoIslandState(): DinoIslandState {
   }
 
   const butterflyColors = ['#F2C14E', '#EC8F6A', '#9B89C0', '#7BC4D4', '#E87A88', '#F6D365'];
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 8; i++) {
     const b = state.giantBlooms[i % state.giantBlooms.length];
     state.butterflies.push({
       id: state.nextId++,
@@ -1133,19 +1328,42 @@ export function createDinoIslandState(): DinoIslandState {
   state.hollowLogs = [
     { id: state.nextId++, x: 910, y: 1210, angle: -0.22, bounce: 0, peekTimer: 0, pitch: 1.0 },
     { id: state.nextId++, x: 2175, y: 1155, angle: 0.28, bounce: 0, peekTimer: 0, pitch: 1.24 },
+    { id: state.nextId++, x: 1290, y: 1835, angle: 0.35, bounce: 0, peekTimer: 0, pitch: 1.38 },
   ];
 
   state.stoneTotems = [
     { id: state.nextId++, x: 1470, y: 545, noteIndex: 1, glow: 0, shake: 0 },
     { id: state.nextId++, x: 2425, y: 825, noteIndex: 4, glow: 0, shake: 0 },
+    { id: state.nextId++, x: 1875, y: 1945, noteIndex: 5, glow: 0, shake: 0 },
   ];
 
   state.campfires = [
     { id: state.nextId++, x: 780, y: 745, lit: true, flame: 1.0, smokeTimer: 0 },
     { id: state.nextId++, x: 1225, y: 975, lit: false, flame: 0, smokeTimer: 0 },
+    { id: state.nextId++, x: 1560, y: 2165, lit: true, flame: 1.0, smokeTimer: 0 },
   ];
 
-  // --- 8 New Ocean & Coastline Object/Creature Types ---
+  // --- Singing Crystal Clusters around Island 3 Crystal Pool ---
+  const crystalSpecs: Array<[number, number, string, number, number]> = [
+    [1425, 1955, '#8CD8E8', 0, 1.08],
+    [1695, 1945, '#C4A1E8', 2, 1.04],
+    [1555, 1850, '#F6B8D0', 4, 1.0],
+    [1570, 2085, '#9CE8C8', 6, 1.05],
+  ];
+  for (const [cx, cy, col, noteIdx, sc] of crystalSpecs) {
+    state.crystalClusters.push({
+      id: state.nextId++,
+      x: cx,
+      y: cy,
+      color: col,
+      noteIndex: noteIdx,
+      glow: 0,
+      shake: 0,
+      scale: sc,
+    });
+  }
+
+  // --- 8+ Ocean & Coastline Object/Creature Types (including Island 3 waters) ---
   const coralSpecs: Array<[number, number, number, string[]]> = [
     [275, 680, 1.08, ['#E87A88', '#F2B84B', '#9B89C0']],
     [340, 1385, 1.04, ['#EC8F6A', '#E87A88', '#7BC4D4']],
@@ -1153,6 +1371,8 @@ export function createDinoIslandState(): DinoIslandState {
     [1665, 1295, 1.1, ['#E87A88', '#9B89C0', '#F2C14E']],
     [2615, 725, 1.06, ['#EC8F6A', '#7BC4D4', '#E87A88']],
     [2535, 1335, 1.02, ['#9B89C0', '#F2B84B', '#E87A88']],
+    [960, 2140, 1.06, ['#7BC4D4', '#F2B84B', '#E87A88']],
+    [2240, 2160, 1.04, ['#EC8F6A', '#9B89C0', '#7BC4D4']],
   ];
   for (const [cx, cy, sc, pal] of coralSpecs) {
     state.coralReefs.push({ id: state.nextId++, x: cx, y: cy, scale: sc, palette: pal, sway: 0, fishBurst: 0 });
@@ -1161,8 +1381,10 @@ export function createDinoIslandState(): DinoIslandState {
   const clamSpecs: Array<[number, number, number]> = [
     [1490, 1450, 1.02],
     [1685, 1135, 0.98],
-    [1945, 1385, 1.05],
+    [2015, 1525, 1.05],
     [685, 1525, 1.0],
+    [1080, 1690, 1.0],
+    [2140, 1940, 1.02],
   ];
   for (const [px, py, sc] of clamSpecs) {
     state.pearlClams.push({ id: state.nextId++, x: px, y: py, open: false, openProgress: 0, sparkle: 0, scale: sc });
@@ -1171,7 +1393,8 @@ export function createDinoIslandState(): DinoIslandState {
   const turtleSpecs: Array<[number, number, number, number, number, number]> = [
     [250, 1080, 72, 115, 0.28, 1.04],
     [1680, 470, 135, 68, -0.26, 0.98],
-    [2080, 1520, 120, 76, 0.24, 1.02],
+    [2420, 1780, 120, 80, 0.24, 1.02],
+    [790, 1960, 95, 110, -0.22, 1.0],
   ];
   for (const [cx, cy, rx, ry, spd, sc] of turtleSpecs) {
     state.seaTurtles.push({
@@ -1196,6 +1419,8 @@ export function createDinoIslandState(): DinoIslandState {
     [1660, 310, '#A8F5E0', 4],
     [2580, 560, '#FFE4A3', 5],
     [2540, 1490, '#A5E8FF', 7],
+    [1180, 2360, '#F5B8FF', 1],
+    [2060, 2350, '#A8F5E0', 6],
   ];
   for (const [jx, jy, col, noteIdx] of jellySpecs) {
     state.jellyfishes.push({
@@ -1218,6 +1443,8 @@ export function createDinoIslandState(): DinoIslandState {
     [880, 1455],
     [1925, 675],
     [2455, 1045],
+    [1220, 1795],
+    [1935, 1785],
   ];
   for (const [cx, cy] of crabCoords) {
     state.beachCrabs.push({
@@ -1241,6 +1468,8 @@ export function createDinoIslandState(): DinoIslandState {
     [1865, 955, '#9B89C0', 0.88],
     [2410, 1145, '#E87A88', 0.95],
     [515, 1125, '#F2C14E', 0.9],
+    [1160, 1895, '#EC8F6A', 0.94],
+    [1965, 1855, '#7BC4D4', 0.96],
   ];
   for (const [sx, sy, col, sc] of starSpecs) {
     state.starfishes.push({
@@ -1257,15 +1486,61 @@ export function createDinoIslandState(): DinoIslandState {
   state.whirlpools = [
     { id: state.nextId++, x: 1695, y: 640, r: 86, phase: 0, boostTimer: 0 },
     { id: state.nextId++, x: 295, y: 860, r: 80, phase: 2.1, boostTimer: 0 },
+    { id: state.nextId++, x: 2430, y: 2060, r: 84, phase: 4.0, boostTimer: 0 },
   ];
 
   state.driftwoods = [
     { id: state.nextId++, x: 1585, y: 1220, vx: 0, vy: 0, angle: -0.25, length: 78, dragging: false },
     { id: state.nextId++, x: 1830, y: 730, vx: 0, vy: 0, angle: 0.4, length: 72, dragging: false },
     { id: state.nextId++, x: 360, y: 1180, vx: 0, vy: 0, angle: 0.15, length: 74, dragging: false },
+    { id: state.nextId++, x: 1040, y: 1820, vx: 0, vy: 0, angle: -0.18, length: 74, dragging: false },
   ];
 
-  // --- 5 Regional Weather Clusters ---
+  // --- Graceful Ocean Manta Rays ---
+  const mantaSpecs: Array<[number, number, number, number, number, number]> = [
+    [680, 1780, 115, 85, 0.24, 1.02],
+    [2480, 1480, 95, 115, -0.22, 0.96],
+    [1560, 2375, 145, 55, 0.2, 1.06],
+  ];
+  for (const [cx, cy, rx, ry, spd, sc] of mantaSpecs) {
+    state.mantaRays.push({
+      id: state.nextId++,
+      x: cx + rx,
+      y: cy,
+      centerX: cx,
+      centerY: cy,
+      radiusX: rx,
+      radiusY: ry,
+      angle: 0,
+      orbitAngle: Math.random() * Math.PI * 2,
+      speed: spd,
+      flipTimer: 0,
+      scale: sc,
+    });
+  }
+
+  // --- Shimmering Dragonflies hovering over Crystal Pool & East Swamp ---
+  const dfColors = ['#7ED8E8', '#C4A1E8', '#9CE8C8', '#F6B8D0', '#FFE38A'];
+  for (let i = 0; i < 5; i++) {
+    const isCrystal = i < 3;
+    const homeX = isCrystal ? CRYSTAL_POOL_CENTER.x : SWAMP_CENTER.x;
+    const homeY = isCrystal ? CRYSTAL_POOL_CENTER.y : SWAMP_CENTER.y;
+    state.dragonflies.push({
+      id: state.nextId++,
+      x: homeX + (Math.random() - 0.5) * 140,
+      y: homeY + (Math.random() - 0.5) * 100,
+      homeX,
+      homeY,
+      targetX: homeX + (Math.random() - 0.5) * 180,
+      targetY: homeY + (Math.random() - 0.5) * 120,
+      color: dfColors[i % dfColors.length],
+      phase: i * 1.4,
+      loopTimer: 0,
+      speed: 74 + (i % 3) * 14,
+    });
+  }
+
+  // --- 6 Regional Weather Clusters ---
   state.weatherZones = [
     {
       id: 'volcano_ash',
@@ -1341,6 +1616,21 @@ export function createDinoIslandState(): DinoIslandState {
       lightningFlash: 0,
       rainbowAlpha: 0,
       pulsePhase: 5.1,
+    },
+    {
+      id: 'south_blossom',
+      nameVi: 'Mưa hoa đảo Nam',
+      x: SOUTH_ISLAND_CENTER.x,
+      y: SOUTH_ISLAND_CENTER.y,
+      r: 410,
+      triggerX: SOUTH_ISLAND_CENTER.x,
+      triggerY: 1695,
+      active: false,
+      intensity: 0,
+      timer: 0,
+      lightningFlash: 0,
+      rainbowAlpha: 0,
+      pulsePhase: 0.9,
     },
   ];
 
@@ -1518,6 +1808,47 @@ export function tapDino(state: DinoIslandState, dinoId: number): DinoEntity | nu
       }
     }
   }
+  // Stegosaurus chimes nearby crystals & shakes berry bushes!
+  if (dino.species === 'stego') {
+    for (const cc of state.crystalClusters) {
+      if (Math.hypot(cc.x - dino.x, cc.y - dino.y) < 160) {
+        tapCrystalCluster(state, cc.id);
+      }
+    }
+    for (const t of state.trees) {
+      if (t.kind === 'berry' && t.fruits > 0 && Math.hypot(t.x - dino.x, t.y - dino.y) < 140) {
+        shakeTree(state, t.id);
+      }
+    }
+  }
+  // Parasaurolophus honks cheerfully: bounces nearby dinos & chimes totems/crystals!
+  if (dino.species === 'parasaur') {
+    for (const other of state.dinos) {
+      if (other.id !== dino.id && other.state !== 'in_cave' && Math.hypot(other.x - dino.x, other.y - dino.y) < 220) {
+        other.bounce = Math.max(other.bounce, 0.85);
+        if (other.state === 'idle') {
+          other.state = 'happy';
+          other.stateTimer = 0.8;
+        }
+      }
+    }
+    for (const st of state.stoneTotems) {
+      if (Math.hypot(st.x - dino.x, st.y - dino.y) < 200) tapStoneTotem(state, st.id);
+    }
+    for (const cc of state.crystalClusters) {
+      if (Math.hypot(cc.x - dino.x, cc.y - dino.y) < 200) tapCrystalCluster(state, cc.id);
+    }
+  }
+  // Plesiosaurus splashes ripples & excites nearby turtles/fish!
+  if (dino.species === 'plesio') {
+    addWaterRipple(state, dino.x, dino.y, 76);
+    for (const tu of state.seaTurtles) {
+      if (Math.hypot(tu.x - dino.x, tu.y - dino.y) < 260) tu.spinTimer = 1.1;
+    }
+    for (const f of state.fishes) {
+      if (Math.hypot(f.centerX - dino.x, f.centerY - dino.y) < 280) f.jumpHeight = 1.0;
+    }
+  }
   return dino;
 }
 
@@ -1553,41 +1884,227 @@ export function tapEggNest(
   return { cracked: true, hatchedDino };
 }
 
-export function triggerVolcanoEruption(state: DinoIslandState): boolean {
-  if (state.volcano.eruptTimer > 0.35) return false;
-  state.volcano.heat = 1.0;
-  state.volcano.eruptTimer = 3.2;
-  state.volcano.shake = 1.0;
+export function triggerVolcanoEruption(
+  state: DinoIslandState,
+  forcedStyle?: VolcanoEruptionStyle
+): boolean {
+  if (!forcedStyle && state.volcano.tapCooldown > 0) return false;
+  const vol = state.volcano;
+  const style = forcedStyle ?? VOLCANO_ERUPTION_STYLES[vol.nextStyleIndex];
+  const idx = VOLCANO_ERUPTION_STYLES.indexOf(style);
+  vol.nextStyleIndex = (idx + 1) % VOLCANO_ERUPTION_STYLES.length;
+  vol.eruptionStyle = style;
+  vol.eruptTimer = 3.0;
+  vol.tapCooldown = 0.55;
+  vol.shake = 1.0;
+  vol.ringPulse = 1.0;
 
-  // Launch 7 warm arcing lava rocks around the crater
-  for (let i = 0; i < 7; i++) {
-    const a = (Math.PI * 2 * i) / 7 + (Math.random() - 0.5) * 0.4;
-    const spd = 115 + Math.random() * 145;
-    state.volcano.lavaRocks.push({
-      x: state.volcano.x + Math.cos(a) * 14,
-      y: state.volcano.y + Math.sin(a) * 14,
-      z: 36,
-      vx: Math.cos(a) * spd,
-      vy: Math.sin(a) * spd,
-      vz: 240 + Math.random() * 130,
-      r: 12 + Math.random() * 6,
-      cool: 0,
-      life: 0,
-    });
+  // Keep burst particle count bounded for smooth performance on rapid tapping
+  if (vol.burstParticles.length > 64) {
+    vol.burstParticles.splice(0, vol.burstParticles.length - 44);
   }
 
-  // Nearby land dinos playfully scamper down away from the lava!
-  for (const d of state.dinos) {
-    const dist = Math.hypot(d.x - state.volcano.x, d.y - state.volcano.y);
-    if (d.locomotion !== 'air' && dist < 340 && d.state !== 'in_cave') {
-      const len = Math.max(1, dist);
-      const tx = d.x + ((d.x - state.volcano.x) / len) * 210;
-      const ty = d.y + ((d.y - state.volcano.y) / len) * 210;
-      d.path = [findNearestWalkable(tx, ty, d.locomotion)];
-      d.state = 'walking';
-      d.bounce = 0.8;
+  if (style === 'lava_fountain') {
+    vol.heat = 1.0;
+    // Launch 9 warm arcing lava rocks around the crater
+    for (let i = 0; i < 9; i++) {
+      const a = (Math.PI * 2 * i) / 9 + (Math.random() - 0.5) * 0.35;
+      const spd = 115 + Math.random() * 145;
+      vol.lavaRocks.push({
+        x: vol.x + Math.cos(a) * 14,
+        y: vol.y + Math.sin(a) * 14,
+        z: 36,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd,
+        vz: 240 + Math.random() * 130,
+        r: 12 + Math.random() * 6,
+        cool: 0,
+        life: 0,
+      });
+    }
+    // Nearby land dinos playfully scamper down away from the lava!
+    for (const d of state.dinos) {
+      const dist = Math.hypot(d.x - vol.x, d.y - vol.y);
+      if (d.locomotion !== 'air' && dist < 340 && d.state !== 'in_cave') {
+        const len = Math.max(1, dist);
+        const tx = d.x + ((d.x - vol.x) / len) * 210;
+        const ty = d.y + ((d.y - vol.y) / len) * 210;
+        d.path = [findNearestWalkable(tx, ty, d.locomotion)];
+        d.state = 'walking';
+        d.bounce = 0.8;
+      }
+    }
+  } else if (style === 'bubble_party') {
+    const bubbleColors = ['#A5E8FF', '#F5B8FF', '#A8F5E0', '#FFF2B2', '#FFD1DC'];
+    for (let i = 0; i < 14; i++) {
+      const a = (Math.PI * 2 * i) / 14 + (Math.random() - 0.5) * 0.4;
+      const spd = 45 + Math.random() * 95;
+      vol.burstParticles.push({
+        kind: 'bubble',
+        x: vol.x + Math.cos(a) * 18,
+        y: vol.y + Math.sin(a) * 12,
+        z: 34 + Math.random() * 16,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd * 0.65 - 12,
+        vz: 68 + Math.random() * 58,
+        r: 11 + Math.random() * 11,
+        color: bubbleColors[i % bubbleColors.length],
+        spin: (Math.random() - 0.5) * 2,
+        angle: Math.random() * Math.PI * 2,
+        life: 0,
+        maxLife: 2.8 + Math.random() * 0.9,
+      });
+    }
+    for (const d of state.dinos) {
+      if (Math.hypot(d.x - vol.x, d.y - vol.y) < 420 && d.state !== 'in_cave') {
+        d.state = 'happy';
+        d.stateTimer = 1.4;
+        d.bounce = 0.9;
+      }
+    }
+  } else if (style === 'confetti_fireworks') {
+    const festColors = ['#E87A88', '#F2C14E', '#7BC4D4', '#9B89C0', '#80C495', '#F29D5B'];
+    for (let i = 0; i < 18; i++) {
+      const a = (Math.PI * 2 * i) / 18 + (Math.random() - 0.5) * 0.25;
+      const spd = 95 + Math.random() * 155;
+      const isStar = i % 3 === 0;
+      vol.burstParticles.push({
+        kind: isStar ? 'star' : 'confetti',
+        x: vol.x + Math.cos(a) * 14,
+        y: vol.y + Math.sin(a) * 10,
+        z: 42,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd * 0.85,
+        vz: 165 + Math.random() * 115,
+        r: isStar ? 11 + Math.random() * 4 : 9 + Math.random() * 5,
+        color: festColors[i % festColors.length],
+        spin: (Math.random() - 0.5) * 10,
+        angle: Math.random() * Math.PI * 2,
+        life: 0,
+        maxLife: 2.4 + Math.random() * 0.7,
+      });
+    }
+    for (const bl of state.giantBlooms) {
+      if (Math.hypot(bl.x - vol.x, bl.y - vol.y) < 500) {
+        bl.targetOpen = 1.0;
+        bl.timer = 7.0;
+      }
+    }
+    for (const d of state.dinos) {
+      if (Math.hypot(d.x - vol.x, d.y - vol.y) < 420 && d.state !== 'in_cave') {
+        d.state = 'happy';
+        d.stateTimer = 1.3;
+        d.bounce = 0.95;
+      }
+    }
+  } else if (style === 'fruit_rain') {
+    const fruitColors = ['#DC7558', '#D97278', '#F2C14E', '#8A5A3A'];
+    for (let i = 0; i < 10; i++) {
+      const a = (Math.PI * 2 * i) / 10 + (Math.random() - 0.5) * 0.3;
+      const spd = 95 + Math.random() * 120;
+      vol.burstParticles.push({
+        kind: 'fruit',
+        x: vol.x + Math.cos(a) * 14,
+        y: vol.y + Math.sin(a) * 10,
+        z: 40,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd * 0.85,
+        vz: 215 + Math.random() * 95,
+        r: 9.5 + Math.random() * 3,
+        color: fruitColors[i % fruitColors.length],
+        spin: (Math.random() - 0.5) * 6,
+        angle: 0,
+        life: 0,
+        maxLife: 1.6 + Math.random() * 0.4,
+      });
+    }
+    // Spawn 5 real edible berries/coconuts around volcano slope!
+    for (let i = 0; i < 5; i++) {
+      const a = (Math.PI * 2 * i) / 5 + Math.random() * 0.5;
+      const dist = 165 + Math.random() * 70;
+      const isCoconut = i % 2 === 1;
+      const fx = clamp(vol.x + Math.cos(a) * dist, 120, WORLD_W - 120);
+      const fy = clamp(vol.y + Math.sin(a) * dist, 120, WORLD_H - 120);
+      state.foods.push({
+        id: state.nextId++,
+        kind: isCoconut ? 'coconut' : 'berry',
+        x: fx,
+        y: fy,
+        color: isCoconut ? '#8A5A3A' : i === 0 ? '#DC7558' : '#D97278',
+        life: 0,
+      });
+    }
+    while (state.foods.length > 28) state.foods.shift();
+    for (const d of state.dinos) {
+      if (d.state === 'idle' && Math.hypot(d.x - vol.x, d.y - vol.y) < 420) {
+        d.angle = Math.atan2(vol.y - d.y, vol.x - d.x);
+        d.bounce = 0.8;
+      }
+    }
+  } else if (style === 'music_notes') {
+    const noteColors = ['#9B89C0', '#F2C14E', '#7BC4D4', '#E87A88', '#80C495'];
+    for (let i = 0; i < 12; i++) {
+      const a = (Math.PI * 2 * i) / 12 + (Math.random() - 0.5) * 0.3;
+      const spd = 55 + Math.random() * 85;
+      vol.burstParticles.push({
+        kind: 'note',
+        x: vol.x + Math.cos(a) * 16,
+        y: vol.y + Math.sin(a) * 10,
+        z: 40 + (i % 3) * 12,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd * 0.65 - 10,
+        vz: 74 + Math.random() * 48,
+        r: 18 + (i % 2) * 5,
+        color: noteColors[i % noteColors.length],
+        spin: (Math.random() - 0.5) * 1.4,
+        angle: (Math.random() - 0.5) * 0.3,
+        life: 0,
+        maxLife: 2.6 + Math.random() * 0.6,
+        glyph: i % 2 === 0 ? '♪' : '♫',
+      });
+    }
+    for (const d of state.dinos) {
+      if (Math.hypot(d.x - vol.x, d.y - vol.y) < 480 && d.state !== 'in_cave') {
+        d.state = 'happy';
+        d.stateTimer = 1.4;
+        d.bounce = 0.95;
+      }
+    }
+    for (const m of state.mushrooms) {
+      if (Math.hypot(m.x - vol.x, m.y - vol.y) < 560) {
+        m.bounce = 1.0;
+      }
+    }
+  } else {
+    // 'snow_crystals'
+    vol.heat = 0.2;
+    const snowColors = ['#FFFDF7', '#D4EEFF', '#B6F0FA'];
+    for (let i = 0; i < 16; i++) {
+      const a = (Math.PI * 2 * i) / 16 + (Math.random() - 0.5) * 0.35;
+      const spd = 65 + Math.random() * 125;
+      vol.burstParticles.push({
+        kind: 'snow',
+        x: vol.x + Math.cos(a) * 18,
+        y: vol.y + Math.sin(a) * 12,
+        z: 42 + Math.random() * 14,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd * 0.72,
+        vz: 92 + Math.random() * 68,
+        r: 7 + Math.random() * 6,
+        color: snowColors[i % snowColors.length],
+        spin: (Math.random() - 0.5) * 4,
+        angle: Math.random() * Math.PI,
+        life: 0,
+        maxLife: 2.8 + Math.random() * 0.8,
+      });
+    }
+    for (const d of state.dinos) {
+      if (Math.hypot(d.x - vol.x, d.y - vol.y) < 420 && d.state !== 'in_cave') {
+        d.bounce = 0.85;
+      }
     }
   }
+
   return true;
 }
 
@@ -1838,6 +2355,31 @@ export function getWeatherAt(state: DinoIslandState, x: number, y: number): Weat
   return null;
 }
 
+export function tapCrystalCluster(state: DinoIslandState, crystalId: number): number | null {
+  const cc = state.crystalClusters.find((x) => x.id === crystalId);
+  if (!cc) return null;
+  cc.glow = 1.0;
+  cc.shake = 1.0;
+  return cc.noteIndex;
+}
+
+export function tapMantaRay(state: DinoIslandState, rayId: number): boolean {
+  const mr = state.mantaRays.find((x) => x.id === rayId);
+  if (!mr) return false;
+  mr.flipTimer = 1.3;
+  addWaterRipple(state, mr.x, mr.y, 70 * mr.scale);
+  return true;
+}
+
+export function tapDragonfly(state: DinoIslandState, dfId: number): boolean {
+  const df = state.dragonflies.find((x) => x.id === dfId);
+  if (!df) return false;
+  df.loopTimer = 1.25;
+  df.targetX = df.homeX + (Math.random() - 0.5) * 190;
+  df.targetY = df.homeY + (Math.random() - 0.5) * 130;
+  return true;
+}
+
 export function toggleWeatherZone(state: DinoIslandState, zoneId: WeatherZoneId): boolean {
   const z = state.weatherZones.find((w) => w.id === zoneId);
   if (!z) return false;
@@ -1942,14 +2484,61 @@ export function stepDinoIsland(state: DinoIslandState, rawDt: number): DinoStepE
     state.camera.vy *= decay;
   }
 
-  // Volcano update & arcing lava rocks
+  // Volcano update, arcing lava rocks & 6-style burst particles
   const vol = state.volcano;
+  vol.tapCooldown = Math.max(0, vol.tapCooldown - dt);
+  vol.ringPulse = Math.max(0, vol.ringPulse - dt * 1.15);
   if (vol.eruptTimer > 0) {
     vol.eruptTimer = Math.max(0, vol.eruptTimer - dt);
     vol.shake = Math.max(0, vol.shake - dt * 0.65);
   } else {
     vol.shake = Math.max(0, vol.shake - dt * 1.4);
     vol.heat = Math.max(0.22, vol.heat - dt * 0.14);
+  }
+
+  for (let i = vol.burstParticles.length - 1; i >= 0; i--) {
+    const p = vol.burstParticles[i];
+    p.life += dt;
+    if (p.life >= p.maxLife) {
+      vol.burstParticles.splice(i, 1);
+      continue;
+    }
+    p.angle += p.spin * dt;
+    if (p.kind === 'bubble') {
+      p.x += p.vx * dt + Math.sin(p.life * 4 + i) * 18 * dt;
+      p.y += p.vy * dt;
+      p.z += p.vz * dt;
+      p.vx *= Math.exp(-0.7 * dt);
+      p.vy *= Math.exp(-0.7 * dt);
+      p.vz = Math.max(24, p.vz - 10 * dt);
+    } else if (p.kind === 'confetti' || p.kind === 'star') {
+      p.vz -= 210 * dt;
+      p.x += p.vx * dt + Math.sin(p.life * 6 + i) * 22 * dt;
+      p.y += p.vy * dt;
+      p.z = Math.max(0, p.z + p.vz * dt);
+      if (p.z === 0) {
+        p.vx *= 0.85;
+        p.vy *= 0.85;
+      }
+    } else if (p.kind === 'fruit') {
+      p.vz -= 420 * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.z = Math.max(0, p.z + p.vz * dt);
+    } else if (p.kind === 'note') {
+      p.x += p.vx * dt + Math.sin(p.life * 5 + i) * 28 * dt;
+      p.y += p.vy * dt;
+      p.z += p.vz * dt;
+      p.vx *= Math.exp(-0.65 * dt);
+    } else {
+      // 'snow'
+      p.vz -= 68 * dt;
+      p.x += p.vx * dt + Math.sin(p.life * 3.5 + i) * 24 * dt;
+      p.y += p.vy * dt;
+      p.z = Math.max(0, p.z + p.vz * dt);
+      p.vx *= Math.exp(-0.9 * dt);
+      p.vy *= Math.exp(-0.9 * dt);
+    }
   }
 
   for (let i = vol.lavaRocks.length - 1; i >= 0; i--) {
@@ -2042,9 +2631,10 @@ export function stepDinoIsland(state: DinoIslandState, rawDt: number): DinoStepE
       b.vy *= Math.exp(-drag * dt);
 
       // Boulder falls into volcano crater -> eruption!
-      if (vd < vol.craterR + 10 && vol.eruptTimer <= 0.2) {
+      if (vd < vol.craterR + 10 && vol.tapCooldown <= 0) {
         if (triggerVolcanoEruption(state)) {
           ev.volcanoErupted = true;
+          ev.volcanoStyle = vol.eruptionStyle;
           ev.boulderHits.push({ kind: 'volcano', x: vol.x, y: vol.y });
         }
         b.vx = 180;
@@ -2099,6 +2689,17 @@ export function stepDinoIsland(state: DinoIslandState, rawDt: number): DinoStepE
           b.vy *= -0.55;
           ev.boulderHits.push({ kind: 'totem', x: st.x, y: st.y, noteIndex: st.noteIndex });
           ev.totemChimes.push({ x: st.x, y: st.y, noteIndex: st.noteIndex });
+        }
+      }
+
+      // Boulder chimes singing crystal clusters!
+      for (const cc of state.crystalClusters) {
+        if (Math.hypot(b.x - cc.x, b.y - cc.y) < b.r + 26) {
+          cc.glow = 1.0;
+          cc.shake = 1.0;
+          b.vx *= -0.55;
+          b.vy *= -0.55;
+          ev.crystalChimes.push({ x: cc.x, y: cc.y, noteIndex: cc.noteIndex });
         }
       }
 
@@ -2349,7 +2950,46 @@ export function stepDinoIsland(state: DinoIslandState, rawDt: number): DinoStepE
     }
   }
 
-  // --- 5 Regional Weather Clusters ---
+  // --- Singing Crystals, Manta Rays & Dragonflies Updates ---
+  for (const cc of state.crystalClusters) {
+    cc.glow = Math.max(0, cc.glow - dt * 0.75);
+    cc.shake = Math.max(0, cc.shake - dt * 4);
+  }
+  for (const mr of state.mantaRays) {
+    if (mr.flipTimer > 0) {
+      mr.flipTimer = Math.max(0, mr.flipTimer - dt);
+      mr.orbitAngle += mr.speed * 1.9 * dt;
+    } else {
+      mr.orbitAngle += mr.speed * dt;
+    }
+    const nx = mr.centerX + Math.cos(mr.orbitAngle) * mr.radiusX;
+    const ny = mr.centerY + Math.sin(mr.orbitAngle) * mr.radiusY;
+    mr.angle = Math.atan2(ny - mr.y, nx - mr.x);
+    mr.x = nx;
+    mr.y = ny;
+  }
+  for (const df of state.dragonflies) {
+    df.phase += dt * 22;
+    if (df.loopTimer > 0) {
+      df.loopTimer = Math.max(0, df.loopTimer - dt);
+      const a = state.time * 9 + df.id;
+      df.x += Math.cos(a) * 145 * dt;
+      df.y += Math.sin(a) * 115 * dt;
+    } else {
+      const dx = df.targetX - df.x;
+      const dy = df.targetY - df.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 18) {
+        df.targetX = df.homeX + (Math.random() - 0.5) * 210;
+        df.targetY = df.homeY + (Math.random() - 0.5) * 145;
+      } else {
+        df.x += (dx / dist) * df.speed * dt + Math.sin(df.phase * 0.25) * 18 * dt;
+        df.y += (dy / dist) * df.speed * dt + Math.cos(df.phase * 0.22) * 14 * dt;
+      }
+    }
+  }
+
+  // --- 6 Regional Weather Clusters ---
   state.snowSneezeCooldown = Math.max(0, state.snowSneezeCooldown - dt);
   state.thunderCooldown = Math.max(0, state.thunderCooldown - dt);
   for (const wz of state.weatherZones) {
@@ -2413,6 +3053,23 @@ export function stepDinoIsland(state: DinoIslandState, rawDt: number): DinoStepE
         for (const jf of state.jellyfishes) {
           if (Math.hypot(jf.x - wz.x, jf.y - wz.y) < wz.r + 220) {
             jf.glowBoost = Math.max(jf.glowBoost, 0.65);
+          }
+        }
+      } else if (wz.id === 'south_blossom') {
+        for (const t of state.trees) {
+          if (Math.hypot(t.x - wz.x, t.y - wz.y) < wz.r) {
+            t.sway = Math.max(t.sway, 0.28 + Math.sin(state.time * 3.2 + t.id) * 0.1);
+          }
+        }
+        for (const bl of state.giantBlooms) {
+          if (Math.hypot(bl.x - wz.x, bl.y - wz.y) < wz.r) {
+            bl.targetOpen = 1.0;
+            bl.timer = 6.0;
+          }
+        }
+        for (const cc of state.crystalClusters) {
+          if (Math.hypot(cc.x - wz.x, cc.y - wz.y) < wz.r) {
+            cc.glow = Math.max(cc.glow, 0.52);
           }
         }
       }
@@ -2733,6 +3390,13 @@ export function stepDinoIsland(state: DinoIslandState, rawDt: number): DinoStepE
           hl.bounce = 0.9;
           hl.peekTimer = 2.0;
           ev.logDrums.push({ x: hl.x, y: hl.y, pitch: hl.pitch });
+        }
+      }
+      for (const cc of state.crystalClusters) {
+        if (cc.glow <= 0.1 && Math.hypot(d.x - cc.x, d.y - cc.y) < 52) {
+          cc.glow = 1.0;
+          cc.shake = 0.85;
+          ev.crystalChimes.push({ x: cc.x, y: cc.y, noteIndex: cc.noteIndex });
         }
       }
       for (const nest of state.nests) {

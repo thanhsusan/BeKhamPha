@@ -15,8 +15,10 @@ import {
   drawCaveMouth,
   drawCloudWithRain,
   drawCoralReef,
+  drawCrystalCluster,
   drawDinoCreature,
   drawDottedTracePath,
+  drawDragonfly,
   drawDriftwood,
   drawEggNest,
   drawFishCritter,
@@ -25,6 +27,7 @@ import {
   drawGiantBloom,
   drawHollowLog,
   drawJellyfish,
+  drawMantaRay,
   drawMushroom,
   drawPearlClam,
   drawSeaCreature,
@@ -40,10 +43,13 @@ import {
 } from '../graphics/dinoArt';
 import {
   CAVE_PAIR,
+  CRYSTAL_POOL_CENTER,
   DinoIslandState,
   MAX_ZOOM,
   MIN_ZOOM,
   SEA_BAY_CENTER,
+  SOUTH_ISLAND_CENTER,
+  VolcanoEruptionStyle,
   WORLD_H,
   WORLD_W,
   activateCloudRain,
@@ -64,13 +70,16 @@ import {
   tapCampfire,
   tapCentipede,
   tapCoralReef,
+  tapCrystalCluster,
   tapDino,
+  tapDragonfly,
   tapEggNest,
   tapFossilRock,
   tapGeyser,
   tapGiantBloom,
   tapHollowLog,
   tapJellyfish,
+  tapMantaRay,
   tapMushroom,
   tapPearlClam,
   tapSeaTurtle,
@@ -113,14 +122,77 @@ export class DinoIslandScene implements Scene {
   private pinchPrevMid: { x: number; y: number } | null = null;
   private lastNarrationMs = 0;
 
-  private fireflies = Array.from({ length: 28 }, (_, i) => ({
-    x: 420 + ((i * 197) % 2100),
-    y: 440 + ((i * 131) % 1050),
+  private fireflies = Array.from({ length: 38 }, (_, i) => ({
+    x: 420 + ((i * 211) % 2140),
+    y: 440 + ((i * 157) % 1820),
     phase: i * 1.13,
   }));
 
+  private triggerVolcanoFeedback(style: VolcanoEruptionStyle, sx: number, sy: number): void {
+    soundEngine.playVolcanoFun(style);
+    if (style === 'lava_fountain') {
+      this.app.particles.emitChimeRing(sx, sy, '#F28E3A');
+      this.speakDiscovery('dino_volcano_lava', 'Ù ù bùm! Núi lửa phun dung nham ấm rồi nè!');
+    } else if (style === 'bubble_party') {
+      this.app.particles.emitFoam(sx, sy - 16, 10);
+      this.speakDiscovery('dino_volcano_bubbles', 'Bụp bụp bụp! Ôi, núi lửa phun toàn bong bóng xà phòng dễ thương quá!');
+    } else if (style === 'confetti_fireworks') {
+      this.app.particles.burstStars(sx, sy - 12, 16);
+      this.speakDiscovery('dino_volcano_fireworks', 'Đoàng! Pháo hoa giấy rực rỡ nổ trên núi lửa vui quá trời!');
+    } else if (style === 'fruit_rain') {
+      this.app.particles.emitChimeRing(sx, sy, '#EC8F6A');
+      this.speakDiscovery('dino_volcano_fruit', 'Rào rào! Mưa trái cây ngọt rơi từ núi lửa cho các bạn khủng long ăn nè!');
+    } else if (style === 'music_notes') {
+      this.app.particles.emitNote(sx, sy - 14, '#9B89C0');
+      this.app.particles.emitNote(sx + 18, sy - 22, '#F2C14E');
+      this.speakDiscovery('dino_volcano_music', 'Tùng tùng tùng! Núi lửa đang hát vang nốt nhạc vui nhộn kìa!');
+    } else {
+      this.app.particles.emitFoam(sx, sy - 18, 9);
+      this.speakDiscovery('dino_volcano_sneeze', 'Hắt xì! Núi lửa hắt hơi ra toàn bông tuyết lấp lánh rồi nè!');
+    }
+  }
+
   setInitialCameraPreset(preset: string): void {
-    if (preset === 'west') {
+    if (preset === 'overview') {
+      this.state.camera.x = 1520;
+      this.state.camera.y = 1320;
+      this.state.camera.zoom = 0.46;
+      toggleWeatherZone(this.state, 'south_blossom');
+      const wz = this.state.weatherZones.find((w) => w.id === 'south_blossom');
+      if (wz) wz.intensity = 0.85;
+    } else if (preset === 'south') {
+      this.state.camera.x = SOUTH_ISLAND_CENTER.x;
+      this.state.camera.y = SOUTH_ISLAND_CENTER.y - 40;
+      this.state.camera.zoom = 0.84;
+      toggleWeatherZone(this.state, 'south_blossom');
+      const wz = this.state.weatherZones.find((w) => w.id === 'south_blossom');
+      if (wz) wz.intensity = 0.9;
+      for (const cc of this.state.crystalClusters) cc.glow = 0.9;
+    } else if (preset === 'volcano_bubbles') {
+      this.state.camera.x = 700;
+      this.state.camera.y = 580;
+      this.state.camera.zoom = 1.05;
+      triggerVolcanoEruption(this.state, 'bubble_party');
+      for (let i = 0; i < 14; i++) stepDinoIsland(this.state, 0.03);
+    } else if (preset === 'volcano_fireworks') {
+      this.state.camera.x = 700;
+      this.state.camera.y = 580;
+      this.state.camera.zoom = 1.05;
+      triggerVolcanoEruption(this.state, 'confetti_fireworks');
+      for (let i = 0; i < 14; i++) stepDinoIsland(this.state, 0.03);
+    } else if (preset === 'volcano_music') {
+      this.state.camera.x = 700;
+      this.state.camera.y = 580;
+      this.state.camera.zoom = 1.05;
+      triggerVolcanoEruption(this.state, 'music_notes');
+      for (let i = 0; i < 14; i++) stepDinoIsland(this.state, 0.03);
+    } else if (preset === 'volcano_snow') {
+      this.state.camera.x = 700;
+      this.state.camera.y = 580;
+      this.state.camera.zoom = 1.05;
+      triggerVolcanoEruption(this.state, 'snow_crystals');
+      for (let i = 0; i < 14; i++) stepDinoIsland(this.state, 0.03);
+    } else if (preset === 'west') {
       this.state.camera.x = 860;
       this.state.camera.y = 840;
       this.state.camera.zoom = 0.88;
@@ -280,8 +352,18 @@ export class DinoIslandScene implements Scene {
       }
     }
     if (ev.volcanoErupted) {
-      soundEngine.playVolcanoRumble();
-      this.speakDiscovery('dino_volcano', 'Ù ù! Núi lửa thức giấc phun dung nham rồi, các bạn khủng long né ra nha!');
+      const style = ev.volcanoStyle ?? this.state.volcano.eruptionStyle;
+      this.triggerVolcanoFeedback(
+        style,
+        this.toScreenX(this.state.volcano.x),
+        this.toScreenY(this.state.volcano.y)
+      );
+    }
+    for (const cc of ev.crystalChimes) {
+      soundEngine.playCrystalHarp(cc.noteIndex);
+      if (this.isWorldVisible(cc.x, cc.y)) {
+        this.app.particles.emitChimeRing(this.toScreenX(cc.x), this.toScreenY(cc.y), '#8CD8E8');
+      }
     }
     for (const sp of ev.lavaSplashes) {
       if (sp.inWater && this.isWorldVisible(sp.x, sp.y)) soundEngine.playSizzle();
@@ -434,6 +516,9 @@ export class DinoIslandScene implements Scene {
             soundEngine.playSoftThunder();
           } else if (wz.id === 'volcano_ash') {
             soundEngine.playVolcanoRumble();
+          } else if (wz.id === 'south_blossom') {
+            soundEngine.playWindGust();
+            this.speakDiscovery('dino_blossom', 'Ôi, mưa cánh hoa hồng bay khắp Đảo Pha Lê đẹp quá con ơi!');
           } else {
             soundEngine.playWindGust();
           }
@@ -495,12 +580,10 @@ export class DinoIslandScene implements Scene {
       }
     }
 
-    // 6. Volcano crater
+    // 6. Volcano crater (cycles through 6 fun eruption styles & playful sounds!)
     if (Math.hypot(w.x - this.state.volcano.x, w.y - this.state.volcano.y) <= this.state.volcano.craterR + 28) {
       if (triggerVolcanoEruption(this.state)) {
-        soundEngine.playVolcanoRumble();
-        this.app.particles.emitChimeRing(ev.x, ev.y, '#F28E3A');
-        this.speakDiscovery('dino_volcano', 'Ù ù! Núi lửa thức giấc phun dung nham rồi, các bạn khủng long né ra nha!');
+        this.triggerVolcanoFeedback(this.state.volcano.eruptionStyle, ev.x, ev.y);
       }
       return;
     }
@@ -568,6 +651,34 @@ export class DinoIslandScene implements Scene {
           soundEngine.playStoneChime(note);
           this.app.particles.emitChimeRing(ev.x, ev.y, '#8CD8E8');
         }
+        return;
+      }
+    }
+    for (const cc of this.state.crystalClusters) {
+      if (Math.hypot(w.x - cc.x, w.y - cc.y + 8) <= 36 * cc.scale) {
+        const note = tapCrystalCluster(this.state, cc.id);
+        if (note !== null) {
+          soundEngine.playCrystalHarp(note);
+          this.app.particles.burstStars(ev.x, ev.y - 10, 6);
+          this.speakDiscovery('dino_crystal', 'Leng keng! Cụm pha lê phát sáng ngân nga nghe thật hay!');
+        }
+        return;
+      }
+    }
+    for (const mr of this.state.mantaRays) {
+      if (Math.hypot(w.x - mr.x, w.y - mr.y) <= 44 * mr.scale) {
+        tapMantaRay(this.state, mr.id);
+        soundEngine.playSplash();
+        this.app.particles.emitFoam(ev.x, ev.y, 4);
+        this.speakDiscovery('dino_manta', 'Bạn cá đuối manta lượn sóng ngoài biển sâu thật là êm!');
+        return;
+      }
+    }
+    for (const df of this.state.dragonflies) {
+      if (Math.hypot(w.x - df.x, w.y - df.y) <= 28) {
+        tapDragonfly(this.state, df.id);
+        soundEngine.playDragonflyZip();
+        this.app.particles.burstStars(ev.x, ev.y, 3);
         return;
       }
     }
@@ -877,6 +988,7 @@ export class DinoIslandScene implements Scene {
     for (const cr of this.state.coralReefs) drawCoralReef(ctx, cr, time);
     for (const wp of this.state.whirlpools) drawWhirlpool(ctx, wp);
     for (const cl of this.state.pearlClams) drawPearlClam(ctx, cl, time);
+    for (const mr of this.state.mantaRays) drawMantaRay(ctx, mr, time);
     for (const tu of this.state.seaTurtles) drawSeaTurtle(ctx, tu, time);
     for (const jf of this.state.jellyfishes) drawJellyfish(ctx, jf, time, this.state.timeOfDay);
     for (const fi of this.state.fishes) drawFishCritter(ctx, fi);
@@ -975,6 +1087,7 @@ export class DinoIslandScene implements Scene {
     for (const nest of this.state.nests) drawEggNest(ctx, nest, time);
     for (const hl of this.state.hollowLogs) drawHollowLog(ctx, hl, time);
     for (const st of this.state.stoneTotems) drawStoneTotem(ctx, st, time);
+    for (const cc of this.state.crystalClusters) drawCrystalCluster(ctx, cc, time, this.state.timeOfDay);
     for (const fr of this.state.fossilRocks) drawFossilRock(ctx, fr);
     for (const ci of [0, 1] as const) {
       const hasInside = this.state.dinos.some((d) => d.state === 'in_cave' && d.caveExitIndex === (ci === 0 ? 1 : 0));
@@ -993,8 +1106,9 @@ export class DinoIslandScene implements Scene {
     const sortedTrees = [...this.state.trees].sort((a, b2) => a.y - b2.y);
     for (const t of sortedTrees) drawTreeOrBush(ctx, t, time, this.state.timeOfDay);
 
-    // 9. Airborne layer: butterflies, Pteranodons, clouds & regional weather clusters
+    // 9. Airborne layer: butterflies, dragonflies, Pteranodons, clouds & regional weather clusters
     drawButterflies(ctx, this.state.butterflies);
+    for (const df of this.state.dragonflies) drawDragonfly(ctx, df, time);
     for (const d of this.state.dinos) {
       if (d.species === 'ptero') drawDinoCreature(ctx, d, time);
     }
